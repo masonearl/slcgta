@@ -230,6 +230,12 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     horn:()=>{if(!soundOn)toggleAudio()}
   },say)
   const commands:Record<string,()=>void>={
+    KeyK:()=>{
+      const setting=select('detail')
+      setting.value=setting.value==='low'?'auto':'low'
+      quality(setting.value)
+      say(setting.value==='low'?'Performance graphics':'Adaptive graphics')
+    },
     KeyG:toggleSurvey,KeyJ:toggleRace,KeyB:toggleNames,KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
     KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
   }

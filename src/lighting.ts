@@ -66,7 +66,7 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
   scene.add(globe)
   const sun = new T.DirectionalLight()
   sun.castShadow=true
-  sun.shadow.mapSize.setScalar(innerWidth<740?1536:3072)
+  sun.shadow.mapSize.setScalar(innerWidth<740?1024:2048)
   sun.shadow.normalBias=.10
   sun.shadow.bias=-.00018
   sun.shadow.radius=2
@@ -90,8 +90,10 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
     scene.environmentRotation.y=Math.atan2(dir.z,dir.x)-.75*Math.PI
     renderer.shadowMap.needsUpdate = true
   }
-  function update(camera:T.Camera, position:T.Vector3) {
+  function update(camera:T.Camera) {
     globe.position.copy(camera.position)
+  }
+  function shadowCenter(position:T.Vector3){
     // Quantize the light's origin so the detail doesn't swim at low speeds.
     const center=sun.target.position
     center.set(Math.round(position.x/8)*8,Math.round(position.y/8)*8,Math.round(position.z/8)*8)
@@ -99,5 +101,5 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
     sun.position.copy(center).add(dir)
   }
   setTime(0)
-  return {setTime,update}
+  return {setTime,update,shadowCenter}
 }

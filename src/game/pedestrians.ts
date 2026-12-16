@@ -123,7 +123,7 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
       path.velocity=T.MathUtils.smoothstep(Math.min(t,length-t),-.5,1.7)
       path.phase+=dt*path.pace*path.velocity
     }
-    const nearby=paths.filter(p=>p.distance<145**2).sort((a,b)=>a.distance-b.distance).slice(0,people.length)
+    const nearby=paths.filter(p=>p.distance<106**2).sort((a,b)=>a.distance-b.distance).slice(0,people.length)
     for(const path of paths){
       if(path.actor&&nearby.includes(path))used.add(path.actor)
       else path.actor=undefined

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { drivetrain, gravity, tireSlip } from './game/dynamics'
+import { drivetrain, gravity, tireSlip, steeringRate } from './game/dynamics'
 import { crumple } from './game/damage'
 import { createAvatar } from './game/avatar'
 import { createCar, paintColor } from './game/car'
@@ -108,9 +108,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const { next, braking, acceleration } = drivetrain(forward, throttle, handbrake, grade, dt)
     forward = next
     // A speed-sensitive steering rack keeps keyboard input controllable at speed.
-    const lock = .535 / (1 + speed * speed * .016) * (handbrake ? 1.32 : 1)
+    const lock = .535 / (1 + speed * speed * .016) * (handbrake ? 1.12 : 1)
     steer = damp(steer, turn * lock, turn ? 8.3 : 13, dt)
-    const turnRate = clamp(Math.tan(steer) * forward / 2.77, -1.78, 1.78)
+    const turnRate = steeringRate(steer, forward, acceleration, handbrake)
     driveYaw += (turnRate + spin) * dt
     spin = damp(spin, 0, 3.8, dt)
     const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)

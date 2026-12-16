@@ -1,4 +1,4 @@
-import tracks from './track.json'
+import network from './network.json'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
 
@@ -456,7 +456,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     [-122,1031],[-113,1012],[-112,967],[-76,1036],[-45,1034],[-37,1041]]) bushes(x,z,.68+random()*.4)
 
   // The rolling stock and rail meshes share the same OSM centerlines.
-  for(const track of tracks){
+  for(const track of Object.values(network.ways)){
     for(let j=1;j<track.length;j++) {
       const [x0,z0]=track[j-1],[x1,z1]=track[j]
       const len=Math.hypot(x1-x0,z1-z0),segments=Math.ceil(len/4)

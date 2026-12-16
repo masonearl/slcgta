@@ -62,10 +62,10 @@ test('a struck car transfers momentum to a second car, which stops at the wall',
   }finally{await server.close()}
 })
 
-test('rail shuttle calls at four stops and resolves a side impact below the skybridge',async()=>{
+test('directional rail services call at each mapped stop and resolve a side impact below the skybridge',async()=>{
   const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-physics',optimizeDeps:{noDiscovery:true}})
   try{
-    const {createRail,stops}=await server.ssrLoadModule('/src/city/trax.ts')
+    const {createRail,services,timetable}=await server.ssrLoadModule('/src/city/trax.ts')
     const rail=createRail({heightAt:()=>0})
     const center=rail.occupied[1]
     const state={mode:'drive',yaw:-Math.PI/2,carPosition:new T.Vector3(center.x+3.5,0,center.z),carVelocity:new T.Vector3(-16,0,0)}
@@ -73,11 +73,17 @@ test('rail shuttle calls at four stops and resolves a side impact below the skyb
     assert.ok(hit.strength>15&&state.carVelocity.x>0)
     state.carPosition.set(center.x,6.45,center.z)
     assert.equal(rail.update(.01,state),undefined)
-    const visited=new Set()
-    for(let i=0;i<4500;i++){
-      rail.update(.1,{mode:'drone'})
-      for(const stop of stops)if(Math.hypot(center.x-stop.x,center.z-stop.z)<9)visited.add(stop.name)
+    assert.equal(services.length,6)
+    for(const [index,service] of services.entries()){
+      const route=timetable(index)
+      assert.ok(route.duration<route.period)
+      assert.ok(route.platforms.every((d,j)=>!j||d>route.platforms[j-1]))
+      const visited=new Set()
+      for(let sec=0;sec<route.period;sec++){
+        const train=route.position(sec)
+        if(train.station)visited.add(train.station)
+      }
+      assert.deepEqual([...visited].sort(),[...service.stops].sort())
     }
-    assert.equal(visited.size,4)
   }finally{await server.close()}
 })

@@ -21,9 +21,9 @@ multiplayer and the rest of the metro area remain future work.
   the shopping passages and visit the food court or cross Main Street on
   the skybridge. Shops, exhibits and upper floors are scenery.
 - Jump to **TRAX · City Center** to see trains under the City Creek bridge.
-  The in-game shuttles run between Gallivan Plaza and Arena via City Center
-  and Temple Square. You can watch them and collide with them. Boarding is
-  not implemented.
+  The map's TRAX category includes 14 station locations. The Blue, Green
+  and Red lines use mapped tracks and UTA stop order in both directions
+  inside the playable area. Schedules are simulated. There is no boarding.
 - Find a restaurant or building on the map and select **Navigate**.
   The yellow driving route uses mapped streets and one-way directions.
   A dashed connector shows the remaining distance off the road. It can cross
@@ -63,6 +63,7 @@ multiplayer and the rest of the metro area remain future work.
 | Headlights, horn, sound | L, H, N |
 | Cycle light, hide interface | T, P |
 | Respawn, settings | R, Escape |
+| Switch between Adaptive and Performance graphics | K |
 | Start or cancel Capitol Sprint | J |
 | Enter or leave grid view | G |
 | Arena doors, change seat, leave | E, C, Escape |
@@ -77,6 +78,14 @@ Choose with A/cross and return with B/circle. The browser and OS must recognize 
 
 Touch devices have a virtual stick and context-sensitive buttons. Double-tap
 the view to restore the interface after entering photo mode.
+
+## Graphics
+
+Adaptive mode adjusts the resolution to frame times and limits the total
+pixel count on high-density displays. Press **K** for Performance mode to
+disable dynamic shadows and reduce the resolution further. High mode adds
+local reflections on the car and full-rate shadows. The choice is saved
+on the current device. All graphics modes use the same physics and routes.
 
 ## Driving simulation
 

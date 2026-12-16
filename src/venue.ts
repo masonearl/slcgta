@@ -94,5 +94,5 @@ export function venue(game:ReturnType<typeof createGame>,resume:()=>void,audio:(
   for(const dialog of [tickets,box]){
     dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
   }
-  return {nearby,refresh,open,render,change,get paused(){return tickets.open||box.open}}
+  return {nearby,refresh,open,render,change,get active(){return !!match},get paused(){return tickets.open||box.open}}
 }

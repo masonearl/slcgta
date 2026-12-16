@@ -1,3 +1,4 @@
+import rail from './city/network.json'
 import {directions} from './routes'
 import type {Destination} from './directory'
 type Position={x:number,z:number}
@@ -66,6 +67,13 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   const major=/State Street|North Temple|South Temple|Columbus Street|[1-6]00 (?:West|East|North|South)|East Capitol Boulevard/
   makePath(roads.filter((_,i)=>major.test(names[i])))
   ctx.strokeStyle='#dce0dd';ctx.lineWidth=11;ctx.stroke()
+  const railWays:Record<string,number[][]>=rail.ways
+  for(const service of rail.services){
+    makePath(service.ways.map(id=>railWays[id]))
+    ctx.strokeStyle=service.line===701?'#5ba1fa':service.line===703?'#ed586f':'#47c691'
+    ctx.lineWidth=3.7
+    ctx.stroke()
+  }
   for(const [i,line] of roads.entries()) {
     if(!names[i]) continue
     for(let j=1;j<line.length;j++){
@@ -231,8 +239,16 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
         label(s.name,px,py,v);named.add(s.name);used.push({x:px,y:py,vertical:v})
       }
     }
+    if(zoom>=2.3){
+      for(const [name,[a,b]] of Object.entries(rail.stations)){
+        const px=x(a),py=y(b)
+        if(px<0||py<0||px>w||py>h)continue
+        marker(g,px,py,10,'#6de3cc')
+        if(zoom>=3.5&&pin?.name!==name+' Station')label(name,px,py+35)
+      }
+    }
     for(const place of places) {
-      if(pin?.name===place.title||place.title.startsWith('TRAX')&&zoom<3)continue
+      if(pin?.name===place.title||place.title.startsWith('TRAX'))continue
       const left=x(place.x),top=y(place.z)
       marker(g,left,top,9,'white')
 

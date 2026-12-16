@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pixelRatio,adaptiveResolution} from './performance'
 import {createRail} from './city/trax'
 import {sprint} from './sprint'
 import {survey} from './survey'
@@ -41,23 +42,28 @@ async function boot() {
   renderer.shadowMap.type=T.PCFShadowMap
   const camera = new T.PerspectiveCamera(61,innerWidth/innerHeight,.12,49000)
   const scene = new T.Scene()
-  const pixels=()=>Math.min(devicePixelRatio,innerWidth<760?1.25:1.46)
-  let detail='auto',scale=pixels()
+  const pixels=()=>pixelRatio(detail,innerWidth,innerHeight,devicePixelRatio)
+  let detail='auto'
+  try{detail=localStorage.getItem('slcgta.graphics')||'auto'}catch{}
+  if(!['auto','high','low'].includes(detail))detail='auto'
+  let scale=pixels(),budget=adaptiveResolution()
   function resize(){
-    renderer.setPixelRatio(detail==='low'?.82:detail==='high'?Math.min(devicePixelRatio,2):scale)
-    renderer.setSize(innerWidth,innerHeight,false)
+    renderer.setDrawingBufferSize(innerWidth,innerHeight,scale)
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
+    renderer.shadowMap.needsUpdate=true
   }
   function quality(value:string) {
     detail=value
+    budget=adaptiveResolution()
     scale=pixels()
     renderer.shadowMap.enabled=detail!=='low'
-    renderer.shadowMap.needsUpdate=true
     resize()
+    try{localStorage.setItem('slcgta.graphics',value)}catch{}
   }
   quality(detail)
-  window.addEventListener('resize',resize)
+  document.querySelector<HTMLSelectElement>('#detail')!.value=detail
+  window.addEventListener('resize',()=>{scale=pixels();resize()})
   const loader=new T.TextureLoader()
   const directory=fetchDirectory()
   const sky=loader.loadAsync('/sky.webp')
@@ -133,14 +139,20 @@ async function boot() {
   },quality,points,labels.toggle,run,grid)
   let shock=0
   const shake=!matchMedia("(prefers-reduced-motion: reduce)").matches
-  let lastTime=0, hudUpdate=-100, frames=0, elapsed=0
+  let lastTime=0,hudUpdate=-100,pausedFrame=0,lastShadow=-100,cacheX=Infinity,cacheZ=Infinity
   loading.textContent='Preparing the streets'
   function draw(now:number){
-    const dt=Math.min(.1,(now-lastTime)/1000)
+    const interval=(now-lastTime)/1000
+    const dt=Math.min(.1,interval)
     lastTime=now
     if(document.hidden)return
     ui.poll(dt)
+    renderer.shadowMap.autoUpdate=detail==='high'||ui.arena.active
     if(ui.arena.render(renderer,dt))return
+    if(ui.paused()){
+      if(now-pausedFrame<180&&!renderer.shadowMap.needsUpdate)return
+      pausedFrame=now
+    }
     if(!ui.paused()){
       // Limit each relative displacement to ~1.4 m. Fast crossings still
       // resolve even if the browser drops a frame or a tab resumes.
@@ -156,7 +168,7 @@ async function boot() {
         }
         street.update(dt/count)
         const train=rail.update(dt/count,game.state)
-        const vehicle=traffic.update(dt/count,game.state)
+        const vehicle=traffic.update(dt/count,game.state,i===count-1)
         for(const hit of [train,vehicle])if(hit){
           game.applyImpact(hit.spin)
           if(hit.strength>impact){impact=hit.strength;nx=hit.nx;nz=hit.nz}
@@ -175,7 +187,7 @@ async function boot() {
       if(sidewalk.visible)walkers?.update(dt)
       effects.update(dt)
       run.tick(dt)
-      light.update(camera,game.state.position)
+      light.update(camera)
       if(now-hudUpdate>40) {
         hudUpdate=now
         ui.refresh(now)
@@ -183,18 +195,21 @@ async function boot() {
         document.getElementById('labels')!.style.visibility=grid.active?'hidden':''
       }
     }
+    // Shadows follow a snapped light volume. Keep the shadow transform and
+    // texture together when the camera crosses a cell or the car teleports.
+    const {x,z}=game.state.position
+    const due=now-lastShadow>(game.state.speed>.5?32:80)
+    if(due||Math.abs(cacheX-x)+Math.abs(cacheZ-z)>2||renderer.shadowMap.needsUpdate){
+      lastShadow=now;cacheX=x;cacheZ=z
+      renderer.shadowMap.needsUpdate=true
+      light.shadowCenter(game.state.position)
+    }
     reflections.update(now,detail)
     renderer.render(scene,camera)
     if(!start.hidden)start.hidden=true
-    // Lower the pixel budget if a sustained movement sample is slow.
-    if(detail==='auto'&&game.state.speed>.2&&!ui.paused()) {
-      elapsed+=dt;frames++
-      if(elapsed>3){
-        const fps=frames/elapsed
-        const next=fps<29?Math.max(.75,scale-.15):fps>54?Math.min(pixels(),scale+.12):scale
-        if(next!==scale){scale=next;resize()}
-        frames=elapsed=0
-      }
+    if(detail==='auto'&&!ui.paused()) {
+      const next=budget.sample(interval,scale,pixels())
+      if(Math.abs(next-scale)>.003){scale=next;resize()}
     }
   }
   draw(performance.now())

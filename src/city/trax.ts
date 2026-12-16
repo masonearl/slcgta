@@ -1,19 +1,18 @@
 import * as T from 'three'
-import tracks from './track.json'
+import network from './network.json'
 import {Parts,material} from '../game/geometry'
 import {contact,impulse,type Hull} from '../game/impact'
 import type {createGame, World} from '../game'
 
 type State=ReturnType<typeof createGame>['state']
-export const stops=[
-  {name:'Gallivan Plaza',x:-244,z:1550},
-  {name:'City Center',x:-245,z:1066},
-  {name:'Temple Square',x:-558,z:898},
-  {name:'Arena',x:-1046,z:898}
-]
+const ways:Record<string,number[][]>=network.ways
+const stations:Record<string,number[]>=network.stations
+export const stops=Object.entries(stations).map(([name,[x,z]])=>({name,x,z}))
+export const services=network.services
 
 // Curvilinear distance along each mapped rail centerline, in metres.
-export function alignment(path:number[][]){
+export function alignment(service:typeof services[number]){
+  const path=service.ways.flatMap((id,i)=>ways[id].slice(i?1:0))
   let total=0
   const marks=path.map(([x,z],i)=>{
     if(i)total+=Math.hypot(x-path[i-1][0],z-path[i-1][1])
@@ -24,7 +23,9 @@ export function alignment(path:number[][]){
     const t=Math.max(0,Math.min(1,(s-marks[i-1])/(marks[i]-marks[i-1])))
     return {x:T.MathUtils.lerp(path[i-1][0],path[i][0],t),z:T.MathUtils.lerp(path[i-1][1],path[i][1],t)}
   }
-  const platforms=stops.map(p=>{
+  const platforms=service.stops.map(name=>{
+    const [x,z]=stations[name]
+    const p={x,z}
     let best=Infinity,along=0
     for(let i=1;i<marks.length;i++){
       const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z
@@ -34,7 +35,47 @@ export function alignment(path:number[][]){
     }
     return along
   })
-  return {platforms,at}
+  return {platforms,at,total}
+}
+
+// All services move forward on one directional alignment. At the edge of
+// the modeled route a new run enters from the origin, without reversing at
+// a downtown station. The simulated service interval is shared by all six
+// patterns so the time offset on shared stretches remains stable.
+export function timetable(index:number){
+  const service=services[index]
+  const {platforms,at,total}=alignment(service)
+  const startAt=['City Center','Arena','600 South','Gallivan Plaza','Trolley','Library'][index]
+  const times=[0]
+  const distances=[14,...platforms,total-14]
+  for(let i=1;i<distances.length;i++){
+    const gap=distances[i]-distances[i-1]
+    const limit=gap<110?4:gap<360?8.6:11.4
+    times.push(times[i-1]+12+gap/limit+Math.min(10,gap/limit*.8))
+  }
+  const period=900
+  const shift=times[service.stops.indexOf(startAt)+1]
+  function position(time:number){
+    const t=(time+shift)%period
+    const last=times.length-1
+    if(t>=times[last]){
+      // Hold the terminus at Salt Lake Central. Off-map trains wait beyond
+      // the playable city limits until the next simulated departure.
+      return {distance:distances[last],speed:0,station:''}
+    }
+    const n=times.findIndex(s=>s>t)-1
+    const start=distances[n],length=distances[n+1]-start
+    const elapsed=Math.max(0,t-times[n]-12)
+    const duration=times[n+1]-times[n]-12
+    const ramp=Math.min(10,duration/2)
+    const topSpeed=length/(duration-ramp)
+    const end=duration-elapsed
+    const s=elapsed<ramp?.5*topSpeed*elapsed**2/ramp:
+      end<ramp?length-.5*topSpeed*end**2/ramp:topSpeed*(elapsed-.5*ramp)
+    const speed=topSpeed*Math.min(1,elapsed/ramp,end/ramp)
+    return {distance:start+s,speed,station:elapsed===0&&n>0?service.stops[n-1]:''}
+  }
+  return {period,position,at,platforms,duration:times[times.length-1]}
 }
 
 function coach(cab:boolean){
@@ -90,12 +131,11 @@ function coach(cab:boolean){
 
 export function createRail(world:World){
   const group=new T.Group()
-  group.name='Downtown rail shuttle'
+  group.name='TRAX · Blue, Red and Green lines'
   const nose=coach(true),middle=coach(false)
-  const trains=tracks.map((path,index)=>{
-    const {platforms,at}=alignment(path)
-    let stop=index===0?1:3,direction=index===0?1:-1
-    let distance=platforms[stop],speed=0,dwell=index===0?13:8
+  const trains=services.map((service,index)=>{
+    const {at,position}=timetable(index)
+    let elapsed=0,speed=0
     const board=typeof document==='undefined'?undefined:document.createElement('canvas')
     if(board){board.width=512;board.height=96}
     const ctx=board?.getContext('2d')
@@ -104,9 +144,10 @@ export function createRail(world:World){
     const display=new T.MeshBasicMaterial({map,toneMapped:false})
     function show(){
       if(!ctx)return
-      ctx.fillStyle='#121619';ctx.fillRect(0,0,512,96)
+      ctx.fillStyle=service.line===701?'#074792':service.line===703?'#a71938':'#126634'
+      ctx.fillRect(0,0,512,96)
       ctx.fillStyle='#ffbb51';ctx.font='bold 68px monospace';ctx.textAlign='center'
-      ctx.fillText(stops[stop].name.toUpperCase(),256,73,476)
+      ctx.fillText(service.line+' '+service.headsign.toUpperCase(),256,73,476)
       map.needsUpdate=true
     }
     show()
@@ -122,22 +163,10 @@ export function createRail(world:World){
       return {end,car,hull}
     })
     function update(dt:number){
-      if(dwell>0){
-        dwell-=dt
-        if(dwell<=0){
-          if(stop===0)direction=1
-          if(stop===3)direction=-1
-          stop+=direction;show()
-        }
-      }else{
-        const gap=Math.abs(platforms[stop]-distance)
-        const q=at(distance)
-        const curve=q.x>-348&&q.z<997
-        const target=Math.min(curve?6.4:13.4,Math.sqrt(2*1.23*gap))
-        speed=T.MathUtils.clamp(target,speed-dt*1.53,speed+dt*1.12)
-        distance+=direction*Math.min(gap,dt*speed)
-        if(gap<.08){speed=0;distance=platforms[stop];dwell=12}
-      }
+      elapsed+=dt
+      const current=position(elapsed)
+      const distance=current.distance
+      speed=current.speed
       for(const {end,car,hull} of sections){
         const m=distance+end*9.16,a=at(m-4.58),b=at(m+4.58)
         const l=Math.hypot(b.x-a.x,b.z-a.z)
@@ -149,7 +178,7 @@ export function createRail(world:World){
       }
     }
     update(0)
-    return {update,sections,get speed(){return speed*direction}}
+    return {update,sections,get speed(){return speed}}
   })
   const occupied=trains.flatMap(t=>t.sections.map(s=>s.hull))
   function update(dt:number,state:State) {

@@ -1,3 +1,4 @@
+import rail from './city/network.json'
 import * as T from 'three'
 
 export type Location = { x:number;z:number }
@@ -9,6 +10,10 @@ export async function fetchDirectory(){
   const r=await fetch('/geo/places.json')
   if(!r.ok)throw Error('Place data unavailable')
   const {places}=await r.json() as SearchData
+  for(const [name,[x,z]] of Object.entries(rail.stations)){
+    const lines=[...new Set(rail.services.filter(s=>s.stops.includes(name)).map(s=>s.line))].sort()
+    places.push({name:name+' Station',x,z,category:'TRAX',address:'TRAX · '+lines.join(' / ')})
+  }
   return places
 }
 const clean=(name:string)=>name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')

@@ -376,10 +376,15 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   }
 
   let firstFrame = true, opening = true
-  function update(dt: number, state: State) {
+  const visible:Vehicle[]=[]
+  let distantTime=0
+  function update(dt: number, state: State, render=true) {
     let strength=0,spin=0,nx=0,nz=0,contacted=false
     if (!group.visible) return
     const camera = state.position
+    distantTime+=dt
+    const distantStep=firstFrame||distantTime>=.095?distantTime:0
+    if(distantStep)distantTime=0
     if(state.mode!=='drive'||state.speed>.5||Math.abs(camera.x)>12||camera.z>204)opening=false
     const protectView = opening &&
       Math.abs(camera.x) < 12 && camera.z > 145 && camera.z < 204
@@ -387,6 +392,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i]
       if (car.cruise === 0) continue
+      if(!distantStep&&!firstFrame&&(car.x-camera.x)**2+(car.z-camera.z)**2>600**2)continue
       if (firstFrame && car.lane.lights) {
         car.progress = startingProgress(car.lane, car.progress)
         locate(car)
@@ -397,14 +403,18 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     firstFrame = false
     for (const child of group.children) (child as T.InstancedMesh).count = 0
-    const visible:Vehicle[]=[]
+    visible.length=0
     for (const car of cars) {
+      const distance = (car.x - camera.x) ** 2 + (car.z - camera.z) ** 2
+      if(distance>545**2&&!car.drift){
+        if(distantStep&&car.cruise)advance(car,Math.min(distantStep,.14),state,false)
+        continue
+      }
       if(car.drift){
         if(!car.drift.resting){coast(car,dt,state);confine(car)}
       }
       else if (car.cruise) advance(car, clamp(dt, 0, .1), state, protectView)
-      const distance = (car.x - camera.x) ** 2 + (car.z - camera.z) ** 2
-      if (distance > 487 ** 2) continue
+      if (distance > 395 ** 2) continue
       if (protectView && !car.drift && (car.x ** 2 + (car.z - 167) ** 2 < 52 ** 2)) continue
       if(state.mode!=='drone'){
         const impact=collide(car,state)
@@ -425,6 +435,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         chain(a,b)
       }
     }
+    if(!render)return contacted?{strength,spin,nx,nz}:undefined
     for(const car of visible)display(car)
     for (const child of group.children) {
       const batch = child as T.InstancedMesh

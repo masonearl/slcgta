@@ -54,11 +54,30 @@ The lidar pass estimates heights from the 58th percentile of the one-meter surfa
 
 ## Downtown rail
 
-The two polylines in [track.json](../../src/city/track.json) are derived from
-OpenStreetMap ways [106345198](https://www.openstreetmap.org/way/106345198)
-and [283890171](https://www.openstreetmap.org/way/283890171), © OpenStreetMap
-contributors, ODbL 1.0. The December 16, 2026 extract uses the same projection
-as the streets, rounded to 0.1 m. The four stops follow the
-[UTA rail map](https://www.t.rideuta.com/-/media/Files/Rider-Tools/Current-System-Maps/Rail_Map_APR2026.pdf#page=1).
-The trains and their bidirectional shuttle schedule are game approximations.
-Each train reverses on its own track at Arena and Gallivan Plaza.
+[network.json](../../src/city/network.json) contains the directed track
+polylines and station centers, © OpenStreetMap contributors, ODbL 1.0.
+The keys in `ways` are OpenStreetMap way IDs. The December 16, 2026 extract
+uses the same projection as the streets in meters, rounded to 0.1 m.
+Coordinates are clipped outside the playable district. Each service lists
+its ordered way IDs and station names. Station centers are projected onto
+the corresponding track for each direction.
+
+We checked all six regular patterns against the [UTA schedule feed](https://gtfsfeed.rideuta.com/GTFS.zip),
+version 2026 DEC_20261208, effective December 6, 2026 through April 10, 2027.
+The 48 in-bounds calls match in sequence across both directions. Median
+distances from published route samples to the game rails vary from 1.2 to
+3.9 m by direction. The largest sampled difference is 22.6 m. These are
+comparisons between maps, not a survey. Verify a new feed from the repo root
+with `python3 scripts/check_rail.py /path/to/GTFS.zip`.
+
+- [Blue 701](https://www.rideuta.com/Rider-Tools/Schedules-and-Maps/701-Blue-Line)
+  branches to Planetarium, Old Greektown and Salt Lake Central.
+- [Green 704](https://www.rideuta.com/Rider-Tools/Schedules-and-Maps/704-Green-Line)
+  branches to North Temple Bridge/Guadalupe toward the airport.
+- [Red 703](https://www.rideuta.com/Rider-Tools/Schedules-and-Maps/703-Red-Line)
+  turns east toward Library, Trolley and 900 East.
+
+This is a downtown simulation. The service interval, dwell times, vehicles
+and most station detail are approximate. Trips cycle at the ends of modeled
+tracks. Real-time locations, service exceptions and boarding are outside
+this build.

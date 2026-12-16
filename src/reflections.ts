@@ -14,7 +14,9 @@ export function carReflections(renderer:T.WebGLRenderer,scene:T.Scene,game:Retur
     if(o instanceof T.Mesh&&o.material.name==='Window')materials.add(o.material)
   })
   function update(now:number,quality:string){
-    const available=quality!=='low'&&(quality==='high'||innerWidth>760)&&game.state.mode!=='drone'
+    // The six offscreen passes of a local capture are opt-in. Adaptive
+    // and Performance share the sky probe baked when the scene loads.
+    const available=quality==='high'&&game.state.mode!=='drone'
     if(!available) {
       if(active)for(const m of materials){m.envMap=null;m.needsUpdate=true}
       active=false

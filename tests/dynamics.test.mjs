@@ -69,3 +69,22 @@ test('cosmetic damage follows the direction of the hit and repairs exactly',()=>
   mesh.repair()
   assert.deepEqual(pos.array,before)
 })
+
+import {steeringRate} from '../src/game/dynamics.ts'
+import {pixelRatio,adaptiveResolution} from '../src/performance.ts'
+test('steering reserves enough grip to recover slip under full throttle',()=>{
+  for(const v of [10,14,22,31,40]){
+    const force=drivetrain(v,1,false,0,.01).acceleration
+    const lateral=Math.abs(steeringRate(.55,v,force,false))*v
+    assert.ok(Math.hypot(force,lateral)<gripLimit)
+    assert.ok(tireSlip(1,force,false,.01)<1)
+  }
+})
+test('adaptive graphics cap high-density displays and lower resolution on slow devices',()=>{
+  const high=pixelRatio('high',1920,1080,2),auto=pixelRatio('auto',1920,1080,2)
+  assert.ok(auto<high&&auto>pixelRatio('low',1920,1080,2))
+  const samples=adaptiveResolution()
+  let scale=auto
+  for(let i=0;i<24;i++)scale=samples.sample(.04,scale,auto)
+  assert.ok(scale<auto)
+})
