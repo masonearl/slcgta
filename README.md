@@ -9,8 +9,8 @@ with aerial photography, set a waypoint, or jump to another part of the city.
 
 This is a first playable district. The driving area spans roughly 4.2 × 4.7 km.
 The Capitol has a custom exterior. Surrounding buildings use geographic outlines,
-estimated or tagged heights and procedural façades. Terrain is sampled and the
-Capitol terrace is leveled for gameplay. Vehicle traffic is ambient. Interiors,
+lidar-derived, estimated or tagged heights and procedural façades. Terrain is sampled and the
+Capitol terrace is leveled for gameplay. Traffic uses arcade collision physics. Most interiors,
 multiplayer and the rest of the metro area remain future work.
 
 ## Controls
@@ -23,10 +23,18 @@ multiplayer and the rest of the metro area remain future work.
 | Handbrake or jump | Space |
 | Fly, return | V |
 | Rise, descend, move faster | E, Q, Shift |
-| Map, fast travel and waypoints | M |
+| Map, search, fast travel and waypoints | M |
+| Toggle building and shop names | B |
 | Headlights, horn, sound | L, H, N |
 | Cycle light, hide interface | T, P |
 | Respawn, settings | R, Escape |
+
+Xbox and PlayStation controllers use the browser's standard Gamepad mapping.
+Press a button to connect. Use RT/R2 for gas, LT/L2 for brake or reverse,
+the left stick to steer, the right stick to look, Y/triangle to enter or
+leave, A/cross to run, X/square to jump and RB/R1 to brake. Use the D-pad
+up for the drone, down to reset, Menu/Options to pause and View/Create for
+the map. The browser and OS must recognize the controller.
 
 Touch devices have a virtual stick and context-sensitive buttons. Double-tap
 the view to restore the interface after entering photo mode.

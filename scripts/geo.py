@@ -155,6 +155,10 @@ def features():
     data = json.loads(download('data.json', OSM, '--data-urlencode', 'data='+QUERY).read_text())
     print('OSM', data['osm3s']['timestamp_osm_base'])
     roads, buildings, trees = [], [], []
+    # A shared OSM node can be a junction in the middle of a straight way.
+    # Simplify the bends between junctions without dropping traffic connections.
+    incidence = collections.Counter(n for way in data['elements']
+                                    if 'highway' in way['tags'] for n in way['nodes'])
     for obj in data['elements']:
         t = obj['tags']
         if obj['type'] == 'node':
@@ -175,8 +179,19 @@ def features():
                 continue
             if shape.contains(box(-1, -1, 1, 1)) or t.get('name') == 'Church Office Building':
                 continue  # The bespoke Capitol model replaces this building.
+            # These are elevated mall connectors or tram shelters. Keep the
+            # public footpaths clear beneath the skybridge and canopy.
+            if obj['id'] in (425356648,425356649,1433958840,1027556069,1382419016,1382419015):
+                continue
+            # Approximate the walk-through ground level of the food court.
+            if obj['id'] in (1281061865,1281061866):
+                split=shape.difference(box(-109,972,-19,987.5))
+                for piece in getattr(split,'geoms',[split]):
+                    if piece.area>12:
+                        buildings.append([10.5,2,4,points(piece.exterior)[:-1]])
+                continue
             center = shape.centroid
-            shape = shape.simplify(.38 if center.x**2+center.y**2 < 600**2 else .88)
+            shape = shape.simplify(.18 if abs(center.x)<520 and 900<center.y<1150 else (.38 if center.x**2+center.y**2 < 600**2 else .88))
             shape = shape.exterior
             h, levels = number(t.get('height')), number(t.get('building:levels'))
             if building in ('house','terrace','semidetached_house','detached','residential') or (
@@ -192,7 +207,13 @@ def features():
                 kind = 4
             buildings.append([round(h, 1), int(levels), kind, points(shape)[:-1]])
         elif t.get('highway') and t.get('tunnel') != 'yes':
-            shape = LineString(pts).simplify(.5).intersection(BOUNDS)
+            cuts = [i for i,node in enumerate(obj['nodes']) if incidence[node]>1]
+            cuts = sorted(set([0,*cuts,len(pts)-1]))
+            simplified = [pts[0]]
+            for start,end in zip(cuts,cuts[1:]):
+                segment = LineString(pts[start:end+1]).simplify(.5)
+                simplified.extend(points(segment)[1:])
+            shape = LineString(simplified).intersection(BOUNDS)
             pieces = shape.geoms if hasattr(shape, 'geoms') else [shape]
             for line in pieces:
                 if line.length < 0.3:
@@ -284,6 +305,103 @@ def landmarks(buildings):
     buildings.append([32,6,2,points(shell.exterior)[:-1]])
 
 
+def downtown(buildings):
+    import xml.etree.ElementTree as ET
+    from shapely import STRtree, union_all
+    from shapely.ops import polygonize
+    nodes,ways,relations,shops={},{},{},{}
+    def tags(n):
+        return {t.attrib['k']:t.attrib['v'] for t in n.findall('tag')}
+    for i in range(4):
+        lo=748+i*8
+        url=f'https://api.openstreetmap.org/api/0.6/map?bbox=-111.900,40.{lo},-111.877,40.{lo+8}'
+        root=ET.parse(download(f'center{i}.osm',url))
+        for n in root.findall('node'):
+            x,z=project(dict(lon=float(n.attrib['lon']),lat=float(n.attrib['lat'])))
+            nodes[n.attrib['id']]=(x,z)
+            if -470<x<-13 and 909<z<1121:
+                t=tags(n)
+                if t.get('name') and (t.get('shop') or t.get('amenity') in
+                      ('restaurant','cafe','fast_food','ice_cream','bar','pub','food_court')):
+                    shops[n.attrib['id']]=[t['name'],x,z,int(number(t.get('level')))]
+        for w in root.findall('way'):
+            ways[w.attrib['id']]=([nodes[p.attrib['ref']] for p in w.findall('nd')],tags(w))
+        for rel in root.findall('relation'):
+            relations[rel.attrib['id']]=([m.attrib['ref'] for m in rel.findall('member')
+                if m.attrib['type']=='way' and m.attrib['role']=='outer'],tags(rel))
+
+    # Round-trip OSM relations omitted by the lightweight way-only city query.
+    for key,(members,t) in relations.items():
+        if key=='15568838' or t.get('building','demolished') in ('demolished','roof','no'):
+            continue
+        if not members or any(i not in ways for i in members):
+            continue
+        for shell in polygonize([LineString(ways[i][0]) for i in members]):
+            if shell.area<24 or not BOUNDS.contains(shell.centroid):
+                continue
+            level=int(number(t.get('building:levels')))
+            buildings.append([number(t.get('height')),level,4,points(shell.exterior)[:-1]])
+
+    # Match parts to the parent with the greatest overlap. Keep an incomplete
+    # shell as a podium if OSM contains the tower but lacks a lower section.
+    outlines=[Polygon(b[3]).buffer(0) for b in buildings]
+    index=STRtree(outlines)
+    groups=collections.defaultdict(list)
+    for key,(coords,t) in ways.items():
+        if 'building:part' not in t or len(coords)<4 or coords[0]!=coords[-1]:
+            continue
+        if key in ('1041554426','1434285907','1434285908','1434285909'):
+            continue
+        geom=Polygon(coords).buffer(0)
+        if geom.geom_type!='Polygon' or geom.area<14 or not BOUNDS.contains(geom.centroid):
+            continue
+        if abs(geom.centroid.x)<72 and abs(geom.centroid.y)<48:
+            continue
+        h=number(t.get('height'))
+        levels=int(number(t.get('building:levels')))
+        if not levels and not h:
+            continue
+        hits=index.query(geom,predicate='intersects')
+        if not len(hits):
+            continue
+        parent=max(hits,key=lambda n:geom.intersection(outlines[n]).area)
+        if outlines[parent].intersection(geom).area<.68*geom.area:
+            continue
+        if h<2 and levels==0:
+            continue
+        kind=3 if t.get('building:material')=='glass' or h>=48 or levels>=12 else 4
+        color=t.get('building:colour','')
+        if not re.fullmatch('#[0-9a-fA-F]{6}',color):
+            color=''
+        groups[parent].append((geom,[h,levels,kind,points(geom.exterior)[:-1]],color,
+                               number(t.get('min_height')) or 3.4*number(t.get('building:min_level'))))
+    result=[]
+    material={}
+    bases={}
+    parts=[]
+    for i,b in enumerate(buildings):
+        if i not in groups:
+            result.append(b)
+            continue
+        subset=groups[i]
+        coverage=union_all([p[0] for p in subset]).intersection(outlines[i]).area/outlines[i].area
+        if coverage<.79:
+            if max(p[1][0] or p[1][1]*3.6 for p in subset)>(b[0] or b[1]*3.6)*.77:
+                b=[0,min(4,b[1] or 2),4,b[3]]
+            result.append(b)
+        for geom,part,color,base in subset:
+            j=len(result)
+            if color:
+                material[j]=color
+            if base>0 and base<(part[0] or part[1]*3.5)-2:
+                bases[j]=round(base,1)
+            parts.append(j)
+            result.append(part)
+    buildings[:]=result
+    print('Building parts',len(parts),'in',len(groups),'structures','shops',len(shops))
+    return dict(buildingParts=parts,wallColors=material,partBases=bases,shops=list(shops.values()))
+
+
 def street_furniture(roads,trees,buildings):
     from rasterio.features import rasterize
     from rasterio.transform import from_bounds
@@ -291,7 +409,7 @@ def street_furniture(roads,trees,buildings):
     # OSM trees are denser in the CBD. Fill gaps along long roads, screening
     # against the curb and building footprints so the paths are usable.
     shape = (SOUTH-NORTH, EAST-WEST)
-    transform = from_bounds(WEST,NORTH,EAST,SOUTH,*shape[::-1])
+    transform = from_bounds(WEST,SOUTH,EAST,NORTH,*shape[::-1])
     walls = rasterize(((Polygon(pts).buffer(1.4),1) for _,_,_,pts in buildings),
                       out_shape=shape, transform=transform, dtype='uint8')
     streets = np.asarray(Image.open(OUT/'streets.png'))
@@ -348,7 +466,7 @@ def contact_shadows(buildings,trees):
     from rasterio.features import rasterize
     from rasterio.transform import from_bounds
     shape=(2560,2304)
-    tr=from_bounds(WEST,NORTH,EAST,SOUTH,*shape[::-1])
+    tr=from_bounds(WEST,SOUTH,EAST,NORTH,*shape[::-1])
     walls=rasterize(((Polygon(pts),1.) for _,_,_,pts in buildings),
                     out_shape=shape,transform=tr,dtype='float32')
     canopies=np.zeros_like(walls)
@@ -418,7 +536,7 @@ def lidar(buildings):
     labels,samples=mask[use],heights[use]
     seq=labels.argsort()
     labels,samples=labels[seq],samples[seq]
-    count=0
+    fitted=[]
     for start,end in zip(np.r_[0,np.where(np.diff(labels))[0]+1],
                          np.r_[np.where(np.diff(labels))[0]+1,len(labels)]):
         if end-start<12:
@@ -430,22 +548,23 @@ def lidar(buildings):
         if b[2] in (0,1) and estimate>15:
             continue
         b[0]=round(float(estimate),1)
-        count+=1
-    print("Building height estimates from USGS",count)
-    return count
+        fitted.append(int(labels[start])-1)
+    print("Building height estimates from USGS",len(fitted))
+    return fitted
 
 
-def save(stamp,roads,buildings,trees,generated,lamps,lidar_count):
+def save(stamp,roads,buildings,trees,generated,lamps,lidar_buildings,extras):
     def dm(n):
         return round(n*10)
     def flat(pts):
         return [dm(v) for p in pts for v in p]
-    result = dict(timestamp=stamp,
+    result = dict(timestamp=stamp,**extras,
                   buildings=[[dm(h),levels,kind,*flat(pts)] for h,levels,kind,pts in buildings],
                   trees=flat(trees),
                   streetTrees=flat(generated),
                   lamps=[v for x,z,dx,dz in lamps for v in (dm(x),dm(z),round(dx*100),round(dz*100))],
-                  lidarHeightCount=lidar_count,
+                  lidarHeightCount=len(lidar_buildings),
+                  lidarBuildings=lidar_buildings,
                   roadNames=[name for _,_,_,name,_ in roads],
                   roadRadii=[round(-r if oneway else r,2) for _,r,_,_,oneway in roads],
                   roads=[flat(pts) for pts,radius,center,_,_ in roads])
@@ -461,8 +580,9 @@ if __name__ == '__main__':
     if 'terrain' not in sys.argv:
         stamp, roads, buildings, trees = features()
         landmarks(buildings)
+        extras=downtown(buildings)
         roads_sdf(roads)
         generated,lamps=street_furniture(roads,trees,buildings)
         contact_shadows(buildings,trees+generated)
-        count=0 if '--no-lidar' in sys.argv else lidar(buildings)
-        save(stamp,roads,buildings,trees,generated,lamps,count)
+        fitted=[] if '--no-lidar' in sys.argv else lidar(buildings)
+        save(stamp,roads,buildings,trees,generated,lamps,fitted,extras)

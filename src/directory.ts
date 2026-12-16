@@ -1,0 +1,123 @@
+import * as T from 'three'
+
+export type Location = { x:number;z:number }
+export type Destination=Location & {
+  name:string;category:string;address?:string;mall?:boolean;directory?:boolean
+}
+type SearchData={places:Destination[]}
+export async function fetchDirectory(){
+  const r=await fetch('/geo/places.json')
+  if(!r.ok)throw Error('Place data unavailable')
+  const {places}=await r.json() as SearchData
+  return places
+}
+const clean=(name:string)=>name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')
+export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice:(p:Destination)=>void){
+  const search=document.querySelector<HTMLInputElement>('#find')!
+  const category=document.querySelector<HTMLSelectElement>('#filter')!
+  const list=document.querySelector<HTMLElement>('#matches')!
+  const stops=document.querySelector<HTMLElement>('#stops')!
+  const heading=document.querySelector<HTMLElement>('#resultTitle')!
+  const entries=data.map(place=>({place,text:clean([place.name,place.address,place.mall?'City Creek':''].join(' '))}))
+  function results(){
+    const terms=search.value.split(/\s+/).map(clean).filter(Boolean)
+    const group=category.value
+    const quick=!terms.length&&!group
+    list.hidden=quick
+    stops.hidden=!quick
+    if(quick){heading.textContent='Fast travel';return}
+    const p=getPosition()
+    const dist=(q:Location)=>Math.hypot(q.x-p.x,q.z-p.z)
+    const hits=entries.filter(({place,text})=>{
+      if(group==='City Creek'&&!place.mall)return false
+      if(group==='Dining'&&!['Dining','Cafés','Bars'].includes(place.category))return false
+      if(group&&group!=='City Creek'&&group!=='Dining'&&place.category!==group)return false
+      return terms.every(word=>text.includes(word))
+    }).map(v=>v.place)
+    const rank=(q:Destination)=>(clean(q.name)===terms.join('')?-10000:0)+(q.directory?-5000:0)+dist(q)
+    hits.sort((a,b)=>rank(a)-rank(b))
+    heading.textContent=hits.length?hits.length+' places':'No matches'
+    list.replaceChildren()
+    for(const hit of hits){
+      const b=document.createElement('button')
+      const name=document.createElement('strong'),sub=document.createElement('small')
+      name.textContent=hit.name
+      sub.textContent=(hit.directory?'City Creek dining':hit.address||hit.category)+' · '+Math.round(dist(hit))+' m'
+      b.append(name,sub)
+      b.onclick=()=>onChoice(hit)
+      list.append(b)
+    }
+    list.scrollTop=0
+  }
+  search.oninput=category.onchange=results
+  return results
+}
+
+// Only show a few readable labels in the visible portion of the scene. Anchor
+// them near the roof of a mapped building, or above a store at street level.
+export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground:(x:number,z:number)=>number,
+  obstacles:{minX:number;minZ:number;maxX:number;maxZ:number;maxY?:number}[]){
+  const canvas=document.querySelector<HTMLCanvasElement>('#labels')!
+  const ctx=canvas.getContext('2d')!
+  const v=new T.Vector3()
+  const indexed=new Map<number,typeof obstacles>()
+  for(const o of obstacles){
+    if(o.maxY===undefined)continue
+    for(let x=Math.floor(o.minX/100);x<=Math.floor(o.maxX/100);x++)
+      for(let z=Math.floor(o.minZ/100);z<=Math.floor(o.maxZ/100);z++){
+        const k=x*1024+z
+        if(!indexed.has(k))indexed.set(k,[])
+        indexed.get(k)!.push(o)
+      }
+  }
+  const labels=data.map(d=>{
+    const min=ground(d.x,d.z)+4
+    const buildings=indexed.get(Math.floor(d.x/100)*1024+Math.floor(d.z/100))??[]
+    const roof=buildings.find(b=>b.minX<=d.x&&b.maxX>=d.x&&b.minZ<=d.z&&b.maxZ>=d.z)?.maxY
+    const large=['Landmarks','Buildings','Hotels','Parks'].includes(d.category)
+    return {d,large,y:large&&roof?Math.max(roof+3,min):min}
+  })
+  let enabled=true
+  function toggle(){
+    enabled=!enabled
+    canvas.hidden=!enabled
+    return enabled
+  }
+  function update(pos:Location,selected?:Location,drone=false){
+    if(!enabled)return
+    const w=innerWidth,h=innerHeight,ratio=Math.min(2,devicePixelRatio)
+    if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
+      canvas.width=w*ratio;canvas.height=h*ratio
+      ctx.setTransform(ratio,0,0,ratio,0,0)
+    }
+    ctx.clearRect(0,0,w,h)
+    const candidates:{x:number;y:number;label:string;rank:number;target:boolean}[]=[]
+    for(const l of labels){
+      const {d,large,y}=l
+      const target=d===selected
+      const dist=Math.hypot(d.x-pos.x,d.z-pos.z)
+      if(!target&&dist>(large?drone?450:155:drone?128:62))continue
+      if(!target&&(dist<6||d.name==='State of Utah'))continue
+      v.set(d.x,y,d.z).project(camera)
+      if(v.z>1||v.z<0||Math.abs(v.x)>.91||v.y>.7||v.y<-.3)continue
+      const xx=(1+v.x)*w*.5,yy=(1-v.y)*h*.5
+      candidates.push({x:xx,y:yy,label:d.name,rank:target?-1:dist*(.6+Math.abs(v.x)),target})
+    }
+    candidates.sort((a,b)=>a.rank-b.rank)
+    ctx.font='600 13px Barlow'
+    ctx.textBaseline='middle'
+    const shown:{x:number,y:number,width:number}[]=[]
+    for(const c of candidates) {
+      const width=Math.min(ctx.measureText(c.label).width+19,205)
+      const x=Math.max(8,Math.min(w-8-width,Math.round(c.x-width/2))),y=Math.round(c.y-28)
+      if(shown.some(r=>Math.abs(r.y-y)<37&&r.x<x+width+10&&r.x+r.width>x-10))continue
+      shown.push({x,y,width})
+      ctx.fillStyle=c.target?'#ffda56':'#10171dd6'
+      ctx.beginPath();ctx.roundRect(x,y,width,23,5);ctx.fill()
+      ctx.beginPath();ctx.moveTo(c.x-5,y+22);ctx.lineTo(c.x,y+28);ctx.lineTo(c.x+5,y+22);ctx.fill()
+      ctx.fillStyle=c.target?'#10171d':'white';ctx.fillText(c.label,x+9,y+12,width-18)
+      if(shown.length>=(w<620?2:4))break
+    }
+  }
+  return {update,toggle}
+}

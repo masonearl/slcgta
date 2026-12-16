@@ -54,3 +54,60 @@ test('touch controls allow leaving the coupe and resuming',async({browser,baseUR
   await expect(page.locator('#settings')).toBeHidden()
   await page.close()
 })
+
+test('standard Xbox and DualSense mappings work with a simulated browser gamepad',async({page})=>{
+  await page.addInitScript(()=>{
+    const pad={
+      index:0,id:'Xbox Wireless Controller',mapping:'standard',connected:true,
+      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))
+    }
+    window.virtualPad=pad
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+  })
+  const push=async(index,active=true)=>{
+    await page.evaluate(([index,active])=>{
+      window.virtualPad.buttons[index]={value:Number(active),pressed:active}
+    },[index,active])
+  }
+  await page.goto('/')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  await push(7)
+  await expect(page.locator('#speed')).not.toHaveText('0')
+  await push(7,false)
+  await push(3)
+  await expect(page.locator('#hints')).toContainText('Walk')
+  await push(3,false)
+  await push(12)
+  await expect(page.locator('#hints')).toContainText('Fly')
+  await push(12,false)
+  await push(9)
+  await expect(page.locator('#settings')).toBeVisible()
+  await push(9,false)
+  await push(1)
+  await expect(page.locator('#settings')).toBeHidden()
+  await push(1,false)
+  await page.evaluate(()=>window.virtualPad.connected=false)
+  await expect(page.locator('#hints')).toContainText('Altitude')
+  await page.evaluate(()=>{window.virtualPad.id='DualSense Wireless Controller';window.virtualPad.connected=true})
+  await push(13)
+  await expect(page.locator('#hints')).toContainText('R2/L2')
+})
+
+test('find City Creek dining, set a destination and reach the mall',async({page})=>{
+  await page.goto('/')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  await page.keyboard.press('m')
+  await page.selectOption('#filter','City Creek')
+  await page.fill('#find','Cheesecake')
+  await page.locator('#matches button').first().click()
+  await expect(page.locator('#pinText')).toContainText('Cheesecake')
+  await page.click('#navigate')
+  await expect(page.locator('#waypoint')).toContainText('Cheesecake')
+  await page.keyboard.press('m')
+  await page.fill('#find','')
+  await page.selectOption('#filter','')
+  await page.locator('#stops button').filter({hasText:'City Creek Center'}).click()
+  await expect(page.locator('#district')).toHaveText('City Creek')
+  await page.keyboard.press('f')
+  await expect(page.locator('#hints')).toContainText('Walk')
+})

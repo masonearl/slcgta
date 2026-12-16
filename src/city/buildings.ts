@@ -61,18 +61,28 @@ function facadeMaterial() {
         window *= 1.-fade*.64*smoothstep(.33,.404,st.y-.5);
         if (garage) window = vec3(.35,.318,.278)*(1.-.27*fade*step(.89,fract(uv.y*9.)));
         float mullion = (1.-smoothstep(.007,.013+aa.x,edge.x)) +
-                        (1.-smoothstep(.004,.011+aa.y,edge.y+.034));
+                        (1.-smoothstep(.004,.011+aa.y,abs(st.y-.537)));
         if (!garage) window *= 1.-.58*fade*min(1.,mullion);
+        if (tower) {
+          float elevation=uv.y/vFace.z;
+          window *= .55+elevation*.64;
+          window += vec3(.038,.085,.105)*smoothstep(.27,.8,elevation);
+          window += .1*(smoothstep(.3,.34,st.y)-smoothstep(.4,.44,st.y))*fade;
+        }
         float row = smoothstep(.472-aa.y,.494+aa.y,edge.y);
         paint *= 1.-fade*(row*.27 + .15*step(.95,fract(uv.y*(house ? 18. : 5.))));
         paint = mix(paint,house ? vec3(.64,.609,.56) : vec3(.08,.08,.076),frame);
         paint = mix(paint,window,aperture);
+        if (id.x==1. && uv.y<.71 && uv.y>-.08 && house && edge.x<.181) {
+          paint = edge.x>.155 ? vec3(.65,.585,.507) : vec3(.086,.058,.038);
+          if (edge.x<.109 && st.y>.35 && st.y<.62) paint = window;
+        }
         paint *= 1.-.41*smoothstep(.04,.2,-uv.y);
         paint *= .75+.25*smoothstep(0.,.45,uv.y);
         // Cornice, lintel, and the thin under-eave shadow.
         float top = vFace.z-uv.y;
         paint *= 1.-.45*(1.-smoothstep(.01,.13,top));
-        if (top < .065) paint = mix(paint,vec3(.34,.32,.287),.67);
+        if (top < .065) paint = mix(paint,vec3(.32,.30,.274),.86);
       }
       diffuseColor.rgb = paint;
       `)
@@ -110,7 +120,71 @@ function roof(batch:District, pts:T.Vector2[], y:number, color:T.Color, rise:num
   }
 }
 
-export function createBuildings(features:number[][], heightAt:GroundHeight) {
+// Split nonrectangular cottages along the long axis. Clipping each already
+// triangulated roof preserves concave courtyards and projecting bay windows.
+function gable(batch:District,pts:T.Vector2[],eaves:number,rise:number,wall:T.Color,cap:T.Color,
+               cx:number,cz:number,dx:number,dz:number) {
+  const signed = dx>dz ? (p:T.Vector2)=>(p.y-cz)*2/dz : (p:T.Vector2)=>(p.x-cx)*2/dx
+  const high = (p:T.Vector2)=>eaves+rise*(1-Math.abs(signed(p)))
+  const intersection = (a:T.Vector2,b:T.Vector2)=>a.clone().lerp(b,signed(a)/(signed(a)-signed(b)))
+  for(const [a,b,c] of T.ShapeUtils.triangulateShape(pts,[])) {
+    const ring = [pts[c],pts[b],pts[a]]
+    for(const sign of [-1,1]) {
+      const start=batch.position.length/3
+      for(let i=0;i<3;i++) {
+        const p=ring[i],q=ring[(i+1)%3]
+        if(sign*signed(p)>=0) vertex(batch,p,high(p),cap,p.x,p.y,0,5)
+        if(signed(p)*signed(q)<0) {
+          const cut=intersection(p,q)
+          vertex(batch,cut,eaves+rise,cap,cut.x,cut.y,0,5)
+        }
+      }
+      const count=batch.position.length/3-start
+      for(let i=2;i<count;i++) batch.index.push(start,start+i-1,start+i)
+    }
+  }
+  for(let i=0;i<pts.length;i++) {
+    const p=pts[i],q=pts[(i+1)%pts.length]
+    const cut=signed(p)*signed(q)<0
+    if (!cut && Math.max(high(p),high(q))<eaves+.005) continue
+    const n=batch.position.length/3
+    vertex(batch,p,eaves,wall,0,0,0,5)
+    vertex(batch,q,eaves,wall,1,0,0,5)
+    vertex(batch,q,high(q),wall,1,1,0,5)
+    if(cut) vertex(batch,intersection(p,q),eaves+rise,wall,.5,1,0,5)
+    vertex(batch,p,high(p),wall,0,1,0,5)
+    batch.index.push(n,n+1,n+2,n,n+2,n+3)
+    if(cut) batch.index.push(n,n+3,n+4)
+  }
+}
+
+// Approximate concave storefronts with narrow horizontal sections. A single
+// bounding box would close Richards Street and both sides of Regent Court.
+function shopBounds(pts:T.Vector2[],minZ:number,maxZ:number,maxY:number,result:BuildingBounds[]) {
+  const steps=Math.ceil(maxZ-minZ)
+  const dz=(maxZ-minZ)/steps
+  for(let i=0;i<steps;i++) {
+    const z=minZ+(i+.5)*dz
+    const xs:number[]=[]
+    for(let j=0;j<pts.length;j++) {
+      const p=pts[j],q=pts[(j+1)%pts.length]
+      if((p.y>z)!==(q.y>z)) xs.push(p.x+(z-p.y)*(q.x-p.x)/(q.y-p.y))
+    }
+    xs.sort((a,b)=>a-b)
+    for(let k=1;k<xs.length;k+=2) {
+      const prev=result.at(-1)
+      if(prev && prev.maxY===maxY && Math.abs(prev.maxZ-z+dz/2)<.001 &&
+          Math.abs(prev.minX-xs[k-1])<.1 && Math.abs(prev.maxX-xs[k])<.1) {
+        prev.maxZ=z+dz/2
+      } else {
+        result.push({minX:xs[k-1],maxX:xs[k],minZ:z-dz/2,maxZ:z+dz/2,maxY})
+      }
+    }
+  }
+}
+
+export function createBuildings(features:number[][], heightAt:GroundHeight,
+  wallColors:Record<number,string>={}, partBases:Record<number,number>={}) {
   const group = new T.Group()
   group.name = 'OSM · Capitol Hill and downtown'
   const obstacles: BuildingBounds[] = []
@@ -120,9 +194,9 @@ export function createBuildings(features:number[][], heightAt:GroundHeight) {
   const random = () => ((randomState = (Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296)
   const tint = (k:number) => palettes[k][Math.floor(random()*palettes[k].length)]
   const civicRoof = new T.Color(0x606665)
-  const paleRoof = new T.Color(0xaaa59f)
+  const paleRoof = new T.Color(0x9b9894)
 
-  for(const feature of features) {
+  for(const [offset,feature] of features.entries()) {
     const [decimeters,stories,kind] = feature
     const pts:T.Vector2[] = []
     let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity, high=-Infinity, low=Infinity
@@ -145,15 +219,15 @@ export function createBuildings(features:number[][], heightAt:GroundHeight) {
     const area = (maxX-minX)*(maxZ-minZ)
     const floors = stories || (decimeters ? Math.max(1,Math.round(decimeters/35)) :
       kind===1 ? 1 : kind===0 ? (random()>.55 ? 2 : 1) : area>1200 ? 4 : 2)
-    const rise = kind===0 && pts.length===4 && area<650
+    const rise = kind===0 && floors<=3 && (pts.length===4 || cx*cx+cz*cz<1150*1150) && area<650
       ? T.MathUtils.clamp(.175*Math.min(maxX-minX,maxZ-minZ),.9,2.4) : 0
     const h = decimeters/10 || floors * (kind===2 ? 4.38 : kind===0 ? 3.13 : 3.6) + .38 + rise
-    const bottom = low-2.5
     const ground = (low+high)*.5
+    const bottom = partBases[offset] ? ground+partBases[offset]-.45 : low-2.5
     const top = Math.max(ground+h, high+1.2+rise)
     const eaves = top-rise
     const floorHeight = Math.max(.5,(eaves-ground)/floors)
-    const color = tint(kind)
+    const color = wallColors[offset] ? new T.Color(wallColors[offset]) : tint(kind)
     const cap = kind===0 || kind===1 ? tint(5) : kind===2 ? civicRoof : paleRoof
     for(let i=0; i<pts.length; i++) {
       const a=pts[i], b=pts[(i+1)%pts.length]
@@ -166,8 +240,11 @@ export function createBuildings(features:number[][], heightAt:GroundHeight) {
       vertex(batch,a,eaves,color,0,floors,floors,kind)
       batch.index.push(n,n+1,n+2, n,n+2,n+3)
     }
-    roof(batch,pts,eaves,cap,rise)
-    obstacles.push({minX,maxX,minZ,maxZ,maxY:top})
+    if (rise>0 && pts.length!==4) gable(batch,pts,eaves,rise,color,cap,cx,cz,maxX-minX,maxZ-minZ)
+    else roof(batch,pts,eaves,cap,rise)
+    if(partBases[offset]) continue
+    if(minX<0 && maxX>-485 && minZ<1135 && maxZ>902) shopBounds(pts,minZ,maxZ,top,obstacles)
+    else obstacles.push({minX,maxX,minZ,maxZ,maxY:top})
   }
 
   for(const tile of tiles.values()) {

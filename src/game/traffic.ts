@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {contact,impulse} from './impact'
 import type { createGame, World } from '../game'
 import { Parts, contactShadow, material, type Point } from './geometry'
 
@@ -29,6 +30,7 @@ type Vehicle = {
   dx: number
   dz: number
   nextInCell: number
+  drift?: {vx:number; vz:number; spin:number; wait:number; resting:boolean}
   color: T.Color
   style: number
 }
@@ -182,8 +184,8 @@ const cellId = (x: number, z: number) => (x + 256) * 512 + z
 const capacity = 168
 
 /**
- * Ambient traffic uses the bundled road network. These are visual agents, not
- * solid obstacles. They brake for the player without trapping them in traffic.
+ * Moving cars follow OSM lanes until a collision takes them off course.
+ * Struck cars coast to a stop, then ease back onto the network when clear.
  */
 export function createTraffic(scene: T.Scene, world: World, roads: number[][][], names: string[], radii: number[] = []) {
   let seed = 38137
@@ -310,7 +312,70 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     locate(car)
   }
 
+  // A displaced car moves independently of its lane. Keep parked cars at
+  // their new positions. Moving cars steer back only after the player clears.
+  function coast(car:Vehicle,dt:number,state:State) {
+    const motion=car.drift!
+    if(motion.resting)return
+    motion.wait-=dt
+    const angle=Math.atan2(car.dx,-car.dz)+motion.spin*dt
+    car.dx=Math.sin(angle);car.dz=-Math.cos(angle)
+    car.x+=motion.vx*dt;car.z+=motion.vz*dt
+    const friction=Math.exp(-1.72*dt)
+    motion.vx*=friction;motion.vz*=friction;motion.spin*=friction
+    if(motion.wait>0)return
+    if(!car.cruise){motion.resting=true;return}
+    if(Math.hypot(car.x-state.carPosition.x,car.z-state.carPosition.z)<11)return
+    const {x,z,dx,dz}=car
+    locate(car)
+    const f=1-Math.exp(-1.35*dt)
+    const turn=Math.atan2(dx*car.dz-dz*car.dx,dx*car.dx+dz*car.dz)
+    if(Math.hypot(x-car.x,z-car.z)<.06&&Math.abs(turn)<.025){
+      car.drift=undefined
+      return
+    }
+    car.x=x+f*(car.x-x);car.z=z+f*(car.z-z)
+    car.dx=Math.sin(angle+turn*f);car.dz=-Math.cos(angle+turn*f)
+  }
+
+  function collide(car:Vehicle,state:State) {
+    const walking=state.mode==='walk'
+    const p=walking?state.walkerPosition:state.carPosition
+    const v=walking?state.walkerVelocity:state.carVelocity
+    if(Math.abs(p.x-car.x)>5.7||Math.abs(p.z-car.z)>5.7||p.y-height(car.x,car.z)>1.85)return
+    const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw)
+    const hit=contact(
+      {x:p.x,z:p.z,fx,fz,halfWidth:walking?.27:.999,halfLength:walking?.27:2.32},
+      {x:car.x,z:car.z,fx:car.dx,fz:car.dz,halfWidth:car.style===2?1:.938,halfLength:[2.22,2.31,2.57][car.style]}
+    )
+    if(!hit)return
+    const {nx,nz,depth}=hit
+    if(walking){
+      p.x+=nx*depth;p.z+=nz*depth
+      const inward=Math.min(0,v.x*nx+v.z*nz)
+      v.x-=inward*nx;v.z-=inward*nz
+      car.speed=0
+      return
+    }
+    const vx=car.drift?.vx??car.speed*car.dx,vz=car.drift?.vz??car.speed*car.dz
+    const ratio=car.cruise?(car.style===2?.61:.85):.31
+    const change=impulse(hit,v.x-vx,v.z-vz,ratio)
+    const shift=(depth+.005)/(1+ratio)
+    p.x+=nx*shift;p.z+=nz*shift
+    car.x-=nx*shift*ratio;car.z-=nz*shift*ratio
+    v.x+=change.x;v.z+=change.z
+    const lever=(car.x-p.x)*nz-(car.z-p.z)*nx
+    const turn=clamp(lever*change.closing*.038,-3.1,3.1)
+    car.drift={
+      vx:vx-change.x*ratio,vz:vz-change.z*ratio,
+      spin:turn*.8,wait:2.8,resting:false
+    }
+    car.speed=0
+    return {strength:change.closing,spin:turn}
+  }
+
   function update(dt: number, state: State) {
+    let strength=0,spin=0,contacted=false
     if (!group.visible) return
     const camera = state.position
     const protectView = state.mode === 'drive' && state.speed < .5 &&
@@ -325,12 +390,18 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     for (const child of group.children) (child as T.InstancedMesh).count = 0
     for (const car of cars) {
-      if (car.cruise) advance(car, clamp(dt, 0, .1), state, protectView)
+      if(car.drift)coast(car,dt,state)
+      else if (car.cruise) advance(car, clamp(dt, 0, .1), state, protectView)
       const distance = (car.x - camera.x) ** 2 + (car.z - camera.z) ** 2
       if (distance > 487 ** 2) continue
       if (protectView && (car.x ** 2 + (car.z - 167) ** 2 < 52 ** 2)) continue
-      if ((car.x - state.carPosition.x) ** 2 + (car.z - state.carPosition.z) ** 2 < 3.45 ** 2) continue
-      if (state.mode === 'walk' && distance < 1.43 ** 2) continue
+      if(state.mode!=='drone'){
+        const impact=collide(car,state)
+        if(impact){
+          contacted=true
+          if(impact.strength>strength){strength=impact.strength;spin=impact.spin}
+        }
+      }
       display(car)
     }
     for (const child of group.children) {
@@ -338,6 +409,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       batch.instanceMatrix.needsUpdate = true
       if (batch.instanceColor) batch.instanceColor.needsUpdate = true
     }
+    if(contacted)return {strength,spin}
   }
   return { group, update }
 }

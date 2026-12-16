@@ -130,7 +130,7 @@ function makeArm(s: number) {
   return { arm, wrist }
 }
 
-export function createAvatar() {
+export function createAvatar(carBody: T.Group) {
   const root = new T.Group()
   const body = makeTorso()
   const head = makeHead()
@@ -142,10 +142,36 @@ export function createAvatar() {
   shadow.position.y = .025
   root.add(body, shadow)
   root.visible = false
+  let driver: Awaited<ReturnType<typeof import('./driver').loadDriver>> | undefined
+  let requested = false
+  function requestDriver() {
+    if (requested || typeof document === 'undefined') return
+    requested = true
+    void import('./driver')
+      .then(module => module.loadDriver(carBody, root))
+      .then(model => {
+        driver = model
+        if (root.visible) driver.onFoot(0, 0, 0)
+        else driver.seated(0, 0)
+        body.visible = false
+      })
+      .catch(error => console.warn('Keeping the procedural character.', error))
+  }
+  if (typeof window !== 'undefined') {
+    if (window.requestIdleCallback) window.requestIdleCallback(requestDriver, { timeout: 3500 })
+    else window.setTimeout(requestDriver, 1700)
+  }
   let phase = 0, time = 0, stride = 0, air = 0
   return {
     root,
+    seated(dt: number, steering: number) {
+      driver?.seated(dt, steering)
+    },
     update(dt: number, speed: number, altitude: number) {
+      requestDriver()
+      shadow.position.y = .036 - altitude
+      shadow.material.opacity = .57 / (1 + altitude * 3)
+      if (driver) return driver.onFoot(dt, speed, altitude)
       time += dt
       stride = T.MathUtils.damp(stride, Math.min(1, speed / 2), 13, dt)
       air = T.MathUtils.damp(air, altitude > .025 ? 1 : 0, 22, dt)
@@ -156,8 +182,6 @@ export function createAvatar() {
       body.position.x = .021 * Math.cos(phase) * stride
       body.rotation.set(-.032 - .144 * run - .108 * air, sway * .102, -.025 * sway)
       head.rotation.set(-body.rotation.x, -body.rotation.y + .061 * Math.sin(time * 1.134), 0)
-      shadow.position.y = .025 - altitude
-      shadow.material.opacity = .57 / (1 + altitude * 3)
       for (const { s, arm, wrist, thigh, shin, foot } of limbs) {
         const swing = s * sway
         const lift = Math.max(0, s * Math.cos(phase)) ** 2 * stride * (1 - air)

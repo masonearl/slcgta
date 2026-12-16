@@ -19,6 +19,7 @@ export interface GameInput {
 
 export interface World {
   heightAt: (x: number, z: number) => number
+  walkHeightAt?: (x: number, z: number, previousY: number) => number
   obstacles: Obstacle[]
   bounds?: Obstacle
 }
@@ -37,9 +38,10 @@ const approachZero = (v: number, amount: number) => Math.sign(v) * Math.max(0, M
  */
 export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn) {
   const ground = world.heightAt
+  const footGround = world.walkHeightAt ?? ground
   const bounds = world.bounds ?? { minX: -2120, maxX: 2120, minZ: -1620, maxZ: 3070 }
   const { pushOut, cameraDistance } = collisionGrid(world.obstacles, bounds)
-  const car = createCar(), avatar = createAvatar()
+  const car = createCar(), avatar = createAvatar(car.body)
   scene.add(car.root, avatar.root)
   const vehicle = car.root.position, walker = avatar.root.position, drone = new T.Vector3()
   const driveVelocity = new T.Vector3(), walkVelocity = new T.Vector3(), flyVelocity = new T.Vector3()
@@ -51,13 +53,16 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     reverse: false,
     nearCar: false,
     carPosition: vehicle,
+    carVelocity: driveVelocity,
+    walkerPosition: walker,
+    walkerVelocity: walkVelocity,
     cameraYaw: 0,
     lights: false,
     color: paintColor,
     steering: 0,
     sliding: false,
   }
-  let driveYaw = 0, footYaw = 0
+  let driveYaw = 0, footYaw = 0, spin = 0
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
   let hero = 1, steer = 0, jumpHeld = false, manualLook = 0
   let home = spawn
@@ -101,11 +106,12 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const lock = .535 / (1 + speed * speed * .0045) * (handbrake ? 1.32 : 1)
     steer = damp(steer, turn * lock, turn ? 8.3 : 13, dt)
     const turnRate = clamp(Math.tan(steer) * forward / 2.77, -1.78, 1.78)
-    driveYaw += turnRate * dt
+    driveYaw += (turnRate + spin) * dt
+    spin = damp(spin, 0, 3.8, dt)
     const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)
     // Express old momentum in the newly steered frame, then damp tire slip.
     const vx = forward * sin + lateral * cos, vz = -forward * cos + lateral * sin
-    const grip = handbrake ? 1.95 : 12.6
+    const grip = handbrake || Math.abs(spin) > .31 ? 1.95 : 12.6
     const slip = (-vx * fz + vz * fx) * Math.exp(-grip * dt)
     const along = vx * fx + vz * fz
     driveVelocity.set(fx * along - fz * slip, 0, fz * along + fx * slip)
@@ -122,7 +128,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const sin = Math.sin(viewYaw), cos = Math.cos(viewYaw)
     const speed = sprint ? 6.5 : 2.45
     const x = forward * sin + right * cos, z = -forward * cos + right * sin
-    const floor = ground(walker.x, walker.z)
+    const floor = footGround(walker.x, walker.z, walker.y)
     const onGround = walker.y <= floor + .036
     if (onGround && jump && !jumpHeld) walkVelocity.y = 5.68
     jumpHeld = jump
@@ -141,7 +147,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       }
     }
     pushOut(walker, walkVelocity, .303)
-    const level = ground(walker.x, walker.z)
+    const level = footGround(walker.x, walker.z, walker.y)
     if (walker.y <= level || (onGround && walkVelocity.y <= 0 && walker.y - level < .23)) {
       walker.y = level
       walkVelocity.y = 0
@@ -188,11 +194,14 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const horizontal = cameraDistance(p, dx, dz, arm, height)
       const squeeze = 1 - smoothstep(horizontal, driving ? 1 : .28, driving ? 3.65 : .97)
       const cx = p.x + dx * horizontal, cz = p.z + dz * horizontal
-      const cy = Math.max(ground(cx, cz) + .37, p.y + anchor + distance * Math.sin(angle))
+      const intended = p.y + anchor + distance * Math.sin(angle)
+      const cy = Math.max(ground(cx, cz) + .37, intended)
       const y = lerp(cy, p.y + (driving ? 5.8 : 3.3), squeeze)
       camera.position.set(cx, y, cz)
       const focus = driving ? lerp(1.43, 2.159, hero) : 1.13
-      pitch = Math.atan2(p.y + focus - y, Math.max(horizontal, .05))
+      // Continue tilting above eye level even after the boom reaches the ground.
+      const lookHeight = lerp(intended, y, squeeze)
+      pitch = Math.atan2(p.y + focus - lookHeight, Math.max(horizontal, .05))
     }
     camera.rotation.set(pitch, -viewYaw, 0, 'YXZ')
     camera.updateMatrixWorld()
@@ -214,7 +223,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
         tilt = damp(tilt, 0, 3.4, dt)
       }
     } else viewYaw += dx * scale
-    tilt = clamp(tilt + dy * scale * (flying ? -1 : 1), flying ? -1.53 : -.35, flying ? 1.5 : .98)
+    tilt = clamp(tilt + dy * scale * (flying ? -1 : 1), flying ? -1.53 : -.934, flying ? 1.5 : .98)
     let forward = clamp(input.forward ?? 0, -1, 1), right = clamp(input.right ?? 0, -1, 1)
     if (state.mode === 'walk') {
       const divisor = Math.max(1, Math.hypot(forward, right))
@@ -230,6 +239,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       else fly(step, forward, right, input.up ?? 0, !!input.sprint)
     }
     if (state.mode === 'drive') {
+      avatar.seated(dt, steer)
       if (driveVelocity.lengthSq() > .12 || dx || dy) hero = damp(hero, 0, dx || dy ? 11 : 2.8, dt)
       viewYaw = dampAngle(viewYaw, driveYaw + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
     }
@@ -254,6 +264,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   function reset(location?: Spawn) {
     if (location) home = location
     driveYaw = home.yaw
+    spin = 0
     vehicle.set(clamp(home.x, bounds.minX + 3, bounds.maxX - 3), 0, clamp(home.z, bounds.minZ + 3, bounds.maxZ - 3))
     vehicle.y = ground(vehicle.x, vehicle.z)
     driveVelocity.set(0, 0, 0)
@@ -261,6 +272,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     walkVelocity.set(0, 0, 0)
     car.body.rotation.set(0, 0, 0)
     avatar.root.visible = false
+    avatar.seated(0, 0)
     jumpHeld = false
     state.mode = 'drive'
     state.sliding = false
@@ -285,6 +297,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       }
       if (!clear) return false
       driveVelocity.set(0, 0, 0)
+      spin = 0
       car.update(0, 0, false, false)
       car.body.rotation.set(0, 0, 0)
       steer = 0
@@ -296,6 +309,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       jumpHeld = false
     } else if (state.mode === 'walk' && state.nearCar) {
       avatar.root.visible = false
+      avatar.seated(0, steer)
       state.mode = 'drive'
     } else return false
     recenter()
@@ -322,6 +336,24 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     placeCamera()
   }
 
+  function applyImpact(yawImpulse = 0) {
+    spin = clamp(spin + yawImpulse, -7, 7)
+    drive(0, 0, 0, false)
+    syncState()
+    placeCamera()
+  }
+
+  function flyTo(x: number, y: number, z: number, yaw: number, pitch: number) {
+    if (state.mode !== 'drone') toggleDrone()
+    drone.set(x, y, z)
+    flyVelocity.set(0, 0, 0)
+    viewYaw = yaw
+    tilt = clamp(pitch, -1.53, 1.5)
+    zoom = 1
+    syncState()
+    placeCamera()
+  }
+
   function setColor(color: string | number) {
     car.paint.color.set(color)
     state.color = car.paint.color.getHex()
@@ -334,5 +366,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, reset, recenter, interact, toggleDrone, setColor, toggleLights }
+  return { state, update, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, carRoot: car.root, carPaint: car.paint }
 }

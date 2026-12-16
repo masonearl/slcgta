@@ -62,5 +62,23 @@ export function audio() {
     wind.gain.setTargetAtTime(paused?0:.018+speed*.002+(slide?.19:0),now,.09)
     horn.gain.setTargetAtTime(!paused&&beep&&car?.194:0,now,.016)
   }
-  return {toggle,update}
+  let lastImpact=-1
+  function crash(strength:number) {
+    if(!enabled||ctx.currentTime-lastImpact<.18)return
+    lastImpact=ctx.currentTime
+    const gain=ctx.createGain()
+    gain.gain.setValueAtTime(Math.min(.82,strength*.04),lastImpact)
+    gain.gain.exponentialRampToValueAtTime(.001,lastImpact+.4)
+    gain.connect(master)
+    const thump=ctx.createOscillator()
+    thump.frequency.setValueAtTime(140,lastImpact)
+    thump.frequency.exponentialRampToValueAtTime(31,lastImpact+.19)
+    thump.connect(gain);thump.start();thump.stop(lastImpact+.4)
+    const data=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.29),ctx.sampleRate)
+    const samples=data.getChannelData(0)
+    for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*.75
+    const noise=ctx.createBufferSource();noise.buffer=data
+    noise.connect(gain);noise.start()
+  }
+  return {toggle,update,crash}
 }

@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#141920"/>
     <meta name="description" content="Drive Capitol Hill, explore downtown Salt Lake City on foot, or fly over a Three.js reconstruction built with open geographic data."/>
     <link rel="icon" type="image/svg+xml" href="/mark.svg"/>
+    <link rel="preload" href="/ortho.webp" as="image" crossorigin="anonymous"/>
+    <link rel="preload" href="/sky.webp" as="image" crossorigin="anonymous"/>
+    <link rel="preload" href="/geo/slc.json" as="fetch" crossorigin="anonymous"/>
     <title>SLC GTA — Salt Lake City Free Roam</title>
     <link rel="stylesheet" href="/src/style.css"/>
   </head>
@@ -13,6 +16,7 @@
     <main id="game">
       <canvas id="world" tabindex="0" aria-label="Salt Lake City in 3D. Press Escape to see all controls."></canvas>
       <div id="hud">
+        <canvas id="labels" aria-hidden="true"></canvas>
         <header>
           <div class="brand">
             <svg viewBox="0 0 64 42" width="54" height="40" aria-hidden="true">
@@ -91,7 +95,19 @@
           <div><span>Hide interface</span><kbd>P</kbd></div>
           <div><span>Sound</span><kbd>N</kbd></div>
         </div>
+        <details class="controllers"><summary>Xbox &amp; PS5 controls</summary>
+          <p>Pair or plug in a controller, then press a button.</p>
+          <div class="guide">
+            <div>Steer / move <kbd>LS</kbd></div><div>Look <kbd>RS</kbd></div>
+            <div>Accelerate <kbd>RT / R2</kbd></div><div>Brake / reverse <kbd>LT / L2</kbd></div>
+            <div>Enter / exit <kbd>Y / △</kbd></div><div>Run <kbd>A / ×</kbd></div>
+            <div>Jump <kbd>X / □</kbd></div><div>Handbrake <kbd>RB / R1</kbd></div>
+            <div>Drone <kbd>↑</kbd></div><div>Respawn <kbd>↓</kbd></div>
+            <div>Horn <kbd>LS press</kbd></div><div>Center <kbd>RS press</kbd></div>
+          </div><p>View / Create opens the map. Menu / Options pauses. Use the D-pad, A / × to choose and B / ○ to go back.</p>
+        </details>
         <h3>Customize</h3>
+        <div class="row"><span>Place names · B</span><button id="names" aria-pressed="true">On</button></div>
         <div class="row"><label for="sunlight">Time of day</label><select id="sunlight"></select></div>
         <div class="row"><span>Paint</span><div id="paints"></div></div>
         <div class="row"><label for="detail">Graphics</label><select id="detail"><option value="auto">Adaptive</option><option value="high">High</option><option value="low">Performance</option></select></div>
@@ -103,12 +119,18 @@
     <dialog id="cityMap" aria-labelledby="map-title">
       <div class="panel-title"><h2 id="map-title">Salt Lake City</h2><button id="layer">Aerial</button><button data-close aria-label="Close map"><i data-lucide="x"></i></button></div>
       <div class="map-grid">
-        <canvas id="atlas" width="1080" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
+        <div id="mapPane">
+          <div id="mapScale"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
+          <canvas id="atlas" width="1080" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
+          </div>
         <section>
-          <h3>Fast travel</h3>
+          <input id="find" type="search" placeholder="Find a place or address" aria-label="Find a place or address"/>
+          <select id="filter" aria-label="Place category"><option value="">Fast travel &amp; all places</option><option>City Creek</option><option>Dining</option><option>Cafés</option><option>Bars</option><option>Shops</option><option>Buildings</option><option>Landmarks</option><option>Parks</option><option>Hotels</option></select>
+          <h3 id="resultTitle">Fast travel</h3>
+          <div id="matches" hidden></div>
           <div id="stops"></div>
           <p id="pinText">Select a spot on the map to set a waypoint.</p>
-          <button id="clearPin" hidden>Clear waypoint</button>
+          <div class="route-buttons"><button id="navigate" hidden>Navigate</button><button id="clearPin" hidden>Clear</button></div>
         </section>
       </div>
       <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USDA NAIP · July 2024</span></footer>

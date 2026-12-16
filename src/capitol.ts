@@ -78,6 +78,26 @@ function columns(m: Masonry) {
   ], 20, [[0.81, 0.76], [0.68, 12.68], [1.09, 13.96]])
   const { position, uv } = shaft.attributes
   for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / 11.5)
+  // Carved leaf profile derived from Kletting's section of the granite
+  // capital, Utah State Archives series 1135, sheet 112 (item 36).
+  const leaf = new THREE.BufferGeometry()
+  const vertices: number[] = []
+  const triangles: number[] = []
+  for (const [y, r, w] of [
+    [0, 0.55, 0.1], [0.24, 0.73, 0.16], [0.47, 0.78, 0.23],
+    [0.64, 0.9, 0.26], [0.63, 1.04, 0.22], [0.49, 1.1, 0.13],
+  ]) {
+    const i = vertices.length / 3
+    vertices.push(-w, y, r, 0, y, r + 0.09, w, y, r)
+    if (i) {
+      triangles.push(i - 3, i - 2, i, i, i - 2, i + 1)
+      triangles.push(i - 2, i - 1, i + 1, i + 1, i - 1, i + 2)
+    }
+  }
+  leaf.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  leaf.setIndex(triangles)
+  leaf.computeVertexNormals()
+  const scroll = new THREE.TorusGeometry(0.19, 0.065, 4, 9)
   return (x: number, z: number) => {
     m.box(x, 6.46, z, 1.8, 0.93, 1.8, stone)
     m.mesh(shaft, trim, x, 6, z, 0.88, 1, 0.88, 0, m.shaft)
@@ -85,9 +105,11 @@ function columns(m: Masonry) {
     // Two staggered rings of carved leaves and corner volutes.
     for (let i = 0; i < 8; i++) {
       m.turn(i * Math.PI / 4, () => {
-        m.orb(0, 18.97, 0.73, 0.32, 0.45, 0.23, shade)
-        m.orb(0.19, 19.26, 0.81, 0.23, 0.42, 0.25, trim, -0.39)
-        if (i % 2) m.orb(0, 19.61, 1.12, 0.31, 0.3, 0.34, trim)
+        m.mesh(leaf, stone, 0, 18.52, 0)
+        if (i % 2) m.mesh(scroll, trim, 0, 19.66, 1.18)
+      }, x, z)
+      m.turn((i + 0.5) * Math.PI / 4, () => {
+        m.mesh(leaf, trim, 0, 18.98, 0.07)
       }, x, z)
     }
   }
@@ -102,6 +124,31 @@ function basement(m: Masonry, x: number, z: number) {
   m.box(x, 3.15, z + 0.27, 0.11, 3.2, 0.09, bronze)
   m.box(x, 3.41, z + 0.27, w, 0.1, 0.09, bronze)
   m.box(x, 1.41, z + 0.08, 2.7, 0.25, 0.61, trim)
+}
+
+function entranceLights(m: Masonry) {
+  const globe = new THREE.SphereGeometry(1, 10, 7)
+  const cage = new THREE.TorusGeometry(0.215, 0.017, 5, 14)
+  const equator = cage.clone().rotateX(Math.PI / 2)
+  cage.rotateY(Math.PI / 2)
+  const porcelain = new THREE.MeshStandardMaterial({
+    color: 0xf6ede1, roughness: 0.35, emissive: 0xffdfab, emissiveIntensity: 0.46,
+  })
+  for (let i = -3; i <= 3; i++) {
+    m.box(i * bay, 19.91, 30.52, 0.32, 0.22, 0.32, bronze)
+    m.mesh(globe, 0xffffff, i * bay, 19.69, 30.52, 0.21, 0.24, 0.21, 0, porcelain)
+  }
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    const x = i * bay
+    const z = entryFace + 0.59
+    m.box(x, 8.31, entryFace + 0.36, 0.09, 0.11, 0.52, bronze)
+    m.orb(x, 8.29, entryFace + 0.08, 0.15, 0.25, 0.14, bronze)
+    m.box(x, 8.61, z, 0.083, 0.69, 0.083, bronze)
+    m.mesh(globe, 0xffffff, x, 9.01, z, 0.21, 0.27, 0.21, 0, porcelain)
+    m.box(x, 9.28, z, 0.26, 0.07, 0.26, bronze)
+    m.mesh(cage, bronze, x, 9.01, z, 1, 1.26, 1)
+    m.mesh(equator, bronze, x, 9.01, z)
+  }
 }
 
 // Continuous frieze, modillions and balustrade over the wings.
@@ -286,7 +333,7 @@ function northEntry(m: Masonry) {
 export function createCapitol(): THREE.Group {
   const m = new Masonry()
   const column = columns(m)
-  m.wall(0, 2.65, 0, 124, 6.4, 54, 0xd1cdc3)
+  m.wall(0, 2.65, 0, 124, 6.4, 54, 0xdcd9d2, true)
   m.box(0, 0.42, 0, 124.53, 0.79, 54.52, shade)
   m.box(0, 5.72, 0, 124.72, 0.56, 54.64, stone)
   m.box(0, 5.37, 0, 124.19, 0.22, 54.19, recess)
@@ -348,6 +395,7 @@ export function createCapitol(): THREE.Group {
     })
   }
   pediment(m, top, 17)
+  entranceLights(m)
   northEntry(m)
   roof(m)
   stairs(m)

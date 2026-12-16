@@ -26,7 +26,7 @@ only. The model includes reconstructed, sampled and artistic details.
 - [USDA NAIP](https://gis.utah.gov/products/sgid/aerial-photography/naip/)
   [public-domain aerial photography](https://www.fpacbc.usda.gov/geospatial-services/customer-services)
   comes from the [USDA image service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer).
-  The 4,096 × 4,096 district image in `public/ortho.jpg` spans X −2304 to 2304 and
+  The 4,096 × 4,096 district image in `public/ortho.webp` spans X −2304 to 2304 and
   Z −1792 to 3328. The four source tiles (4011109 SE, 4011110 SW, 4011117 NE and
   4011118 NW) are dated 2024-07-07. Run `sh scripts/orthophoto.sh` to request the
   latest mosaic. The wider 2024 valley texture is a lower-resolution background.
@@ -59,3 +59,22 @@ provides the sky and specular lighting, converted to WebP. The sky is illustrati
 Three.js, Lucide, Barlow, Barlow Condensed and IBM Plex Mono have their
 respective notices in [public/licenses](public/licenses). All original game
 code is offered under [MIT](LICENSE).
+
+## Additional layers
+
+- [Geographic data notes](public/geo/README.md) cover the USGS lidar measurements,
+  transformations, sampling and data refresh. Original OpenStreetMap data and
+  the derived [place index](public/geo/places.json), [intersection controls](src/city/streetscape/controls.json)
+  and baked shadow masks are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  Run `python3 scripts/places.py` after the map bake. See [the intersection importer](src/city/streetscape/extract.py).
+- The [municipal street grid](https://www.slc.gov/Finance/business-licensing/application-process/business-licensing-directions/)
+  starts at South Temple and Main. The game retains the irregularities of the
+  mapped centerlines. Only selected intersections have detailed signals.
+- [City Creek Center](https://shopcitycreekcenter.com/) was checked for
+  dining names in December 2026. A directory match confirms a name in the
+  center's listings. Locations are from OSM and sometimes adjusted to reach
+  an exterior shop sign. Names and hours may change. Listings are illustrative
+  and do not imply endorsement or participation by any business.
+- [Asphalt 04](https://polyhaven.com/a/asphalt_04) by Poly Haven is a CC0 road
+  surface texture, converted to WebP. See [driver credits](public/game/CREDITS.md)
+  for the original rigged avatar and its CC0 data sources.

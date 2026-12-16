@@ -64,7 +64,7 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
     for (let i=0;i<tile.length;i+=2) {
       const x=tile[i], z=tile[i+1]
       tmp.position.set(x,heightAt(x,z)-.17,z)
-      const h = 6.5+random()*7.4
+      const h = x > -250 && x < -237 && z>910 && z<1120 ? 3.4+random()*1.5 : 6.5+random()*7.4
       tmp.scale.set(h*(.71+.37*random()),h,1)
       color.setHSL(.172+random()*.095, .27+random()*.21, .268+random()*.17)
       const azimuth = random()*Math.PI

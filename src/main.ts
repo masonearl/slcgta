@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {createStreetscape} from './city/streetscape'
+import {fetchDirectory,placeLabels} from './directory'
 import {createTraffic} from './game/traffic'
 import { createCapitol, capitolFloor } from './capitol'
 import { createGrounds } from './grounds'
@@ -6,6 +8,7 @@ import { createCity } from './city'
 import { createGame, type World } from './game'
 import { controls } from './interface'
 import { mapView, places } from './map'
+import {carReflections} from './reflections'
 import { lightCity } from './lighting'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!
@@ -50,21 +53,40 @@ async function boot() {
   quality(detail)
   window.addEventListener('resize',resize)
   const loader=new T.TextureLoader()
+  const directory=fetchDirectory()
   const sky=loader.loadAsync('/sky.webp')
-  const ortho=await loader.loadAsync('/ortho.jpg')
+  const ortho=await loader.loadAsync('/ortho.webp')
   ortho.colorSpace=T.SRGBColorSpace
   ortho.anisotropy=4
   const cityPromise=createCity({texture:ortho,minX:-2304,maxX:2304,minZ:-1792,maxZ:3328})
   const capitol=createCapitol()
   const campus=createGrounds()
   loading.textContent='Building Salt Lake City'
-  const [city,clouds]=await Promise.all([cityPromise,sky])
+  const [city,clouds,points]=await Promise.all([cityPromise,sky,directory])
   const light=lightCity(scene,clouds,renderer)
   scene.add(city.group,campus.group,capitol)
+  const street=createStreetscape(city.roads,city.roadNames,city.roadRadii,city.heightAt,city.furniture)
+  scene.add(street.group)
+  // OSM points include upper-floor and interior tenant locations. Guide
+  // players to the matching street-level sign when one is available.
+  for(const p of points){
+    if(!p.mall)continue
+    const door=city.storefronts.find(s=>!s.level&&s.name===p.name)
+    if(door){p.x=door.x;p.z=door.z}
+  }
+  const labels=placeLabels(camera,points,city.heightAt,city.obstacles)
+  const fixtures=[]
+  for(const [list,step] of [[city.furniture.trees,2],[city.furniture.streetTrees,2],[city.furniture.lamps,4]] as const){
+    for(let i=0;i<list.length;i+=step){
+      const x=list[i]*.1,z=list[i+1]*.1
+      fixtures.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,maxY:city.heightAt(x,z)+5})
+    }
+  }
   const world:World={
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z),
+    walkHeightAt:(x,z,previousY)=>z>800?city.walkHeightAt(x,z,previousY):world.heightAt(x,z),
     obstacles:[
-      ...city.obstacles,...campus.obstacles,
+      ...city.obstacles,...campus.obstacles,...street.obstacles,...fixtures,
       ...[-7,0,7].map(x=>({minX:x-1.1,maxX:x+1.1,minZ:59,maxZ:61,maxY:x===0?25:3.39})),
       {minX:-62.1,maxX:62.1,minZ:-27.1,maxZ:27.1,maxY:25},
       {minX:-18,maxX:18,minZ:-37,maxZ:-27,maxY:21},
@@ -77,26 +99,56 @@ async function boot() {
   }
   const game=createGame(scene,camera,world,places[0])
   const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii)
+  const reflections=carReflections(renderer,scene,game)
   const map=mapView(city.roads,city.roadNames,campus.paths,ortho.image as HTMLImageElement)
   const ui=controls(game,map,i=>{
     light.setTime(i)
+    reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
-  },quality)
+  },quality,points,labels.toggle)
+  let shock=0
+  const shake=!matchMedia("(prefers-reduced-motion: reduce)").matches
   let lastTime=0, hudUpdate=-100, frames=0, elapsed=0
   loading.textContent='Preparing the streets'
   function draw(now:number){
     const dt=Math.min(.1,(now-lastTime)/1000)
     lastTime=now
     if(document.hidden)return
+    ui.poll(dt)
     if(!ui.paused()){
-      game.update(dt,ui.input())
-      traffic.update(dt,game.state)
+      // Limit each relative displacement to ~1.4 m. Fast crossings still
+      // resolve even if the browser drops a frame or a tab resumes.
+      const input=ui.input()
+      const count=game.state.mode==='drive'?Math.max(1,Math.ceil(dt*(game.state.speed+19)/1.4)):1
+      input.lookX/=count;input.lookY/=count;input.zoom/=count
+      let impact=0
+      for(let i=0;i<count;i++){
+        const before=game.state.speed
+        game.update(dt/count,input)
+        if(game.state.mode==='drive')impact=Math.max(impact,before-game.state.speed)
+        const hit=traffic.update(dt/count,game.state)
+        if(hit){
+          game.applyImpact(hit.spin)
+          impact=Math.max(impact,hit.strength)
+        }
+      }
+      if(impact>2.4){
+        shock=Math.min(1,impact/20)
+        ui.crash(impact)
+      }
+      if(shock>.002&&shake){
+        camera.rotation.z+=shock*.028*Math.sin(now*.044)
+        camera.position.y+=shock*.145*Math.sin(now*.067)
+        shock*=Math.exp(-8*dt)
+      }
       light.update(camera,game.state.position)
       if(now-hudUpdate>40) {
         hudUpdate=now
         ui.refresh(now)
+        labels.update(game.state.position,map.waypoint(),game.state.mode==='drone')
       }
     }
+    reflections.update(now,detail)
     renderer.render(scene,camera)
     if(!start.hidden)start.hidden=true
     // Lower the pixel budget if a sustained movement sample is slow.

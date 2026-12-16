@@ -1,38 +1,8 @@
 import * as T from 'three'
 import { Parts, contactShadow, material, type Point } from './geometry'
 
-const axle = 1.385
-const radius = .348
+import { axle, cabin, radius, wheelHubs } from './chassis'
 export const paintColor = 0xef411a
-
-function wheelAssembly() {
-  const tire = material(0x18191d, .87)
-  const black = material(0x222326, .31, .4)
-  const spoke = material(0x85848a, .24, .81)
-  const rotor = material(0x45464a, .47, .56)
-  const rim = material(0xc6c7cd, .23, .88)
-  const p = new Parts()
-  const disc = (mat: T.Material, r: number, depth: number, x: number) =>
-    p.add(new T.CylinderGeometry(r, r, depth, 48).rotateZ(Math.PI / 2), mat, x)
-  const ring = (mat: T.Material, r: number, thickness: number, x: number) =>
-    p.add(new T.TorusGeometry(r, thickness, 8, 48).rotateY(Math.PI / 2), mat, x)
-  disc(tire, radius, .229, 0)
-  for (const s of [-1, 1]) ring(tire, .311, .037, s * .106)
-  disc(black, .282, .02, .116)
-  ring(black, .267, .01, .139)
-  ring(rim, .269, .003, .147)
-  disc(rotor, .212, .01, .131)
-  for (let i = 0; i < 10; i++) {
-    const angle = Math.PI * i / 5
-    p.add(new T.BoxGeometry(.027, .22, .027).rotateX(.078).translate(.149, .151, 0).rotateX(angle), spoke)
-    p.add(new T.BoxGeometry(.007, .22, .007).translate(.163, .151, 0).rotateX(angle), rim)
-    p.add(new T.BoxGeometry(.024, .15, .013).rotateX(-.31).translate(.148, .185, -.026).rotateX(angle), black)
-    if (i % 2 === 0) p.oval(rim, .009, .009, .009, .174, .043 * Math.cos(angle), .043 * Math.sin(angle))
-  }
-  disc(black, .066, .03, .15)
-  disc(rim, .028, .009, .167)
-  return p.build()
-}
 
 function plate() {
   if (typeof document === 'undefined') return material(0xffffff)
@@ -89,8 +59,12 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
   const arch = .385
   for (const s of [-1, 1]) for (let i = 0; i <= 24; i++) zs.push(s * axle + arch * Math.cos(Math.PI * i / 24))
   const rows: Point[][] = []
-  for (const z of [...new Set(zs)].sort((a, b) => a - b)) {
-    const [w, y, deck] = profile(z)
+  for (const z of zs.sort((a, b) => a - b)) {
+    if (rows.length && z - rows[rows.length - 1][0][2] < .004) continue
+    const [w, y, top] = profile(z)
+    const { smoothstep } = T.MathUtils
+    const cockpit = smoothstep(z, -1.131, -.89) * (1 - smoothstep(z, 1.52, 1.866))
+    const deck = T.MathUtils.lerp(top, .583, cockpit)
     const d = Math.abs(Math.abs(z) - axle)
     const lower = z > 1.8 ? .168 + .187 * T.MathUtils.smoothstep(z, 1.8, 2.09) : d <= arch + .0001 ? radius + Math.sqrt(Math.max(0, arch * arch - d * d)) :
       d < arch + .044 ? T.MathUtils.lerp(radius, .168, (d - arch) / .044) : .168
@@ -121,13 +95,24 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
       p.line(paint, .018, archPoints, 24)
       p.surface(trim, [archPoints, archPoints.map(([, y, z]): Point => [side * .572, y, z])])
     }
-    p.line(trim, .0055, [-.81, -.48, -.03, .42, .86].map((z): Point => {
+    // Follow the loft at each crease so the cut line stays flush against the door.
+    const seam: Point[] = []
+    function crease(z: number, fraction: number, width: number) {
       const [w, y] = profile(z)
-      return [side * w * .986, y - .044, z]
-    }))
-    p.line(trim, .004, [[side * .897, .801, -.77], [side * .919, .674, -.787], [side * .904, .444, -.782],
-      [side * .88, .218, -.681], [side * .91, .216, .611], [side * .946, .442, .742],
-      [side * .967, .721, .77], [side * .946, .86, .768]])
+      seam.push([side * (w * width + .001), .168 + (y - .168) * fraction, z])
+    }
+    for (let i = 0; i <= 12; i++) crease(.768 - i * .128, .95, .984)
+    crease(-.779, .78, 1)
+    crease(-.782, .7, .998)
+    crease(-.756, .33, .974)
+    crease(-.716, .17, .9675)
+    for (let i = 0; i <= 12; i++) crease(-.631 + i * .102, .095, .964)
+    crease(.681, .17, .9675)
+    crease(.738, .33, .974)
+    crease(.772, .7, .998)
+    crease(.774, .78, 1)
+    seam.push(seam[0])
+    p.line(trim, .004, seam, 120)
     p.box(trim, .023, .03, .184, side * .949, .694, .535, .012)
     p.box(trim, .118, .064, 1.889, side * .868, .162, 0, .021)
   }
@@ -140,14 +125,23 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
   ]
   const left: Point[] = []
   const right: Point[] = []
-  p.surface(glass, roof.map(([z, w, base, top]): Point[] => {
+  const canopy = roof.map(([z, w, base, top]): Point[] => {
     const height = top - base
     const inner = w - .041 - height * .268
     left.push([-inner, top - .028, z])
     right.push([inner, top - .028, z])
     return [[-inner, top - .025, z], [-inner * .68, top - .005, z],
       [0, top + .008, z], [inner * .68, top - .005, z], [inner, top - .025, z]]
-  }))
+  })
+  const panel = material(0x12161c, .137, .56)
+  panel.name = 'Window'
+  panel.side = T.DoubleSide
+  p.surface(glass, canopy.slice(0, 4))
+  p.surface(panel, canopy.slice(3, 7))
+  p.surface(glass, canopy.slice(6))
+  p.line(trim, .014, canopy[3])
+  p.line(trim, .016, canopy[6])
+  p.line(trim, .013, canopy[9])
   for (const s of [-1, 1]) {
     const edge = s === -1 ? left : right
     p.line(paint, .039, edge, 32)
@@ -163,7 +157,7 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
     p.line(trim, .022, [[s * .803, .818, -.579], [s * .951, .908, -.563], [s * 1.002, .936, -.549]])
     p.oval(paint, .131, .062, .083, s * 1.028, .95, -.592)
     p.oval(trim, .121, .055, .028, s * 1.028, .946, -.539)
-    p.oval(glass, .104, .041, .014, s * 1.028, .95, -.52)
+    p.oval(panel, .104, .041, .014, s * 1.028, .95, -.52)
   }
 }
 
@@ -220,7 +214,11 @@ export function createCar() {
     color: paintColor, roughness: .29, metalness: .31, clearcoat: .91, clearcoatRoughness: .12,
     side: T.DoubleSide,
   })
-  const glass = material(0x111c28, .16, .48)
+  const glass = new T.MeshPhysicalMaterial({
+    color: 0x14212c, metalness: .34, roughness: .078, transparent: true,
+    opacity: .619, depthWrite: false, clearcoat: .75, clearcoatRoughness: .064,
+  })
+  glass.name = 'Window'
   glass.envMapIntensity = .58
   const trim = material(0x191a20, .47, .24)
   glass.side = trim.side = T.DoubleSide
@@ -230,16 +228,14 @@ export function createCar() {
   const p = new Parts()
   bodyShell(p, paint, glass, trim)
   fascias(p, paint, trim, lamp, tails, reverse)
+  const steering = cabin(p, trim)
   const body = p.build()
-  const wheels: T.Group[] = []
-  const wheel = wheelAssembly()
-  for (const z of [-axle, axle]) for (const s of [-1, 1]) {
-    const w = wheel.clone()
-    w.scale.x = s
-    w.position.set(s * .827, radius, z)
-    wheels.push(w)
-    root.add(w)
+  for (const mesh of body.children) {
+    if (mesh instanceof T.Mesh && mesh.material === glass) mesh.castShadow = false
   }
+  body.add(steering)
+  const wheels = wheelHubs()
+  root.add(wheels.hubs)
   root.add(body, contactShadow(2.92, 5.882, 5, .81))
   const beam = new T.SpotLight(0xffefd4, 850, 43, .52, .65, 1.65)
   beam.position.set(0, .584, -2.33)
@@ -249,11 +245,8 @@ export function createCar() {
   return {
     root, body, wheels, paint, beam,
     update(distance: number, steer: number, braking: boolean, reversing: boolean) {
-      for (const wheel of wheels) {
-        wheel.rotation.order = 'YXZ'
-        wheel.rotation.x -= distance / radius
-        wheel.rotation.y = wheel.position.z < 0 ? -steer : 0
-      }
+      wheels.update(distance, steer)
+      steering.rotation.z = -steer * 2.7
       tails.emissiveIntensity = braking ? 6 : beam.visible ? 2.2 : .98
       reverse.emissiveIntensity = reversing ? 3 : 0
       lamp.emissiveIntensity = beam.visible ? 5 : .15

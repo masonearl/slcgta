@@ -5,6 +5,8 @@ import {
 import type {createGame, GameInput} from './game'
 import {times} from './lighting'
 import {places,area,type mapView} from './map'
+import {searchPanel,type Destination} from './directory'
+import {controller} from './controller'
 import {audio} from './sound'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -43,7 +45,7 @@ function compass(yaw:number,pin:number|undefined) {
 }
 
 type Game=ReturnType<typeof createGame>
-export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void){
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean){
   createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
   const sound=audio()
   const state=game.state
@@ -79,15 +81,15 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   function renderMap() {
     const dest=map.waypoint()
-    el('clearPin').hidden=!dest
+    el('clearPin').hidden=el('navigate').hidden=!dest
     el('pinText').textContent=dest?
-      'Waypoint · '+distance(Math.hypot(dest.x-state.position.x,dest.z-state.position.z))+' away · '+gps(40.77743235-dest.z/111049.61)+'° N, '+gps(111.88821725-dest.x/84417.566)+'° W':
+      (dest.name||'Waypoint')+' · '+distance(Math.hypot(dest.x-state.position.x,dest.z-state.position.z))+' away · '+gps(40.77743235-dest.z/111049.61)+'° N, '+gps(111.88821725-dest.x/84417.566)+'° W':
       'Select a spot on the map to set a waypoint.'
     map.drawLarge(state.position,state.yaw)
   }
   function openMap() {
     if(atlas.open){resume();return}
-    resume();atlas.showModal();renderMap()
+    resume();atlas.showModal();search();renderMap()
   }
   function openMenu(){
     if(paused()){resume();return}
@@ -148,7 +150,16 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     button('layer').textContent=map.toggle()?'Streets':'Aerial'
     renderMap()
   }
-  el('atlas').onclick=e=>{map.placePin(e);renderMap()}
+  map.install(renderMap)
+  const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()})
+  button('navigate').onclick=()=>{resume();say(map.waypoint()?.name||'Waypoint set')}
+  const toggleNames=()=>{
+    const enabled=names()
+    button('names').setAttribute('aria-pressed',String(enabled))
+    button('names').textContent=enabled?'On':'Off'
+    if(!paused())say(enabled?'Place names on':'Place names off')
+  }
+  button('names').onclick=toggleNames
   button('clearPin').onclick=()=>{map.clear();renderMap()}
   if(!document.fullscreenEnabled)button('expand').hidden=true
   button('expand').onclick=async()=>{
@@ -182,8 +193,13 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }
     el('paints').append(b)
   }
+  const padControl=controller({
+    menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
+    fly:()=>game.toggleDrone(),reset,lights:headlights,action:openMap,
+    horn:()=>{if(!soundOn)toggleAudio()}
+  },say)
   const commands:Record<string,()=>void>={
-    KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
+    KeyB:toggleNames,KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
     KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
   }
   window.addEventListener('keydown',e=>{
@@ -193,6 +209,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       else if(!paused()){e.preventDefault();openMenu()}
       return
     }
+    if(e.target instanceof HTMLInputElement)return
     if(e.code==='KeyM'&&!e.repeat&&!photo){openMap();return}
     if(paused())return
     if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
@@ -252,7 +269,10 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     button('boost').textContent=car?'Brake':drone?'Rise':'Jump'
     button('step').hidden=car
     button('step').textContent=drone?'Fast':'Run'
-    const hints=car?[['WASD','Drive'],['F','Exit'],['V','Fly'],['M','Map'],['Esc','Menu']]:
+    const ps=padControl.dualSense
+    const hints=padControl.connected?
+      [[car?(ps?'R2/L2':'RT/LT'):'LS',car?'Drive':drone?'Fly':'Walk'],[ps?'△':'Y',car?'Exit':'Enter'],['↑','Drone'],[ps?'Options':'Menu','Controls']]:
+      car?[['WASD','Drive'],['F','Exit'],['V','Fly'],['M','Map'],['Esc','Menu']]:
       drone?[['WASD','Fly'],['E/Q','Altitude'],['V','Return'],['M','Map'],['Esc','Menu']]:
       [['WASD','Walk'],['Shift','Run'],['F','Enter'],['V','Fly'],['Esc','Menu']]
     el('hints').replaceChildren(...hints.map(([key,label])=>{
@@ -262,23 +282,24 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }))
     el('speedo').hidden=!car
     if(mode) say(drone?'Drone · Drag to look around':car?'Driving':'On foot')
-    mode=state.mode
+    mode=state.mode+String(padControl.connected)
   }
   const down=(...codes:string[])=>Number(codes.some(key=>keys.has(key)))
-  function input():GameInput {
+  function input():Required<GameInput> {
+    const raw=padControl.input
     const pressed=down('Space','boost')>0
     const result={
-      forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY,
-      right:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX,
-      up:down('KeyE','Space','boost')-down('KeyQ','down'),
-      sprint:!!down('ShiftLeft','ShiftRight','step'),brake:pressed,jump:pressed,lookX,lookY,zoom
+      forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY+raw.forward,
+      right:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX+raw.right,
+      up:down('KeyE','Space','boost')-down('KeyQ','down')+raw.up,
+      sprint:!!down('ShiftLeft','ShiftRight','step')||raw.sprint,brake:pressed||raw.brake,jump:pressed||raw.jump,lookX:lookX+raw.lookX,lookY:lookY+raw.lookY,zoom
     }
     lookX=lookY=zoom=0
-    sound.update(state.mode,state.speed,result.forward,!!down('KeyH'),paused(),state.sliding)
+    sound.update(state.mode,state.speed,result.forward,!!down('KeyH')||raw.horn,paused(),state.sliding)
     return result
   }
   function refresh(now:number) {
-    if(mode!==state.mode)modes()
+    if(mode!==state.mode+String(padControl.connected))modes()
     if(photo)return
     const {position:p,speed,yaw,cameraYaw}=state
     const pin=map.waypoint()
@@ -287,7 +308,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(now>previousRoad+300||previousRoad<0){
       el('district').textContent=area(p)
       el('road').textContent=map.street(p)
-      el('waypoint').textContent=pin?'◆ '+distance(d):''
+      el('waypoint').textContent=pin?'◆ '+(pin.name?pin.name+' · ':'')+distance(d):''
       previousRoad=now
     }
     const displaySpeed=Math.round(speed*2.23694)
@@ -298,5 +319,6 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'?undefined:state.carPosition)
     compass(cameraYaw,pin?Math.atan2(pin.x-p.x,p.z-pin.z):undefined)
   }
-  return {input,refresh,paused}
+  return {input,refresh,paused,poll:(dt:number)=>padControl.poll(dt,state.mode),
+    crash:(strength:number)=>{padControl.rumble(strength);sound.crash(strength)}}
 }

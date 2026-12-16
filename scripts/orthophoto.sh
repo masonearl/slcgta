@@ -9,4 +9,4 @@ temp=$(mktemp)
 trap 'rm -f "$temp"' EXIT
 curl -fLsS "$base/exportImage?bbox=$bbox&bboxSR=4326&imageSR=4326&size=4096,4096&adjustAspectRatio=false&format=jpg&compressionQuality=83&bandIds=0,1,2&interpolation=RSP_BilinearInterpolation&f=image" -o "$temp"
 file "$temp" | grep 'JPEG.*4096x4096'
-cp "$temp" public/ortho.jpg
+cwebp -quiet -q 80 "$temp" -o public/ortho.webp

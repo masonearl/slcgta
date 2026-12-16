@@ -2,6 +2,7 @@ import * as T from 'three'
 import { createTerrain, type Ortho } from './city/terrain'
 import { createBuildings } from './city/buildings'
 import { streetLamps, templeSpires } from './city/details'
+import { mallLayer, type Store } from './city/creek'
 import { createTrees } from './city/trees'
 
 type MapData = {
@@ -13,6 +14,9 @@ type MapData = {
   trees:number[]
   streetTrees:number[]
   lamps:number[]
+  wallColors:Record<number,string>
+  partBases:Record<number,number>
+  shops:Store[]
 }
 
 async function read(path:string) {
@@ -33,24 +37,27 @@ export async function createCity(ortho?:Ortho) {
   // Distant textures need fewer texels on small displays. Keep the street
   // field at full resolution because it encodes sub-metre signed distances.
   if (window.innerWidth < 760) {
-    for(const texture of [ranges,valley,shadows]) {
+    const backgrounds:T.Texture[] = [ranges,valley,shadows]
+    for(const texture of backgrounds) {
       const source=texture.image as HTMLImageElement
       const small=document.createElement('canvas')
       small.width=source.width/2
       small.height=source.height/2
       small.getContext('2d')!.drawImage(source,0,0,small.width,small.height)
-      ;(texture as T.Texture).image=small
+      texture.image=small
     }
   }
   valley.colorSpace=T.SRGBColorSpace
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
   const {land,heightAt,setAerial}=createTerrain(dem,streets,ranges,valley,shadows,ortho)
-  const {group:buildings,obstacles} = createBuildings(map.buildings,heightAt)
+  const {group:buildings,obstacles} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
   const trees = createTrees(map.trees.concat(map.streetTrees),heightAt)
   const group = new T.Group()
   group.name='Salt Lake City'
-  buildings.add(templeSpires(heightAt))
+  const mall=mallLayer(heightAt,map.shops)
+  buildings.add(templeSpires(heightAt),mall.group)
+  const furniture={lamps:map.lamps,trees:map.trees,streetTrees:map.streetTrees}
   const lamps=streetLamps(map.lamps,heightAt)
   group.add(land,buildings,trees,lamps)
   const roads = map.roads.map(coords=>{
@@ -58,5 +65,6 @@ export async function createCity(ortho?:Ortho) {
     for(let i=0;i<coords.length;i+=2) line.push([coords[i]/10,coords[i+1]/10])
     return line
   })
-  return {group, land, buildings, trees, lamps, setAerial, heightAt, obstacles, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
+  return {group,land,buildings,trees,lamps,furniture,setAerial,heightAt,obstacles,
+    walkHeightAt:mall.walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
 }

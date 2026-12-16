@@ -1,0 +1,214 @@
+import * as T from 'three'
+import { layout, type Avoid, type Fixture } from './streetscape/layout'
+import { signAtlas, bus, signal, parking, stop, width, height, type Rect } from './streetscape/signs'
+
+type Obstacle = {minX: number, minZ: number, maxX: number, maxZ: number, maxY?: number}
+type MatrixColor = { matrix: T.Matrix4, tint: number }
+type Cell = {
+  x: number, z: number, boxes: MatrixColor[], rods: MatrixColor[],
+  positions: number[], uv: number[], phase: number[], index: number[],
+}
+const cellSize = 360
+const metal = 0x989c9a
+const footing = 0x898983
+const black = 0x222727
+const dark = 0x434745
+const yellow = 0xd59b34
+
+export function createStreetscape(roads: number[][][], names: string[], radii: number[],
+  heightAt: (x: number, z: number) => number, avoid?: Avoid) {
+  const objects = layout(roads, names, radii, avoid)
+  const group = new T.Group()
+  group.name = 'Downtown intersections and street furniture'
+  const obstacles: Obstacle[] = []
+  const atlas = signAtlas()
+  const cells = new Map<number, Cell>()
+  const matrix = new T.Object3D()
+  const cuboid = new T.BoxGeometry()
+  const shaft = new T.CylinderGeometry(0.46, 0.5, 1, 8, 1, false, Math.PI / 8)
+  const body = new T.MeshLambertMaterial()
+
+  function place(f: Fixture) {
+    const { x, z, yaw } = f
+    const ix = Math.floor(x / cellSize), iz = Math.floor(z / cellSize)
+    const id = ix * 100 + iz
+    if (!cells.has(id)) cells.set(id, {
+      x: (ix + 0.5) * cellSize, z: (iz + 0.5) * cellSize,
+      boxes: [], rods: [], positions: [], uv: [], phase: [], index: [],
+    })
+    const cell = cells.get(id)!
+    const cx = x - cell.x, cz = z - cell.z
+    const base = heightAt(x, z)
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+
+    function box(u: number, y: number, v: number, w: number, h: number, d: number,
+      tint: number, roll = 0, round = false, pitch = 0) {
+      matrix.position.set(cx + u * c + v * s, base + y, cz - u * s + v * c)
+      matrix.scale.set(w, h, d)
+      matrix.rotation.set(pitch, yaw, roll, 'YXZ')
+      matrix.updateMatrix()
+      const list = round ? cell.rods : cell.boxes
+      list.push({ matrix: matrix.matrix.clone(), tint })
+    }
+    function rod(u: number, y: number, v: number, diameter: number, length: number,
+      tint: number, roll = 0) {
+      box(u, y, v, diameter, length, diameter, tint, roll, true)
+    }
+    function panel(rect: Rect, u: number, y: number, v: number, w: number, h: number, phase = 0) {
+      const [a, b, p, q] = rect
+      const index = cell.positions.length / 3
+      for (let i = 0; i < 4; i++) {
+        const right = i === 1 || i === 2, top = i >= 2
+        const offset = u + (right ? 0.5 : -0.5) * w
+        cell.positions.push(cx + offset * c + v * s, base + y + (top ? 0.5 : -0.5) * h,
+          cz - offset * s + v * c)
+        cell.uv.push((a + (right ? p : 0)) / width, 1 - (b + (top ? 0 : q)) / height)
+        cell.phase.push(phase)
+      }
+      cell.index.push(index, index + 1, index + 2, index + 2, index + 3, index)
+    }
+    function block(w: number, h: number, d = w) {
+      const halfX = (Math.abs(w * c) + Math.abs(d * s)) / 2
+      const halfZ = (Math.abs(w * s) + Math.abs(d * c)) / 2
+      obstacles.push({minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
+    }
+    switch (f.type) {
+      case 'curb': {
+        const half = f.span! / 2
+        const a = heightAt(x - half * s, z - half * c)
+        const b = heightAt(x + half * s, z + half * c)
+        const pitch = -Math.atan2(b - a, 2 * half)
+        box(0, (a + b) / 2 - base - 0.045, 0, 0.29, 0.27, Math.hypot(2 * half, b - a),
+          0xb9b4aa, 0, false, pitch)
+        break
+      }
+      case 'signal': {
+        const span = f.span!
+        const rise = Math.max(0, heightAt(x - span * c, z + span * s) - base)
+        const y = rise + 6.75
+        const phase = Math.abs(c) > 0.7 ? 1 : 2
+        rod(0, 0.11, 0, 0.68, 0.43, footing)
+        rod(0, y / 2 + 0.16, 0, 0.29, y + 0.34, metal)
+        rod(0, 0.47, 0, 0.4, 0.44, dark)
+        rod(0, y + 0.37, 0, 0.33, 0.12, metal)
+        rod(-span / 2, y, 0, 0.21, span, metal, Math.PI / 2)
+        const brace = Math.min(3.7, span * 0.55)
+        rod(-brace / 2, y - 0.48, 0, 0.085, Math.hypot(brace, 0.96), metal,
+          Math.PI / 2 + Math.atan2(0.96, brace))
+        // Opposing approaches share a green phase. The orthogonal approaches
+        // get an all-red pause before they turn green. Ambient vehicles have
+        // their own animation and do not use the signal as a routing source.
+        const heads = span > 12.5 ? 3 : 2
+        for (let i = 0; i < heads; i++) {
+          const u = -span + 0.33 + i * Math.min(3.6, (span - 2) / (heads - 1))
+          box(u, y - 0.19, 0.19, 0.67, 1.58, 0.14, yellow)
+          box(u, y - 0.19, 0.28, 0.59, 1.48, 0.17, black)
+          panel(signal, u, y - 0.19, 0.38, 0.48, 1.32, phase)
+          for (let lamp = 0; lamp < 3; lamp++) {
+            box(u, y + 0.43 - lamp * 0.43, 0.47, 0.41, 0.055, 0.25, black)
+          }
+        }
+        const w = f.label ? Math.min(4.4, Math.max(2.8, f.label.length * 0.34)) : 0.94
+        const h = f.label ? 0.78 : 0.94
+        const u = -w / 2 - 0.55
+        box(u, y + 0.31, -0.09, 0.07, 1.24, 0.08, metal)
+        box(u, y + 0.75, 0.05, w + 0.035, h + 0.035, 0.115, dark)
+        panel(atlas.street(f.label ?? ''), u, y + 0.75, 0.122, w, h)
+        // Pedestrian call box and push button, on the sidewalk face.
+        box(0, 1.28, 0.19, 0.22, 0.34, 0.13, yellow)
+        box(0, 1.25, 0.27, 0.12, 0.12, 0.05, black)
+        block(0.53, y + 1.3)
+        break
+      }
+      case 'stop': {
+        rod(0, 1.37, 0, 0.082, 2.94, metal)
+        // The backing is an octagon seen from either side.
+        box(0, 2.55, 0.04, 0.97, 0.06, 0.97, 0x939898, 0, true, Math.PI / 2)
+        panel(stop, 0, 2.55, 0.105, 0.93, 0.93)
+        if (f.label) {
+          box(0, 3.28, 0.02, 1.84, 0.41, 0.1, dark)
+          box(0, 3, 0, 0.066, 0.41, 0.07, metal)
+          panel(atlas.street(f.label), 0, 3.28, 0.087, 1.8, 0.37)
+        }
+        block(0.14, 3.45)
+        break
+      }
+      case 'bus': {
+        const pole = f.shelter || f.seat ? -1.52 : 0
+        rod(pole, 1.18, 0, 0.086, 2.62, metal)
+        box(pole, 2.14, 0.057, 0.55, 0.8, 0.076, dark)
+        panel(bus, pole, 2.14, 0.11, 0.53, 0.78)
+        if (f.shelter) {
+          for (const side of [-1, 1]) {
+            box(side * 1.57, 1.31, -0.47, 0.09, 2.92, 0.1, dark)
+            box(side * 1.57, 2.64, 0, 0.08, 0.12, 1.49, dark)
+          }
+          box(0, 2.8, -0.08, 3.76, 0.17, 1.58, 0x56696f, 0, false, -0.06)
+          box(0, 2.69, 0.7, 3.76, 0.12, 0.1, 0x1e4972)
+          box(0, 1.62, -0.5, 3.24, 0.12, 0.09, 0x536b75)
+        }
+        if (f.seat) {
+          for (const side of [-1, 1]) box(side * 1.04, 0.21, 0, 0.14, 0.56, 0.48, dark)
+          for (let i = 0; i < 3; i++) {
+            box(0, 0.47, -0.15 + i * 0.17, 2.58, 0.084, 0.145, 0x765b40)
+            box(0, 0.64 + i * 0.15, -0.27, 2.58, 0.113, 0.085, 0x765b40)
+          }
+        }
+        block(f.shelter || f.seat ? 3.26 : 0.15, 2.9, f.shelter || f.seat ? 0.71 : 0.15)
+        break
+      }
+      case 'pole':
+        rod(0, 5.13, 0, 0.32, 10.6, 0x805841)
+        box(0, 9.6, 0, 2.58, 0.18, 0.15, 0x765239)
+        for (const step of [-1, 0, 1]) {
+          rod(step, 9.9, 0, 0.19, 0.48, 0xa8a89f)
+        }
+        box(0.41, 7.97, 0, 0.64, 1.14, 0.7, 0x999b91)
+        block(0.31, 10.4)
+        break
+      case 'meter':
+        box(0, 0.68, 0, 0.44, 1.51, 0.31, 0x3e474b)
+        box(0, 1.45, 0, 0.5, 0.46, 0.39, dark)
+        box(0, 1.45, 0.2, 0.36, 0.24, 0.034, 0x15262e)
+        box(0, 1.45, 0.221, 0.27, 0.14, 0.019, 0x8db6b8)
+        rod(0, 1.92, -0.1, 0.065, 0.68, metal)
+        box(0, 2.24, -0.08, 0.42, 0.59, 0.05, dark)
+        panel(parking, 0, 2.24, -0.045, 0.405, 0.57)
+        block(0.46, 2.56, 0.38)
+        break
+    }
+  }
+
+  objects.forEach(place)
+  const color = new T.Color()
+  for (const cell of cells.values()) {
+    const patch = new T.Group()
+    const add = (items: MatrixColor[], geometry: T.BufferGeometry) => {
+      if (!items.length) return
+      const mesh = new T.InstancedMesh(geometry, body, items.length)
+      items.forEach(({ matrix, tint }, i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, color.setHex(tint))
+      })
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.computeBoundingSphere()
+      patch.add(mesh)
+    }
+    add(cell.boxes, cuboid)
+    add(cell.rods, shaft)
+    if (cell.index.length) {
+      const faces = new T.BufferGeometry()
+      faces.setAttribute('position', new T.Float32BufferAttribute(cell.positions, 3))
+      faces.setAttribute('uv', new T.Float32BufferAttribute(cell.uv, 2))
+      faces.setAttribute('phase', new T.Float32BufferAttribute(cell.phase, 1))
+      faces.setIndex(cell.index)
+      patch.add(new T.Mesh(faces, atlas.material))
+    }
+    const lod = new T.LOD()
+    lod.position.set(cell.x, 0, cell.z)
+    lod.addLevel(patch, 0)
+    lod.addLevel(new T.Group(), 565, 0.09)
+    group.add(lod)
+  }
+  return { group, obstacles }
+}

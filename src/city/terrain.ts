@@ -30,6 +30,9 @@ function noiseMap() {
 function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
   const aerial = { value:1 }
   const grain = noiseMap()
+  const aggregate = new T.TextureLoader().load('/asphalt.webp')
+  aggregate.wrapS=aggregate.wrapT=T.RepeatWrapping
+  aggregate.anisotropy=8
   const mat = new T.MeshLambertMaterial()
   mat.onBeforeCompile = (shader) => {
     const rect = ortho
@@ -42,11 +45,12 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
     shader.uniforms.valley = {value:valley}
     shader.uniforms.aerial = aerial
     shader.uniforms.shadeMap = {value:shadows}
+    shader.uniforms.aggregate = {value:aggregate}
     shader.uniforms.grain = {value:grain}
     shader.vertexShader = 'varying vec3 vGround;\nvarying vec3 vSlope;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vSlope = normal;')
     const groundShader = /* glsl */`
-      uniform sampler2D cityMap, streetField, grain, ranges, valley, shadeMap;
+      uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap;
       uniform float aerial;
       uniform vec4 cityRect;
       varying vec3 vGround, vSlope;
@@ -117,13 +121,25 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
                          step(.98,e) * (1.-smoothstep(.14,.32,aa)) * (1.-step(7.6,c));
         asphalt = mix(asphalt,vec3(.74,.51,.079),yellow);
         asphalt = mix(asphalt,vec3(.73,.715,.653),min(1.,shoulder+lane+stopLine+crossing));
+        vec2 pavementUV = p*.193+vec2(patches*.005,n1*.05);
+        vec3 grit=texture2D(aggregate,pavementUV).rgb;
+        float wear=texture2D(aggregate,p.yx/17.3).r;
+        asphalt*=clamp(pow(grit*2.34,vec3(1.68))*(wear+.56),.28,1.88);
         vec3 walk = vec3(.302,.277,.245)*(1.+.29*fleck+.15*patches);
         float seams = .75 * min(1.,paint(e+2.25,.02,aa)+paint(e+.27,.025,aa));
         walk *= 1.-seams-.43*paint(e-.05,.06,aa);
         vec3 street = mix(walk,asphalt,smoothstep(-aa,aa,e));
         float contact = texture2D(shadeMap,roadUV).r;
         base *= mix(1.,contact,inMap*aerial);
-        return mix(base, street, inMap*smoothstep(-2.4-aa,-2.4+aa,e));
+        vec3 result=mix(base, street, inMap*smoothstep(-2.4-aa,-2.4+aa,e));
+        if(aerial<.5){
+          // Survey view uses the actual street field, with 256 m development tiles.
+          vec2 coord=p/256.;
+          vec2 dist=abs(fract(coord-.5)-.5)/max(fwidth(coord),vec2(.00001));
+          float grid=1.-smoothstep(.45,1.45,min(dist.x,dist.y));
+          result=mix(result,vec3(.87,.97,1.),grid*inMap*.65);
+        }
+        return result;
       }
     `
     shader.fragmentShader = shader.fragmentShader

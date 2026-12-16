@@ -187,6 +187,7 @@ export function createGrounds() {
   block(107,103,6,6)
 
   function lamp(x:number,z:number) {
+    block(x,z,.34,.34)
     put(cylinder,dark,x,.23,z,.245,.46,.245)
     put(branch,dark,x,.78,z,.168,.75,.168)
     put(cylinder,dark,x,2.13,z,.081,2.9,.081)
