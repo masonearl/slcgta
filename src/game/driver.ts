@@ -1,3 +1,4 @@
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -32,9 +33,10 @@ function sunglasses() {
 
 // One skeleton on foot and in the car. See public/game/CREDITS.md for the
 // character export settings and the upstream CC0 asset license.
-export async function loadDriver(body: T.Group, walker: T.Group) {
+export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(model:T.Group,clips:T.AnimationClip[])=>void) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene, animations } = await loader.loadAsync('/game/driver.glb')
+  onLoaded?.(clone(scene) as T.Group,animations)
   scene.name = 'Driver'
   scene.rotation.y = Math.PI
   scene.getObjectByName('Head')?.add(sunglasses())

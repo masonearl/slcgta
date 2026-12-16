@@ -112,6 +112,13 @@ function curtainWall(ground:GroundHeight,features:number[][],dusk:{value:number}
   return material
 }
 
+const frontEdge=(x:number)=>Math.max(x-148.4,-155.35-x,-143.75)
+export function plazaLift(x:number,z:number) {
+  if(x< -1140||x> -943||z<868||z>1030)return 0
+  const along=(x-cx+z-cz)*k,across=(z-cz-x+cx)*k
+  return Math.abs(along)<55&&across<=-55&&across>=frontEdge(along)?.055:0
+}
+
 export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:BuildingBounds[],
                             features:number[][],dusk:{value:number}) {
   const group=new T.Group()
@@ -397,7 +404,6 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
   paving.map.wrapS=paving.map.wrapT=T.RepeatWrapping
   const pavement=new T.BufferGeometry()
   const pos:number[]=[],uv:number[]=[],idx:number[]=[],color:number[]=[]
-  const frontEdge=(x:number)=>Math.max(x-148.4,-155.35-x,-143.75)
   const nx=100,nz=76
   for(let i=0;i<=nx;i++) {
     const x=55*(2*i/nx-1)

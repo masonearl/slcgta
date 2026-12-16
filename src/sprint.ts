@@ -13,7 +13,10 @@ export const course=[
   {x:-916,z:888,turn:'Finish at Delta Center'},
   {x:-1080,z:888,turn:'Finish'}
 ]
-const clock=(t:number)=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
+const clock=(t:number)=>{
+  const hundredths=Math.round(t*100)
+  return Math.floor(hundredths/6000)+':'+(hundredths%6000/100).toFixed(2).padStart(5,'0')
+}
 const record='slcgta.capitol-sprint.v1'
 export function sprint(scene:T.Scene,ground:(x:number,z:number)=>number,game:ReturnType<typeof createGame>){
   const gate=new T.Group()

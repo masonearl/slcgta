@@ -154,3 +154,39 @@ test('empty construction grid and timed Capitol Sprint open and close',async({pa
   await page.keyboard.press('j')
   await expect(page.locator('#race')).toBeHidden()
 })
+
+test('a gamepad-driven coupe rebounds from the arena wall, vibrates and resets',async({page})=>{
+  await page.addInitScript(()=>{
+    const pad={index:0,id:'DualSense Wireless Controller',mapping:'standard',connected:true,
+      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false})),
+      vibrationActuator:{playEffect:async(_,data)=>{window.strength=data.strongMagnitude}}}
+    window.padInput=pad
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+  })
+  const trigger=async (index,pressed)=>page.evaluate(([index,pressed])=>{
+    window.padInput.buttons[index]={value:Number(pressed),pressed}
+  },[index,pressed])
+  await page.goto('/')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  await page.keyboard.press('m')
+  await page.locator('#stops button').filter({hasText:'Delta Center'}).click()
+  await trigger(7,true)
+  await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>25,null,{timeout:15_000})
+  await page.waitForFunction(()=>window.strength>.5,null,{timeout:15_000})
+  await trigger(7,false)
+  await expect.poll(async()=>Number(await page.locator('#speed').textContent())).toBeLessThan(12)
+  await trigger(13,true)
+  await expect(page.locator('#speed')).toHaveText('0')
+  await trigger(13,false)
+  await trigger(15,true)
+  await expect(page.locator('#tickets')).toBeVisible()
+  await trigger(15,false)
+  await trigger(0,true)
+  await expect(page.locator('#team')).toHaveText('Utah Jazz',{timeout:15_000})
+  await trigger(0,false)
+  await trigger(15,true)
+  await expect(page.locator('#seat')).toContainText('2/4')
+  await trigger(15,false)
+  await trigger(1,true)
+  await expect(page.locator('#arenaHud')).toBeHidden()
+})

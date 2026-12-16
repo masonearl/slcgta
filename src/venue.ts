@@ -23,7 +23,10 @@ export function venue(game:ReturnType<typeof createGame>,resume:()=>void,audio:(
   }
   function refresh(hasPad:boolean) {
     doors.hidden=!nearby()
-    if(!doors.hidden)get('doorKey').textContent=hasPad?'→':'E'
+    if(!doors.hidden){
+      const key=get('doorKey'),label=hasPad?'→':'E'
+      if(key.textContent!==label)key.textContent=label
+    }
   }
   function open(){
     resume()

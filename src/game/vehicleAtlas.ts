@@ -118,7 +118,8 @@ export function trimMaterial() {
     c.rect(0, 0, w, h)
     c.clip()
     rect(shine(0, 0, 0, h, '#1c2936', '#596e80', '#3e4d5f', '#16212e', '#212833'), 0, 0, w, h)
-    for (const s of [-1, 1]) {
+    const seats = patches.window[1] === y ? [0] : [-1, 1]
+    for (const s of seats) {
       c.fillStyle = '#101b2887'
       c.beginPath()
       c.roundRect(213 + 128 * s, 83, 73, 61, 13)
@@ -191,6 +192,28 @@ export function trimMaterial() {
   mat.map = map(c)
   mat.emissiveMap = map(lit)
   mat.emissive.setHex(0xffffff)
-  mat.emissiveIntensity = .79
+  mat.emissiveIntensity = 1.37
+  // A low-resolution scalar map keeps rubber matte and windows glossy without
+  // adding draw calls or carrying another full-size texture.
+  const surface = document.createElement('canvas')
+  surface.width = surface.height = 64
+  const roughness = surface.getContext('2d')!
+  roughness.scale(1 / 16, 1 / 16)
+  roughness.fillStyle = '#818181'
+  roughness.fillRect(0, 0, 1024, 1024)
+  roughness.fillStyle = '#262626'
+  roughness.fillRect(...patches.window)
+  roughness.fillRect(...patches.front)
+  roughness.fillStyle = '#343434'
+  roughness.fillRect(...patches.head)
+  roughness.fillRect(...patches.tail)
+  roughness.fillStyle = '#c1c1c1'
+  roughness.fillRect(...patches.wheel)
+  roughness.fillStyle = '#545454'
+  roughness.beginPath()
+  roughness.arc(256, 256, 182, 0, Math.PI * 2)
+  roughness.fill()
+  mat.roughness = .94
+  mat.roughnessMap = new T.CanvasTexture(surface)
   return shared = mat
 }

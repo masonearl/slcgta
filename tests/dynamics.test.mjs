@@ -48,3 +48,24 @@ test('a thin post arrests a 63 m/s bumper without tunnelling at 90 Hz',()=>{
   assert.equal(collision,63)
   assert.ok(p.z>2.4&&v.z>0)
 })
+
+import {BufferGeometry, Float32BufferAttribute, Group, Mesh} from 'three'
+import {crumple} from '../src/game/damage.ts'
+test('cosmetic damage follows the direction of the hit and repairs exactly',()=>{
+  const panel=new BufferGeometry()
+  const pos=new Float32BufferAttribute([0,.6,-2.3, 0,.7,2.3, .95,.48,.22],3)
+  panel.setAttribute('position',pos)
+  const body=new Group()
+  body.add(new Mesh(panel))
+  const mesh=crumple(body),before=pos.array.slice()
+  mesh.strike(0,1,2)
+  assert.deepEqual(pos.array,before,'a nudge should not crush the bumper')
+  mesh.strike(0,1,20)
+  assert.ok(pos.getZ(0)>before[2])
+  assert.equal(pos.getZ(1),before[5])
+  assert.equal(pos.getX(2),before[6])
+  mesh.strike(1,0,18)
+  assert.ok(pos.getX(2)<before[6])
+  mesh.repair()
+  assert.deepEqual(pos.array,before)
+})

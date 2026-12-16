@@ -24,7 +24,7 @@ export function area({x,z}:Position) {
   return 'Downtown'
 }
 
-export function mapView(roads:number[][][], names:string[], radii:number[], paths:number[][][], image:HTMLImageElement) {
+export function mapView(roads:number[][][], names:string[], radii:number[], paths:number[][][], image:HTMLImageElement,arrival:(p:Destination)=>Destination) {
   const base=document.createElement('canvas')
   const small=document.querySelector<HTMLCanvasElement>('#radar')!
   const full=document.querySelector<HTMLCanvasElement>('#atlas')!
@@ -90,6 +90,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     }
     return name || (Math.abs(p.x)<150&&p.z<155&&p.z>-150?'Utah State Capitol':'Salt Lake City')
   }
+  let source:Destination|undefined
   let pin:(Position & Partial<Destination>)|undefined
   const route=directions(roads,names,radii)
   let journey:ReturnType<typeof route>,lastPin:typeof pin,origin={x:Infinity,z:Infinity}
@@ -265,6 +266,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     full.onclick=e=>{
       if(moved)return
       const point=canvasPoint(e)
+      source=undefined
       pin={x:Math.max(-2120,Math.min(2120,point.x)),z:Math.max(-1620,Math.min(3070,point.z))}
       redraw()
     }
@@ -280,10 +282,11 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   }
   return {
     drawSmall,drawLarge,street,install,guide,
-    choose(p:Destination){pin=p;frame(p,5)},
+    selected(){return source},
+    choose(p:Destination){source=p;pin=arrival(p);frame(pin,5)},
     overview(){frame({x:0,z:768},1)},
     toggle(){aerial=!aerial;return aerial},
     waypoint(){return pin},
-    clear(){pin=undefined;frame({x:0,z:768},1)},
+    clear(){source=undefined;pin=undefined;frame({x:0,z:768},1)},
   }
 }

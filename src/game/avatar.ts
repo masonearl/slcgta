@@ -130,7 +130,7 @@ function makeArm(s: number) {
   return { arm, wrist }
 }
 
-export function createAvatar(carBody: T.Group) {
+export function createAvatar(carBody: T.Group, onLoaded?:(model:T.Group,clips:T.AnimationClip[])=>void) {
   const root = new T.Group()
   const body = makeTorso()
   const head = makeHead()
@@ -148,7 +148,7 @@ export function createAvatar(carBody: T.Group) {
     if (requested || typeof document === 'undefined') return
     requested = true
     void import('./driver')
-      .then(module => module.loadDriver(carBody, root))
+      .then(module => module.loadDriver(carBody, root, onLoaded))
       .then(model => {
         driver = model
         if (root.visible) driver.onFoot(0, 0, 0)

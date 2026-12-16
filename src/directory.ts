@@ -103,7 +103,7 @@ export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground
       const target=d===selected
       const dist=Math.hypot(d.x-pos.x,d.z-pos.z)
       if(!target&&dist>(large?drone?450:155:drone?128:62))continue
-      if(!target&&(dist<6||d.name==='State of Utah'||d.name==='Delta Center'&&dist<125&&!drone))continue
+      if(!target&&(dist<6||d.name==='State of Utah'||d.name==='Delta Center'&&!drone))continue
       v.set(d.x,y,d.z).project(camera)
       if(v.z>1||v.z<0||Math.abs(v.x)>.91||v.y>.7||v.y<-.3)continue
       const xx=(1+v.x)*w*.5,yy=(1-v.y)*h*.5

@@ -31,6 +31,12 @@ class Panels {
       }
     }
   }
+  triangle(a: Point, b: Point, c: Point) {
+    const k = this.xyz.length / 3
+    for (const p of [a, b, c]) this.vertex(p, white, 1, 'blank', 0, 0)
+    this.indices.push(k, k + 1, k + 2)
+  }
+  // Width and depth specify the horizontal half-extents.
   box(x: number, y: number, z: number, w: number, h: number, d: number, tint = white) {
     const face = (s: number): Point[] => [
       [x - w, y + s * h, z - d], [x + w, y + s * h, z - d],
@@ -91,10 +97,11 @@ export function bodywork(style: number) {
     const y = belt - nose * (pickup ? .074 : utility ? .115 : .199) + stern * (pickup ? -.028 : .017)
     return { width, y }
   }
-  const slices: number[] = [-length, -length + .112, -length + .269, -.739, -.195, .494, .798, length - .269, length - .111, length]
+  const slices: number[] = [-length, -length + .112, -length + .269, 0, length - .269, length - .112, length]
+  const segments = 7
   for (const axle of [-wheelbase, wheelbase]) {
     slices.push(axle - opening - .016, axle + opening + .016)
-    for (let i = 0; i <= 9; i++) slices.push(axle - opening * Math.cos(i * Math.PI / 9))
+    for (let i = 0; i <= segments; i++) slices.push(axle - opening * Math.cos(i * Math.PI / segments))
   }
   const rows: Point[][] = []
   const shading = [.31, .55, .9, 1, .94, .93, 1, .93, .94, 1, .9, .55, .31]
@@ -116,6 +123,24 @@ export function bodywork(style: number) {
   shell.grid(rows, white, 'blank', shading)
   for (const cap of [rows[0], rows[rows.length - 1]]) {
     shell.grid(cap.slice(0, 6).map((p, j) => [p, cap[12 - j]]))
+    shell.triangle(cap[5], cap[6], cap[7])
+  }
+  // Sample the rendered body, not its continuous design curve: the tessellated
+  // surface is what door cuts and wraparound lenses have to sit flush against.
+  const edge = (s: number, z: number, j: number, gap = .0025): Point => {
+    const i = Math.max(1, rows.findIndex(row => row[0][2] >= z))
+    const a = rows[i - 1][j], b = rows[i][j]
+    const t = (z - a[2]) / (b[2] - a[2])
+    return [s * (gap - lerp(a[0], b[0], t)), lerp(a[1], b[1], t), z]
+  }
+  const flank = (s: number, y: number, z: number): Point => {
+    let a = edge(s, z, 0)
+    for (let i = 1; i <= 5; i++) {
+      const b = edge(s, z, i)
+      if (b[1] >= y) return [lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1])), y, z]
+      a = b
+    }
+    return a
   }
   // Sill bevels, recessed arches and lower bumper valance.
   parts.box(0, clearance + .061, 0, w * .758, .123, length - .073, dark)
@@ -123,8 +148,8 @@ export function bodywork(style: number) {
     parts.box(s * w * .918, clearance + .031, 0, .049, .091, wheelbase - opening - .015, trim)
     for (const axle of [-wheelbase, wheelbase]) {
       const arch: Point[][] = []
-      for (let i = 0; i <= 9; i++) {
-        const angle = Math.PI * i / 9
+      for (let i = 0; i <= segments; i++) {
+        const angle = Math.PI * i / segments
         const z = axle - Math.cos(angle) * opening
         const y = r + Math.sin(angle) * opening
         const { width } = contour(z)
@@ -137,7 +162,7 @@ export function bodywork(style: number) {
 
   const head = -length - .004, tail = length + .004
   const frontY = contour(-length).y, rearY = contour(length).y
-  const grilleY = pickup ? frontY - .123 : frontY - .176
+  const grilleY = pickup ? frontY - .111 : frontY - .147
   const grilleBase = clearance + (pickup ? .217 : .108)
   const grilleW = pickup ? .545 : utility ? .47 : .491
   const endPlane = (z: number, y: number, a: number, b: number): Point[] => [[a, y, z], [b, y, z]]
@@ -159,18 +184,26 @@ export function bodywork(style: number) {
     const inner = pickup ? .541 : .435
     const height = pickup ? .213 : utility ? .146 : .127
     const lightTop = frontY - .061
-    const front = (a: number, b: number): Point[] => [
-      [s * inner, a, head - .023], [s * .782, b, head - .021], [s * w * .964, b + .067, head + .211],
-    ]
-    parts.grid([front(lightTop - .014, lightTop), front(lightTop - height, lightTop - height + .021)], white, 'head')
-    const rear = (a: number, b: number): Point[] => [
-      [s * (pickup ? .635 : .339), a, tail + .014], [s * .784, b, tail + .016], [s * w * .975, b - .016, tail - .229],
-    ]
-    parts.grid([rear(rearY - .086, rearY - .093), rear(rearY - height - .089, rearY - height - .132)], white, 'tail')
-    parts.box(s * .652, clearance + .174, head, .119, .124, .024, dark)
-    parts.box(s * .652, clearance + .175, head - .027, .091, .023, .01, alloy)
-    parts.box(s * .65, clearance + .094, tail + .034, .104, .036, .018, dark)
-    parts.box(s * .65, clearance + .094, tail + .054, .082, .019, .008, 0x08090c)
+    const front = (t: number): Point[] => {
+      const y = lightTop - t * height
+      return [[s * inner, y - .01, head - .021], [s * .74, y, head - .016],
+        flank(s, y + .016, -length), flank(s, y + .026, -length + .112),
+        flank(s, y + .023 + t * height * .373, -length + .269)]
+    }
+    parts.grid([front(0), front(.43), front(1)], white, 'head')
+    const rear = (t: number): Point[] => {
+      const y = rearY - .087 - t * height
+      return [[s * (pickup ? .635 : .339), y, tail + .014], [s * .757, y - .003, tail + .016],
+        flank(s, y - .018, length), flank(s, y - .021, length - .112),
+        flank(s, y - .027 + t * height * .26, length - .269)]
+    }
+    parts.grid([rear(0), rear(.41), rear(1)], white, 'tail')
+    const lower = (x: number, y: number, z: number, a: number, b: number, color: number) =>
+      parts.grid([endPlane(z, y + b, x - a, x + a), endPlane(z, y - b, x - a, x + a)], color)
+    lower(s * .652, clearance + .174, head - .006, .119, .063, dark)
+    lower(s * .652, clearance + .175, head - .009, .091, .012, alloy)
+    lower(s * .65, clearance + .094, tail + .035, .104, .029, dark)
+    lower(s * .65, clearance + .094, tail + .04, .082, .019, 0x08090c)
   }
 
   const frontBase = pickup ? -1.214 : -1.104
@@ -222,21 +255,22 @@ export function bodywork(style: number) {
     // Thin cut lines follow the surface at the door edges. The rear pair
     // terminates at the wheel arch so it cannot cross the rotating tire.
     for (const a of [frontBase + .151, pillar, rearDoor]) {
-      const { width, y } = contour(a)
-      const endsAtWheel = Math.abs(a) > wheelbase - opening - .068
-      const z0 = endsAtWheel && a < 0 ? a + .114 : a
-      const cut: Point[] = [
-        [s * width * .955, y - .025, a],
-        [s * width * .996, y - (y - clearance) * .138, a],
-        [s * width * 1.002, y - (y - clearance) * .304, a],
-      ]
-      if (!endsAtWheel || a < 0) cut.push([s * contour(z0).width * .99, clearance + .092, z0])
+      const lo = Math.min(a, wheelbase - opening - .067)
+      const cut: Point[] = [edge(s, a, 4), edge(s, a, 3), edge(s, a, 2)]
+      if (a > lo) {
+        cut.push(edge(s, wheelbase - opening, 2), edge(s, wheelbase - opening - .016, 2))
+      }
+      cut.push(edge(s, lo, 1))
       parts.grid(cut.map(([x, h, z]): Point[] => [[x, h, z - .005], [x, h, z + .005]]), dark)
     }
     for (const z of [pillar - .161, rearDoor - .173]) {
       const x = s * contour(z).width
-      parts.box(x, belt - .137, z, .014, .048, .106, trim)
-      parts.box(x + s * .017, belt - .124, z, .011, .024, .091, alloy)
+      const slot = (y: number, h: number, half: number, gap: number, color: number) => {
+        const a = x + s * gap
+        parts.grid([[ [a, y + h, z - half], [a, y + h, z + half] ], [ [a, y - h, z - half], [a, y - h, z + half] ]], color)
+      }
+      slot(belt - .137, .024, .106, .003, trim)
+      slot(belt - .124, .012, .091, .008, alloy)
     }
 
     const mirrorZ = frontBase + .311

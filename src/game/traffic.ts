@@ -364,15 +364,16 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       spin:turn*.8,wait:2.8,resting:false
     }
     car.speed=0
-    return {strength:change.closing,spin:turn}
+    return {strength:change.closing,spin:turn,nx,nz}
   }
 
-  let firstFrame = true
+  let firstFrame = true, opening = true
   function update(dt: number, state: State) {
-    let strength=0,spin=0,contacted=false
+    let strength=0,spin=0,nx=0,nz=0,contacted=false
     if (!group.visible) return
     const camera = state.position
-    const protectView = state.mode === 'drive' && state.speed < .5 &&
+    if(state.mode!=='drive'||state.speed>.5||Math.abs(camera.x)>12||camera.z>204)opening=false
+    const protectView = opening &&
       Math.abs(camera.x) < 12 && camera.z > 145 && camera.z < 204
     bins.clear()
     for (let i = 0; i < cars.length; i++) {
@@ -401,7 +402,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         const impact=collide(car,state)
         if(impact){
           contacted=true
-          if(impact.strength>strength){strength=impact.strength;spin=impact.spin}
+          if(impact.strength>strength){strength=impact.strength;spin=impact.spin;nx=impact.nx;nz=impact.nz}
         }
       }
       visible.push(car)
@@ -422,7 +423,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       batch.instanceMatrix.needsUpdate = true
       if (batch.instanceColor) batch.instanceColor.needsUpdate = true
     }
-    if(contacted)return {strength,spin}
+    if(contacted)return {strength,spin,nx,nz}
   }
   return { group, update, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

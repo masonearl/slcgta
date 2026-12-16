@@ -3,6 +3,9 @@ import {sprint} from './sprint'
 import {survey} from './survey'
 import {createStreetscape} from './city/streetscape'
 import {fetchDirectory,placeLabels} from './directory'
+import {approach} from './arrival'
+import {plazaLift} from './city/delta'
+import {roadEffects} from './game/effects'
 import {createTraffic} from './game/traffic'
 import { createCapitol, capitolFloor } from './capitol'
 import { createGrounds } from './grounds'
@@ -85,8 +88,8 @@ async function boot() {
     }
   }
   const world:World={
-    heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z),
-    walkHeightAt:(x,z,previousY)=>z>800?city.walkHeightAt(x,z,previousY):world.heightAt(x,z)+campus.terrace(x,z),
+    heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z)+plazaLift(x,z),
+    walkHeightAt:(x,z,previousY)=>z>800&&x>-500?city.walkHeightAt(x,z,previousY):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
       ...city.obstacles,...campus.obstacles,...street.obstacles,...fixtures,
       ...[-7,0,7].map(x=>({minX:x-1.1,maxX:x+1.1,minZ:59,maxZ:61,maxY:x===0?25:3.39})),
@@ -99,13 +102,23 @@ async function boot() {
       }),
     ]
   }
-  const game=createGame(scene,camera,world,places[0])
+  let walkers:ReturnType<typeof import('./game/pedestrians').pedestrians>|undefined
+  const sidewalk=new T.Group()
+  scene.add(sidewalk)
+  const game=createGame(scene,camera,world,places[0],(source,clips)=>{
+    void import('./game/pedestrians').then(({pedestrians})=>{
+      walkers=pedestrians(game,world,source,clips)
+      sidewalk.add(walkers.group)
+    }).catch(error=>console.warn('Pedestrians unavailable',error))
+  })
+  const effects=roadEffects(game,world)
+  scene.add(effects.group)
   const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals)
   traffic.setBarrierSolver(game.pushOut)
   const reflections=carReflections(renderer,scene,game)
-  const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement)
+  const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement,p=>approach(p,game,world))
   const run=sprint(scene,city.heightAt,game)
-  const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group])
+  const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group,effects.group,sidewalk])
   const ui=controls(game,map,i=>{
     light.setTime(i)
     city.night(i===2)
@@ -128,32 +141,38 @@ async function boot() {
       const input=ui.input()
       const count=game.state.mode==='drone'?1:Math.max(1,Math.ceil(dt*Math.max(30,(game.state.speed+35)/1.14)))
       input.lookX/=count;input.lookY/=count;input.zoom/=count
-      let impact=0
+      let impact=0,nx=0,nz=0
       for(let i=0;i<count;i++){
         game.update(dt/count,input)
-        if(game.state.mode==='drive')impact=Math.max(impact,game.state.impact)
+        if(game.state.mode==='drive'&&game.state.impact>impact){
+          impact=game.state.impact
+          nx=game.state.impactX;nz=game.state.impactZ
+        }
         street.update(dt/count)
         const hit=traffic.update(dt/count,game.state)
         if(hit){
           game.applyImpact(hit.spin)
-          impact=Math.max(impact,hit.strength)
+          if(hit.strength>impact){impact=hit.strength;nx=hit.nx;nz=hit.nz}
         }
       }
       if(impact>2.4){
         shock=Math.min(1,impact/20)
         ui.crash(impact)
+        effects.strike(impact,nx,nz)
       }
       if(shock>.002&&shake){
         camera.rotation.z+=shock*.028*Math.sin(now*.044)
         camera.position.y+=shock*.145*Math.sin(now*.067)
         shock*=Math.exp(-8*dt)
       }
+      if(sidewalk.visible)walkers?.update(dt)
+      effects.update(dt)
       run.tick(dt)
       light.update(camera,game.state.position)
       if(now-hudUpdate>40) {
         hudUpdate=now
         ui.refresh(now)
-        if(!grid.active)labels.update(game.state.position,map.waypoint(),game.state.mode==='drone')
+        if(!grid.active)labels.update(game.state.position,map.selected(),game.state.mode==='drone')
         document.getElementById('labels')!.style.visibility=grid.active?'hidden':''
       }
     }

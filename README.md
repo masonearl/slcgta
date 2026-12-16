@@ -2,6 +2,8 @@
 
 [Play on slcgta.dev](https://slcgta.dev) · [Contribute](CONTRIBUTING.md) · [Data and credits](SOURCES.md)
 
+[![State Street facing the Utah State Capitol](public/capitol.jpg)](https://slcgta.dev)
+
 Explore Salt Lake City in an original Three.js sandbox. Begin on State Street facing
 the Utah State Capitol. Climb out of the coupe, walk the memorial paths, or take
 the drone up to see how the valley fits together. Open the map to compare the streets
@@ -31,6 +33,16 @@ multiplayer and the rest of the metro area remain future work.
   fictional players, play sequences and scores are original simulations.
 - Use **G** for a terrain and street survey. A 256 m grid, tile IDs and
   coordinates help locate future modeling work. Fly back to the city with **G**.
+
+<details>
+<summary>See City Creek and game night at the Delta Center</summary>
+
+| City Creek | Delta Center |
+| --- | --- |
+| ![Walking west toward City Creek](docs/gallery/walker-release.jpg) | ![Plaza at twilight](docs/gallery/doors-release.jpg) |
+| ![Basketball exhibition](docs/gallery/arena-release.jpg) | ![Hockey exhibition](docs/gallery/ice-release.jpg) |
+
+</details>
 
 ## Controls
 
@@ -71,6 +83,9 @@ use a spatial index, a three-circle chassis and mapped wall edges where
 available. Cars use oriented rectangles, mass-dependent momentum transfer,
 friction and yaw impulses. A struck vehicle can hit another car or a wall.
 Traffic queues at modeled signals on a shared simulation clock.
+Stronger impacts deform the corresponding panel on the coupe. Respawn
+with **R** to repair it. Dents are cosmetic. Walkers follow selected paths
+near the Capitol, City Creek and the arena and step aside around vehicles.
 
 The driving model is a simplified planar simulation. Cars follow the
 terrain and AI vehicles normally follow lanes. There is no full suspension,
@@ -98,7 +113,8 @@ npm run test:browser
 
 To use a local Chrome installation, set `SLC_BROWSER=chrome`. Set `SLC_TEST_URL`
 to check an already deployed instance. The browser tests drive the vehicle,
-switch modes, place a waypoint and use emulated touch controls.
+switch modes, test a wall impact, place a waypoint, visit both sports,
+and use emulated touch and controller inputs.
 
 ## Structure
 

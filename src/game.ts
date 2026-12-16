@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { drivetrain, gravity, tireSlip } from './game/dynamics'
+import { crumple } from './game/damage'
 import { createAvatar } from './game/avatar'
 import { createCar, paintColor } from './game/car'
 import { collisionGrid, type Obstacle } from './game/collision'
@@ -37,12 +38,13 @@ const dampAngle = (a: number, b: number, speed: number, dt: number) => a + damp(
  * World units are meters and seconds. Compass bearings are radians clockwise
  * from north (-Z). A Three.js object's Y rotation therefore uses -bearing.
  */
-export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn) {
+export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn, onCharacter?:(model:T.Group,clips:T.AnimationClip[])=>void) {
   const ground = world.heightAt
   const footGround = world.walkHeightAt ?? ground
   const bounds = world.bounds ?? { minX: -2120, maxX: 2120, minZ: -1620, maxZ: 3070 }
   const { pushOut, cameraDistance } = collisionGrid(world.obstacles, bounds)
-  const car = createCar(), avatar = createAvatar(car.body)
+  const car = createCar(), avatar = createAvatar(car.body, onCharacter)
+  const damage = crumple(car.body)
   scene.add(car.root, avatar.root)
   const vehicle = car.root.position, walker = avatar.root.position, drone = new T.Vector3()
   const driveVelocity = new T.Vector3(), walkVelocity = new T.Vector3(), flyVelocity = new T.Vector3()
@@ -62,7 +64,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     color: paintColor,
     steering: 0,
     sliding: false,
-    impact: 0,
+    impact: 0, impactX: 0, impactZ: 0,
   }
   let driveYaw = 0, footYaw = 0, spin = 0
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
@@ -123,7 +125,13 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const vx = driveVelocity.x, vz = driveVelocity.z
       const hit = pushOut(vehicle, driveVelocity, .99, fx * offset, fz * offset, .12)
       if (hit > 1) {
-        state.impact = Math.max(state.impact, hit)
+        if (hit > state.impact) {
+          const x = driveVelocity.x - vx, z = driveVelocity.z - vz
+          const scale = Math.hypot(x,z) || 1
+          state.impact = hit
+          state.impactX = x / scale
+          state.impactZ = z / scale
+        }
         const torque = offset * (fx * (driveVelocity.z - vz) - fz * (driveVelocity.x - vx))
         spin = clamp(spin + torque * .087, -4, 4)
       }
@@ -273,6 +281,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function reset(location?: Spawn) {
+    damage.repair()
     if (location) home = location
     driveYaw = home.yaw
     spin = 0
@@ -377,5 +386,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
+  return { state, update, damage, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
 }

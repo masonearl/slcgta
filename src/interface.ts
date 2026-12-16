@@ -108,6 +108,11 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     b.replaceChildren(createElement([Sun,Sunset,Moon,Sunrise][i]),document.createElement('span'))
     b.lastElementChild!.textContent=times[i].clock
     b.title=times[i].name+' · Change time of day (T)'
+    if((i===2)!==state.lights){
+      game.toggleLights(i===2)
+      button('lights').setAttribute('aria-pressed',String(state.lights))
+      button('lights').textContent=state.lights?'On':'Off'
+    }
     if(!paused())say(times[i].name)
   }
   function toggleAudio(){
