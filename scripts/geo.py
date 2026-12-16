@@ -61,13 +61,20 @@ def download(path, url, *args):
 def terrain():
     # Dense 16 m sampling in town. Exponential spacing outside the drivable
     # rectangle preserves detail on the foothills and reaches the distant peaks.
-    def axis(lo, hi):
+    def axis(lo, hi, detail_start, detail_end):
         offsets = np.round(np.geomspace(80, 44080, 91)[1:] - 80)
         # Start at 16 m or wider to avoid a change in slope at the boundary.
         offsets = offsets + np.minimum(100, np.arange(1, 91) * 11)
-        return np.r_[lo-offsets[::-1], np.arange(lo, hi+16, 16), hi+offsets]
+        # Retain the west face and individual spurs of Mount Olympus even
+        # from districts whose street rectangle ends kilometres away.
+        outer = hi + offsets
+        start = max(hi + 192, detail_start)
+        if start < detail_end:
+            outer = np.r_[outer[outer < start-16], np.arange(start, detail_end, 32),
+                          outer[outer >= detail_end]]
+        return np.r_[lo-offsets[::-1], np.arange(lo, hi+16, 16), outer]
 
-    xs, zs = axis(WEST, EAST), axis(NORTH, SOUTH)
+    xs, zs = axis(WEST, EAST, 6528, 11648), axis(NORTH, SOUTH, 10048, 15168)
     x, z = np.meshgrid(xs, zs)
     lon, lat = LON + x/X, LAT - z/Z
     y = np.full_like(x, np.nan)

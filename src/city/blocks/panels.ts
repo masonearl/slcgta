@@ -4,6 +4,7 @@ import * as T from 'three'
 // Clockwise rings have outward normals (-dz,0,dx). Keep the same basis for
 // doors, reveals and signs on diagonal streets and curved curtain walls.
 export class Panels {
+  constructor(private font?:string){}
   private vertices:number[]=[]
   private colors:number[]=[]
   private finish:number[]=[]
@@ -105,8 +106,14 @@ export class Panels {
       const vertices:number[]=[],uv:number[]=[]
       this.signs.forEach(({x,y,z,w,h,angle,name,bg,ink},i)=>{
         c.fillStyle=bg;c.fillRect(0,i*80,512,80)
-        c.font=(name==='harmons'?'bold 65px sans-serif':'bold 49px Georgia')
-        c.fillStyle=ink;c.fillText(name,256,i*80+41,474)
+        c.font=this.font??(name==='harmons'?'bold 65px sans-serif':'bold 49px Georgia')
+        c.fillStyle=ink
+        const stretch=this.font?Math.min(8,Math.max(1,420/c.measureText(name).width)):1
+        c.save()
+        c.translate(256,i*80+41)
+        c.scale(stretch,1)
+        c.fillText(name,0,0,474/stretch)
+        c.restore()
         for(const k of [0,1,2,0,2,3]){
           const u=k===1||k===2?1:0,v=k>1?1:0
           vertices.push(x+(u-.5)*w*Math.cos(angle),y+(v-.5)*h,z-(u-.5)*w*Math.sin(angle))

@@ -1,3 +1,5 @@
+import {trailhead} from './city/olympus'
+import {arenaStreet} from './city/blocks/arena-street'
 import {shopfronts,type Front} from './city/storefronts'
 import {createEagleGate} from './city/eagle'
 import {sugarMonument} from './city/monument'
@@ -59,15 +61,19 @@ export async function createCity(photo:Promise<Ortho>) {
   ranges.colorSpace=T.SRGBColorSpace
   const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
   const {group:buildings,obstacles,dusk} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
-  buildings.add(shopfronts(fronts,heightAt))
+  if(central)buildings.add(arenaStreet(heightAt,obstacles,dusk))
+  buildings.add(shopfronts(fronts.filter(([name,x])=>name!=='STK Steakhouse'||x> -900),heightAt))
   // Clear the inferred roadside planting across the Delta Center forecourt,
   // including its trunk collider. Mapped trees remain in place.
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
     // The first surveyed downtown block has explicit OSM planting.
     if(x>60&&x<2370&&z>9010&&z<11310){map.streetTrees.splice(i,2);continue}
+    // Keep the inferred trees off the TRAX tracks and the depot forecourt.
+    if(x> -12160 && x< -11860 && z>8000 && z<11410){map.streetTrees.splice(i,2);continue}
     if(x===110&&z===8749 || x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
   }
+  if(district.key==='holladay')buildings.add(trailhead(heightAt,obstacles,dusk))
   if(district.key==='sugar'){
     for(const [items,step] of [[map.streetTrees,2],[map.lamps,4]] as const){
       for(let i=items.length-step;i>=0;i-=step){

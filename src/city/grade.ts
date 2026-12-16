@@ -1,14 +1,14 @@
 // The base DEM is sampled every 16 m in the playable district. A quarter
-// spacing patch resolves the narrow mountain streets around Memory Grove.
+// spacing patch resolves mountain streets around Memory Grove and Wasatch Boulevard.
 // All numbers in the runtime grid are metres, including the road radii.
 export type RoadMap={roads:number[][],roadRadii:number[]}
 type Node={x:number,z:number,y:number,neighbors:Link[],next:number,corner:number}
 type Link={a:Node,b:Node,len:number,radius:number,limit:number}
 const unit=(x:number)=>Math.min(1,Math.max(0,x))
 const ease=(x:number)=>{const t=unit(x);return t*t*(3-2*t)}
-const west=-1216,east=1280,north=-1792,south=832
+const capitol={west:-1216,east:1280,north:-1792,south:832}
+const foothills={west:5760,east:8160,north:10240,south:14464}
 const step=4
-const nx=(east-west)/step+1,nz=(south-north)/step+1
 const coarse=16/step
 
 // Triangles run from the northeast vertex to the southwest vertex everywhere,
@@ -20,7 +20,7 @@ function sample(h:Float32Array,width:number,height:number,u:number,v:number) {
   return dx+dz<=1?a+(b-a)*dx+(c-a)*dz:d+(c-d)*(1-dx)+(b-d)*(1-dz)
 }
 
-function profiles(map:RoadMap,base:(x:number,z:number)=>number) {
+function profiles(map:RoadMap,base:(x:number,z:number)=>number,{west,east,north,south}:typeof capitol) {
   const nodes:Node[]=[],links:Link[]=[]
   const junctions=new Map<number,Node>()
   function point(x:number,z:number):Node {
@@ -32,7 +32,7 @@ function profiles(map:RoadMap,base:(x:number,z:number)=>number) {
   function vertex(x:number,z:number) {
     // Input coordinates are integer decimetres. Reuse nodes at every shared
     // OSM junction, even across roads with different names or carriageways.
-    const key=x*100000+z
+    const key=x*1000000+z
     let p=junctions.get(key)
     if(!p) {p=point(x*.1,z*.1);junctions.set(key,p)}
     return p
@@ -120,10 +120,13 @@ export function createGrade(data:ArrayBuffer,map:RoadMap) {
   const rawHeightAt=(x:number,z:number)=>sample(base,gridX.count,gridZ.count,
     Math.min(gridX.count-1,Math.max(0,(x-gridX.min)/16)),
     Math.min(gridZ.count-1,Math.max(0,(z-gridZ.min)/16)))
-  if(gridZ.min>south){
+  const region=gridZ.min===foothills.north && gridX.max>=foothills.east ? foothills : capitol
+  const {west,east,north,south}=region
+  if(gridZ.min>north || gridZ.max<south || gridX.min>west || gridX.max<east){
     return {heightAt:rawHeightAt,rawHeightAt,xs,zs,heights,gridX,gridZ,patch:null}
   }
-  const links=profiles(map,rawHeightAt)
+  const nx=(east-west)/step+1,nz=(south-north)/step+1
+  const links=profiles(map,rawHeightAt,region)
   const values=new Float32Array(nx*nz),weights=new Float32Array(nx*nz)
   const coverage=new Float32Array(nx*nz)
   // Rasterize the center elevations on normals to each segment. Short

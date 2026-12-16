@@ -139,7 +139,7 @@ export function createAvatar(carBody: T.Group, onLoaded?:(model:T.Group,clips:T.
   body.add(head)
   const limbs = [-1, 1].map(s => ({ s, ...makeArm(s), ...makeLeg(s) }))
   for (const { arm, thigh } of limbs) body.add(arm, thigh)
-  const shadow = contactShadow(1.08, .914, 2, .57)
+  const shadow = contactShadow(1.26, 1.4, 2, .19)
   shadow.position.y = .025
   root.add(body, shadow)
   root.visible = false
@@ -167,7 +167,7 @@ export function createAvatar(carBody: T.Group, onLoaded?:(model:T.Group,clips:T.
     },
     update(dt: number, speed: number, altitude: number) {
       shadow.position.y = .036 - altitude
-      shadow.material.opacity = .57 / (1 + altitude * 3)
+      shadow.material.opacity = .19 / (1 + altitude * 3)
       if (driver) return driver.onFoot(dt, speed, altitude)
       time += dt
       const { phase, moving, running, air } = gait(dt, speed, altitude)

@@ -1,6 +1,6 @@
 import {streetView} from './city/blocks/views'
 import {shopFloor} from './city/tulie'
-import {central,limits,district,dataPath} from './regions'
+import {central,limits,district,dataPath,olympusDrive,olympusLot,wasatch,olympusDestination,foothills} from './regions'
 import * as T from 'three'
 import {pixelRatio,adaptiveResolution} from './performance'
 import {createRail} from './city/trax'
@@ -9,6 +9,7 @@ import {survey} from './survey'
 import {createStreetscape} from './city/streetscape'
 import {fetchDirectory,placeLabels} from './directory'
 import {approach} from './arrival'
+import {atriumFloor,east,south} from './city/arena-entry'
 import {plazaLift} from './city/delta'
 import {roadEffects} from './game/effects'
 import {createTraffic} from './game/traffic'
@@ -88,6 +89,8 @@ async function boot() {
   // OSM points include upper-floor and interior tenant locations. Guide
   // players to the matching street-level sign when one is available.
   for(const p of points){
+    if(p.name==='Rouser'&&p.x< -1200){p.x=-1236;p.z=930}
+    if(p.name==='Counterpart'&&p.x< -1200){p.x=-1227;p.z=915}
     if(!p.mall)continue
     const door=city.storefronts.find(s=>!s.level&&s.name===p.name)
     if(door){p.x=door.x;p.z=door.z}
@@ -100,9 +103,10 @@ async function boot() {
       fixtures.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,maxY:city.heightAt(x,z)+5})
     }
   }
+  const lobbyLevel=city.heightAt(east(0,-85),south(0,-85))
   const world:World={
     bounds:limits,
-    heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z)+plazaLift(x,z),
+    heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):atriumFloor(x,z,city.heightAt(x,z)+plazaLift(x,z),lobbyLevel),
     walkHeightAt:(x,z,previousY)=>z>800&&x>-500?shopFloor(x,z,city.walkHeightAt(x,z,previousY),city.heightAt):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
       {minX:-247.23,maxX:-242.17,minZ:1021.75,maxZ:1109.25,vehiclesOnly:true,maxY:city.heightAt(-245,1065)+4},
@@ -121,7 +125,10 @@ async function boot() {
   let walkers:ReturnType<typeof import('./game/pedestrians').pedestrians>|undefined
   const sidewalk=new T.Group()
   scene.add(sidewalk)
-  const game=createGame(scene,camera,world,(central&&streetView())||places[0],(source,clips)=>{
+  const view=new URLSearchParams(location.search).get('view')
+  const startPoint=central?streetView():district.key==='holladay'?
+    (view==='olympus'?olympusDrive:view==='foothills'?foothills:view==='wasatch'?wasatch:view==='trailhead'?olympusLot:undefined):undefined
+  const game=createGame(scene,camera,world,startPoint??places[0],(source,clips)=>{
     void import('./game/pedestrians').then(({pedestrians})=>{
       walkers=pedestrians(game,world,source,clips)
       sidewalk.add(walkers.group)
@@ -136,6 +143,7 @@ async function boot() {
   if(central)traffic.setTrains(rail.occupied)
   const reflections=carReflections(renderer,scene,game)
   const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement,p=>approach(p,game,world))
+  if(startPoint===olympusDrive)map.choose(olympusDestination,false)
   const run=sprint(scene,city.heightAt,game)
   const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group,effects.group,sidewalk,rail.group])
   const ui=controls(game,map,i=>{

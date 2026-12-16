@@ -7,12 +7,12 @@ from collections import Counter
 import os
 import sys
 from urllib.parse import urlparse
-regions={'sugar':(1280,4352),'millcreek':(1536,7168),'holladay':(3200,10240)}
+from districts import districts
 area=sys.argv[1] if len(sys.argv)>1 else ''
 def inside(x,z):
     if not area: return -2110<x<5190 and -1610<z<4190
-    left,top=regions[area]
-    return left+65<x<left+3135 and top+65<z<top+2495
+    left,top,width,height,_=districts[area]
+    return left+65<x<left+width-65 and top+65<z<top+height-65
 def https(url):
     p=urlparse(url or '')
     return p.scheme=='https' and p.hostname and '.' in p.hostname and not p.username
@@ -20,7 +20,7 @@ def https(url):
 ROOT = Path(__file__).resolve().parents[1]
 cache = Path(os.environ.get('SLC_CACHE','.local/geo'))
 cache.mkdir(exist_ok=True,parents=True)
-source = cache / ('valleypois.json' if area else 'pois.json')
+source = cache / ('valleypois-east.json' if area else 'pois.json')
 QUERY = '''[out:json][timeout:90][bbox:40.738,-111.916,40.794,-111.824];
 (
  nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|food_court|ice_cream|biergarten)$"];
@@ -29,7 +29,7 @@ QUERY = '''[out:json][timeout:90][bbox:40.738,-111.916,40.794,-111.824];
  nwr["leisure"="park"]["name"];
  nwr["name"~"City Creek|City and County Building|Salt Lake Temple|Tabernacle|Conference Center|Temple Square|Cathedral of the Madeleine|FamilySearch Library|Eccles Theater|Abravanel Hall|Capitol Theatre|Salt Palace|Salt Lake City Public Library|Delta Center|Gateway|Harmons|Lion House|Beehive House|Joseph Smith Memorial Building"];
 );out center;'''
-if area: QUERY=QUERY.replace('40.738,-111.916,40.794,-111.824','40.662,-111.8731,40.7383,-111.812')
+if area: QUERY=QUERY.replace('40.738,-111.916,40.794,-111.824','40.647,-111.8731,40.7383,-111.7877')
 if not source.exists():
     tmp = source.with_suffix('.tmp')
     subprocess.run(['curl','-fsSL','--compressed','--retry','3','-A','slcgta.dev (github.com/masonearl/slcgta)',
@@ -85,7 +85,7 @@ for row in data['elements']:
     if mall or listed:item['mall']=True
     features.append(item)
 
-for row in (r for file in ([area] if area else ['data','south','east']) for r in json.loads((cache/(file+'.json')).read_text())['elements']):
+for row in (r for file in ([districts[area][4]] if area else ['data','south','east']) for r in json.loads((cache/(file+'.json')).read_text())['elements']):
     tags=row.get('tags',{})
     name=tags.get('name','').strip()
     outline=row.get('geometry',[])
@@ -108,6 +108,9 @@ if not area:
           ('179 Social Hall',200,989,'179 East Social Hall Avenue')]:
         if not any(normalize(q['name'])==normalize(title) for q in features):
             features.append(dict(name=title,x=x,z=z,category='Buildings',address=addr))
+if area=='holladay':
+    # OSM trailhead node 706861963. Route to the adjacent parking aisle.
+    features.append(dict(name='Mount Olympus Trailhead',x=6920,z=13868,category='Landmarks',address='5789 Wasatch Boulevard'))
 features.sort(key=lambda item:item['name'].casefold())
 out={'snapshot':data['osm3s']['timestamp_osm_base'],'places':features}
 print(out['snapshot'],len(features),Counter(f['category'] for f in features),sum(1 for f in features if f.get('directory')))

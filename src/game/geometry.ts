@@ -100,3 +100,28 @@ export function contactShadow(width: number, length: number, power: number, alph
   mesh.position.y = .032
   return mesh
 }
+
+// Localize ground contact under each shoe instead of sliding one dark disc
+// between the heels. Read the final blended pose, including idle and jumps.
+export function shoeShadows(parent:T.Group,model:T.Object3D) {
+  const forward=Math.cos(model.rotation.y)
+  const feet=['LeftFoot','RightFoot'].map(name=>{
+    const joint=model.getObjectByName(name)!
+    const shade=contactShadow(.32,.49,2,.53)
+    parent.add(shade)
+    return {joint,shade}
+  })
+  const point=new T.Vector3()
+  return (lift=0)=>{
+    for(const {joint,shade} of feet){
+      joint.getWorldPosition(point)
+      parent.worldToLocal(point)
+      const gap=Math.max(0,point.y+lift-.103)
+      shade.visible=gap<.28
+      if(!shade.visible)continue
+      shade.position.set(point.x,.026-lift,point.z+.052*forward)
+      shade.scale.setScalar(1+2.24*gap)
+      shade.material.opacity=.55*(1-T.MathUtils.smoothstep(gap,0,.28))
+    }
+  }
+}

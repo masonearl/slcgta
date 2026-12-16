@@ -1,6 +1,6 @@
 import {dining} from './dining'
 import {canSave,privateList,matchSaved} from './favorites'
-import {central,district,regions} from './regions'
+import {central,district,regions,olympusDrive,olympusDestination} from './regions'
 import {
   createIcons, createElement, Sun, Sunrise, Sunset, Moon, VolumeX, Volume2,
   Maximize, Menu, Map as MapIcon, MapPin, Plane, LogOut, LogIn, RotateCcw, Camera, X, ArrowDown, CarFront,
@@ -251,11 +251,20 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     b.onclick=()=>location.assign(region.key?'/?area='+region.key:'/')
     el('areas').append(b)
   }
+  if(district.key!=='holladay'){
+    const b=document.createElement('button')
+    b.textContent='Mount Olympus'
+    b.title='Start on 4500 South with directions to the Mount Olympus trailhead'
+    b.onclick=()=>location.assign('/?area=holladay&view=olympus')
+    el('areas').append(b)
+  }
   places.forEach(place=>{
     const b=document.createElement('button')
     b.append(createElement(MapPin),place.title)
     b.onclick=()=>{
-      grid.leave();run.cancel();map.clear();game.reset(place);resume()
+      grid.leave();run.cancel();map.clear();game.reset(place)
+      if(place===olympusDrive)map.choose(olympusDestination,false)
+      resume()
       say(place.title)
     }
     el('stops').append(b)

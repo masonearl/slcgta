@@ -36,6 +36,13 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
   const aggregate = new T.TextureLoader().load('/asphalt.webp')
   aggregate.wrapS=aggregate.wrapT=T.RepeatWrapping
   aggregate.anisotropy=8
+  // Load the extra NAIP detail only on the approach. Keep the standard
+  // valley shading if the optional tile is still loading or unavailable.
+  const detail={value:0}
+  const summit=roadRect.x===3200?new T.TextureLoader().load('/geo/holladay/olympus.webp',()=>{
+    detail.value=1
+  }):null
+  if(summit)summit.colorSpace=T.SRGBColorSpace
   const mat = new T.MeshLambertMaterial()
   mat.onBeforeCompile = (shader) => {
     const rect = ortho
@@ -47,6 +54,8 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
     shader.uniforms.streetField = {value: streets}
     shader.uniforms.ranges = {value: ranges}
     shader.uniforms.valley = {value:valley}
+    shader.uniforms.summit = {value:summit}
+    shader.uniforms.highlands = detail
     shader.uniforms.aerial = aerial
     shader.uniforms.shadeMap = {value:shadows}
     shader.uniforms.aggregate = {value:aggregate}
@@ -56,7 +65,8 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vSlope = normal;')
     const groundShader = /* glsl */`
       uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap, socialGround;
-      uniform float aerial;
+      uniform sampler2D summit;
+      uniform float aerial, highlands;
       uniform vec4 cityRect, roadRect;
       varying vec3 vGround, vSlope;
 
@@ -102,7 +112,19 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         vec3 lawn = vec3(.171,.25,.073) *
             (1. + .42*fleck + .56*blade + .2*patches + .3*n0 + .13*n1 + .028*stripe);
         vec3 city = mix(lawn, mix(lawn, photo*.75, .2+.80*smoothstep(10.,265.,r)), land);
+        // On the benches above Wasatch Boulevard the slope is exposed
+        // quartzite and scrub. Keep the imagery from turning to lawn up close.
+        float bench = smoothstep(6880.,6940.,p.x)*smoothstep(10200.,11800.,p.y)
+                     *smoothstep(.015,.14,1.-vSlope.y);
+        vec3 ledge = mix(photo,vec3(.27,.218,.168),.54+.26*n0);
+        city = mix(city,ledge*(.93+.68*patches+.41*blade+.54*fleck),bench);
         vec3 base = mix(hillside,city,max(photoWeight*aerial,inMap*(1.-land)));
+        if(highlands>.5 && p.x>7168. && p.y>11264.){
+          vec2 st=(p-vec2(7168.,15360.))/vec2(4096.,-4096.);
+          vec2 fade=smoothstep(vec2(0.),vec2(.072),min(st,1.-st));
+          vec3 strata=texture2D(summit,st).rgb*(.92+.28*n0+.16*n1);
+          base=mix(base,strata,.89*fade.x*fade.y*aerial);
+        }
         base = mix(vec3(.236,.299,.209),base,aerial+(1.-aerial)*(1.-inMap));
 
         // Signed distances from asphalt edge and two-way centerline, plus
@@ -148,6 +170,13 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         float contact = texture2D(shadeMap,roadUV).r;
         base *= mix(1.,contact,inMap*aerial);
         vec3 result=mix(base, street, inMap*smoothstep(-2.4-aa,-2.4+aa,e));
+        if(p.y>13802. && p.y<13910. && p.x>6903. && p.x<6913. && aerial>.5){
+          float aisle=6911.1+.089*max(0.,13869.-p.y)-.016*max(0.,p.y-13869.);
+          float offset=aisle-p.x;
+          float bays=smoothstep(2.25,2.4,offset)*(1.-smoothstep(6.8,7.1,offset));
+          float line=paint((fract((p.y+.21*offset)/2.94)-.5)*2.94,.055,aa);
+          result=mix(result,mix(asphalt,vec3(.68,.66,.59),line),bays);
+        }
         if(p.x>7. && p.x<240. && p.y>900. && p.y<1134. && aerial>.5){
           vec3 detail=texture2D(socialGround,(p-vec2(0.,890.))/256.).rgb;
           vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;

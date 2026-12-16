@@ -8,11 +8,11 @@ const runningStride = 3.54
 // Distances are metres. Phase zero is left heel strike. Walking has double
 // support around both strikes; in a sprint both feet leave the ground.
 export function posture(phase: number, running: number) {
-  const walk = .969 - .028 * Math.cos(tau * 2 * (phase - .045))
+  const walk = .967 - .025 * Math.cos(tau * 2 * (phase - .045))
   const run = .948 - .045 * Math.cos(tau * 2 * (phase - .107))
   return {
     height: lerp(walk, run, running),
-    shift: Math.sin(tau * (phase - .009)) * lerp(.025, .011, running),
+    shift: Math.sin(tau * (phase - .009)) * lerp(.033, .014, running),
   }
 }
 
@@ -71,8 +71,8 @@ export function limb(phase: number, running: number) {
     forward: lerp(walk[0], run[0], running),
     height: lerp(walk[1], run[1], running),
     pitch: lerp(walk[2], run[2], running),
-    arm: lerp(-.143 + .389 * opposite, -.534 + .782 * opposite, running),
-    elbow: lerp(.342 + .098 * opposite, 1.385 + .133 * opposite, running),
+    arm: lerp(-.19 + .382 * opposite, -.534 + .782 * opposite, running),
+    elbow: lerp(.46 + .165 * opposite + .086 * Math.sin(tau * p), 1.385 + .133 * opposite, running),
   }
 }
 
@@ -86,14 +86,14 @@ export function gaitClock() {
     moving = damp(moving, smoothstep(speed, .04, 1.4), speed < .2 ? 19 : 22, dt)
     running = damp(running, smoothstep(speed, 1.96, 4.79), 15, dt)
     const stride = lerp(walkingStride, runningStride, running)
-    phase = (phase + dt * Math.min(2.16, speed / stride)) % 1
+    phase = (phase + dt * Math.min(2.16, speed / stride) * (1 - air)) % 1
     if (moving < .002 && !airborne) phase = .217
     return { phase, moving, running, air }
   }
 }
 
 // Bake the custom walk/run once, before sharing the clips with street
-// pedestrians. Keep the asset's torso, neck, finger and shoulder motion.
+// pedestrians. Layer weight transfer and counter-rotation on the source pose.
 // The skinned asset faces +Z before its gameplay wrapper turns it north.
 export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
   const mixer = new T.AnimationMixer(model)
@@ -115,8 +115,14 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
   })
   idle.stop()
   const right = new T.Vector3(1, 0, 0)
-  const restore = chains.flatMap(({ thigh, shin, foot, toe, arm, forearm }) =>
-    [thigh, shin, foot, toe, arm, forearm].map(b => ({ bone: b, q: new T.Quaternion() })))
+  const spine = bone('Spine'), chest = bone('Spine2'), neck = bone('Neck')
+  const trunk = [hips, spine, chest, neck]
+  const restore = trunk.concat(chains.flatMap(({ thigh, shin, foot, toe, arm, forearm }) =>
+    [thigh, shin, foot, toe, arm, forearm])).map(b => ({ bone: b, q: new T.Quaternion() }))
+  function rotateWorld(b: T.Object3D, pitch: number, yaw: number, roll: number) {
+    const turn = new T.Quaternion().setFromEuler(new T.Euler(pitch, yaw, roll, 'YXZ'))
+    setRotation(b, turn.multiply(rotation(b)))
+  }
   function setRotation(b: T.Object3D, q: T.Quaternion) {
     b.quaternion.copy(rotation(b.parent!).invert().multiply(q))
   }
@@ -152,6 +158,18 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
       const pose = posture(p, run)
       hips.position.set(pose.shift, pose.height, .004)
       pelvis.push(...hips.position.toArray())
+      // Roll over the weight-bearing leg. The leading hip moves forward as
+      // the opposite shoulder comes through, with a slight delay at the ribs.
+      // Cancel most of this motion at the neck to keep the gaze steady.
+      const turn = Math.cos(tau * (p - .022)) * (run ? .131 : .09)
+      const roll = Math.sin(tau * (p + .051)) * (run ? .028 : .049)
+      const shoulder = Math.cos(tau * (p - .054)) * (run ? .158 : .104)
+      const lean = (run ? .079 : .034) + .014 * Math.sin(tau * 2 * p)
+      rotateWorld(hips, 0, -turn, roll)
+      rotateWorld(spine, lean, turn + .45 * shoulder, -1.41 * roll)
+      rotateWorld(chest, 0, .55 * shoulder, -.25 * roll)
+      rotateWorld(neck, -.86 * lean, -.88 * shoulder, .55 * roll)
+      trunk.forEach(makeKey)
       for (const chain of chains) {
         const { sign, thigh, shin, foot, toe, arm, forearm, hand, femur, tibia } = chain
         const cycle = limb(p + (sign < 0 ? .5 : 0), run)
@@ -170,8 +188,8 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
         toe.quaternion.copy(chain.toeRest)
         const swing = (angle: number, lateral: number) =>
           new T.Vector3(lateral * sign, -Math.cos(angle), Math.sin(angle))
-        aim(arm, forearm, swing(cycle.arm, .171))
-        aim(forearm, hand, swing(cycle.arm + cycle.elbow, .082 - .09 * run))
+        aim(arm, forearm, swing(cycle.arm, .167 + .046 * Math.cos(tau * p) * sign))
+        aim(forearm, hand, swing(cycle.arm + cycle.elbow, .024 - .14 * run - .065 * Math.sin(cycle.arm)))
         for (const b of [thigh, shin, foot, toe, arm, forearm]) makeKey(b)
       }
       // The mixer skips writing unchanged tracks. Restore its sampled pose

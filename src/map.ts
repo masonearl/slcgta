@@ -2,6 +2,7 @@ import {central,district,limits,middle} from './regions'
 import rail from './city/network.json'
 import {avenueCorners,avenueGrid,compactStreet} from './city/streetscape/avenues'
 import {drawLibertyPark} from './city/liberty'
+import {across,depth} from './city/arena-entry'
 import {directions} from './routes'
 import type {Destination} from './directory'
 type Position={x:number,z:number}
@@ -24,6 +25,7 @@ export const places = central ? [
   {title:'The Avenues',x:520,z:257,yaw:Math.PI*.5}
 ] : district.stops
 export function area({x,z}:Position) {
+  if(district.key==='holladay'&&x>6850&&z>12850)return 'Mount Olympus'
   if(!central)return district.name
   if(x>-494&&x<22&&z>887&&z<1149)return 'City Creek'
   if(x>-1190&&x<-954&&z>907&&z<1127)return 'Delta Center'
@@ -123,6 +125,11 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   ctx.restore()
 
   function street(p:Position) {
+    if(Math.abs(across(p.x,p.z))<14){
+      const d=depth(p.x,p.z)
+      if(d> -85.5&&d< -71)return 'America First Atrium'
+      if(d> -129&&d<= -85.5)return 'Door 5 · Northeast Plaza'
+    }
     if(p.x>0&&p.z<920){
       for(const {x,z,a,b} of corners){
         if((p.x-x)**2+(p.z-z)**2<14**2)return compactStreet(a.name)+' & '+compactStreet(b.name)
@@ -377,7 +384,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   return {
     drawSmall,drawLarge,street,install,guide,
     selected(){return source},
-    choose(p:Destination){source=p;pin=arrival(p);frame(pin,5)},
+    choose(p:Destination,focus=true){source=p;pin=arrival(p);if(focus)frame(pin,5)},
     overview(){frame({...middle},1)},
     toggle(){aerial=!aerial;return aerial},
     waypoint(){return pin},

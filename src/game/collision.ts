@@ -100,7 +100,7 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
   function cameraDistance(p: T.Vector3, dx: number, dz: number, desired: number, height: number) {
     let length = desired
     for (const b of nearby(p)) {
-      if (b.maxY !== undefined && b.maxY < p.y + height - .2) continue
+      if (b.vehiclesOnly || (b.maxY !== undefined && b.maxY < p.y + height - .2)) continue
       const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9)
       const x1 = (b.minX - .14 - p.x) * ix, x2 = (b.maxX + .14 - p.x) * ix
       const z1 = (b.minZ - .14 - p.z) * iz, z2 = (b.maxZ + .14 - p.z) * iz

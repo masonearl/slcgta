@@ -2,7 +2,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { Parts, material } from './geometry'
+import { Parts, material, shoeShadows } from './geometry'
 import { gaitClock, groundGaits } from './gait'
 
 function sunglasses() {
@@ -78,6 +78,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     for (let i = 0; i < turns.values.length; i += 4) q.fromArray(turns.values, i).premultiply(pedal).toArray(turns.values, i)
   }
   drive.stop()
+  const contacts = shoeShadows(walker,scene)
   let gait = gaitClock(), jumping = false
   let steering = 0
 
@@ -119,6 +120,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     run.setEffectiveWeight(stride * running * (1 - jumpWeight))
     jump.setEffectiveWeight(jumpWeight)
     mixer.update(dt)
+    contacts(altitude)
   }
 
   return { seated, onFoot }

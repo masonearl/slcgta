@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id)
 const canvas=$('map'),ctx=canvas.getContext('2d')
 const extents={central:[-2304,-1792,7680,6144],sugar:[1280,4352,3200,2560],
-  millcreek:[1536,7168,3200,2560],holladay:[3200,10240,3200,2560]}
+  millcreek:[1536,7168,3200,2560],holladay:[3200,10240,5280,4224]}
 let database,region,queue,selection,map,rows=[],focus,overview=false,photo=false
 let paths=[],houses=[],hover=-1,request=0
 function hash(area,id){history.replaceState(null,'','#'+area+'/'+id)}

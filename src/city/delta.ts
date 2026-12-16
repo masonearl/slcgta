@@ -1,12 +1,12 @@
 import * as T from 'three'
 import type { BuildingBounds } from './buildings'
 import type { GroundHeight } from './terrain'
+import {Panels} from './blocks/panels'
+import {cx,cz,east,south,portal,entranceWidth,lobbyEdge,lobbyBack} from './arena-entry'
 
 // OSM way 23335190 is rotated 45 degrees from the street grid. The northeast
 // canopy sits at local -Z. Dimensions in this model are metres. See public/geo.
-const cx=-1088.7, cz=1018.8, k=Math.SQRT1_2
-const east=(x:number,z:number)=>cx+(x-z)*k
-const south=(x:number,z:number)=>cz+(x+z)*k
+const k=Math.SQRT1_2
 const front=Math.PI, side=front/2
 
 function canvas(w:number,h:number) {
@@ -135,13 +135,20 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
     if(z> -90) return [p]
     const corner=(u:number,v:number)=>new T.Vector2(east(u,v),south(u,v))
     // Clockwise OSM ring, traversed from the east edge to the north edge.
-    if(x>0) return [corner(26.1,-68.8),corner(26.1,-85.3),corner(12.28,-85.58)]
+    if(x>0) return [corner(26.1,-68.8),corner(26.1,-85.3),corner(12.28,-85.58),
+      ...portal.map(([x,z])=>corner(x,z))]
     return [corner(-12.28,-85.58),corner(-26.1,-85.3),
       corner(-26.1,-68.8),corner(-32.94,-68.8)]
   })
   const xs=footprint.map(p=>p.x),zs=footprint.map(p=>p.y)
   obstacles.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),
     maxZ:Math.max(...zs),maxY:y0+35.8,footprint})
+  // The pedestrian opening is clear for the walking camera. The vehicle
+  // barrier follows the door threshold, not the roof overhang.
+  const threshold=[[-3.3,-85.7],[3.3,-85.7],[3.3,-85],[-3.3,-85]]
+    .map(([x,z])=>new T.Vector2(east(x,z),south(x,z)))
+  obstacles.push({minX:east(-3.3,-85),maxX:east(3.3,-85.7),
+    minZ:south(-3.3,-85.7),maxZ:south(3.3,-85),footprint:threshold,vehiclesOnly:true,maxY:y0+3})
   function solid(x:number,z:number,r:number,height:number) {
     const a=east(x,z),b=south(x,z)
     obstacles.push({minX:a-r,maxX:a+r,minZ:b-r,maxZ:b+r,maxY:ground(a,b)+height})
@@ -301,7 +308,8 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
 
   // The low projecting portico is independent of the taller glazed stair hall.
   const entrance=facade(front)
-  entrance(shell,0x343d42,0,1.93,76.69,51.9,11.94,16.62)
+  for(const s of [-1,1])entrance(shell,0x343d42,s*18.05,1.93,76.69,15.8,11.94,16.62)
+  entrance(shell,0x343d42,0,7.52,76.69,20.4,.76,16.62)
   entrance(steel,0x9a9c99,0,8.46,81.72,67.45,.93,27.21)
   entrance(shell,0xe8e6df,0,8.96,81.72,67.58,.185,27.28)
   entrance(steel,silver,0,8.56,95.39,67.65,1.03,.19)
@@ -326,9 +334,14 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
 
   // Three sets of double doors and a continuous line of transoms.
   for(const x of [-8.04,0,8.04]) {
-    entrance(steel,0xbac2c2,x,1.45,85.24,7.97,3.55,.46)
+    if(x)entrance(steel,0xbac2c2,x,1.45,85.24,7.97,3.55,.46)
+    else entrance(steel,0xbac2c2,0,2.87,85.24,7.97,.74,.46)
     for(let j=0;j<8;j++) {
       const u=x+(j-3.5)*.955
+      if(!x&&Math.abs(u)<entranceWidth){
+        entrance(glass,0x37566a,u,2.87,85.48,.827,.51,.062)
+        continue
+      }
       const handle=u+(j%2===0?.32:-.32)
       entrance(glass,0x284555,u,1.25,85.48,.823,2.19,.062)
       entrance(glass,0x37566a,u,2.8,85.48,.827,.62,.062)
@@ -369,7 +382,7 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
     ctx.fillStyle='white'
     ctx.fillText(j?'UTAH MAMMOTH':'UTAH JAZZ',left+384,123,671)
     ctx.font='bold 21px Arial, sans-serif'
-    ctx.fillText('M A I N   E N T R A N C E',left+384,235)
+    ctx.fillText('D O O R   5     /     M A I N   E N T R A N C E',left+384,235)
   }
   ctx.fillStyle='rgba(9,18,27,.25)'
   for(let j=0;j<256;j+=4) ctx.fillRect(0,j,1536,1)
@@ -379,6 +392,7 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
   led.position.set(0,5.37,-85.59)
   group.add(led)
   channelLetters(group,dusk)
+  addAtrium()
 
   // Concrete forecourt clipped to the South Temple and 300 West sidewalks.
   // Drape over the DEM at roughly one-meter intervals to meet the door thresholds.
@@ -495,6 +509,101 @@ export function deltaCenter(ground:GroundHeight, outline:T.Vector2[], obstacles:
     hoops.colors.push(new T.Color(i===2?0xc59c51:0x526179))
   }
 
+
+  function addAtrium(){
+    const stone=0xcac3b7, dark=0x192532, birch=0xba7950
+    const signs=new Panels('bold 54px Arial, sans-serif')
+    function label(text:string,x:number,y:number,z:number,w:number,h:number,bg='#152333',ink='#fff4df'){
+      signs.wall(new T.Vector2(x+1,z),new T.Vector2(x-1,z),0).sign(text,1,y,w,h,0,bg,ink)
+    }
+    // Level terrazzo, a ribbed ceiling and a pair of open glass leaves
+    // beside the centre aisle. The rotating exterior glass stays outdoors.
+    box(shell,stone,0,-.08,-78.53,17.2,.41,13.15)
+    for(let i=-5;i<=5;i++)box(steel,0x847568,i*1.5,.127,-78.5,.022,.006,13)
+    for(let i=0;i<=8;i++)box(steel,0x847568,0,.127,-84.97+1.5*i,16.85,.006,.022)
+    box(shell,dark,0,.133,-83.2,5.75,.014,3.95)
+    for(let j=0;j<38;j++)box(steel,0x415061,0,.143,-85+j*.098,5.67,.01,.014)
+    box(shell,dark,0,6.92,-78.5,17.2,.32,13.2)
+    for(let i=-35;i<=35;i++)box(shell,birch,i*.24,6.72,-78.5,.142,.25,13)
+    for(let s=-1;s<=1;s+=2){
+      box(steel,silver,s*entranceWidth,1.34,-85.31,.13,2.6,.71)
+      box(steel,silver,s*(entranceWidth+.17),1.34,-84.45,.16,2.6,1.49)
+      box(glass,0x234960,s*3.46,1.34,-85.27,1.09,2.6,.3)
+      box(shell,dark,s*6.24,1.35,-84.91,4.38,2.7,.52)
+      box(shell,dark,s*10.08,3.25,-78.5,.22,7.2,13.2)
+      for(const u of [1.89,6.76])box(bulbs,0xffffff,s*u,6.54,-78.55,.12,.07,12.57)
+      // Recessed displays. Keep the glass flush with the collision boundary.
+      box(shell,0x383d44,s*9.18,.38,-78.26,1.68,.64,12.6)
+      box(shell,dark,s*9.18,4.24,-78.26,1.68,2.1,12.6)
+      box(bulbs,0xffefd4,s*8.95,3.17,-78.26,.16,.044,12.27)
+      for(let j=0;j<=6;j++){
+        const z=-84.53+2.09*j
+        box(steel,0x303742,s*lobbyEdge,1.92,z,.114,2.57,.08)
+        if(j===6)continue
+        const base=s===1?0x493982:0x143346,trim=s===1?0xe6c46c:0x89d6ef
+        const dye=j%3===1?0xeee7df:base
+        const stripe=j%3===1?base:trim
+        box(shell,0x90644c,s*9.9,1.98,z+1.045,.14,2.48,2.04)
+        box(steel,0x969fa8,s*9.19,2.7,z+1.045,.93,.055,.055)
+        box(shell,dye,s*8.89,2.03,z+1.045,.18,1.13,.81)
+        for(const e of [-1,1]){
+          box(shell,dye,s*8.89,2.33,z+1.045+e*.48,.18,.43,.26)
+          box(shell,stripe,s*8.78,2.24,z+1.045+e*.48,.07,.067,.27)
+        }
+        box(shell,stripe,s*8.77,1.61,z+1.045,.065,.094,.82)
+        box(shell,stripe,s*8.77,2.47,z+1.045,.065,.085,.25)
+        for(let h=0;h<3;h++)box(shell,h===2?trim:base,s*8.93,.77+.1*h,z+1.045,.63,.096,.62)
+      }
+      const wall=signs.wall(new T.Vector2(s*lobbyEdge,-78.4-s),new T.Vector2(s*lobbyEdge,-78.4+s),0)
+      wall.sign(s===1?'UTAH   JAZZ':'UTAH   MAMMOTH',1,3.83,7.1,.95,.05,s===1?'#332665':'#153747')
+      // Canopy wayfinding on the plaza. Keep a wide central walking route.
+      const x=s*6.8,z=-101.7,y=grade(x,z)
+      box(shell,dark,x,y+1.42,z,1.54,2.88,.38)
+      box(bulbs,0xffffff,x,y+2.86,z,1.52,.052,.39)
+      label('DOOR',x,y+2.48,z-.2,1.43,.39)
+      label('5',x,y+1.73,z-.2,1.43,1.19,'#152333','#ffca68')
+      label('ENTRANCE',x,y+.92,z-.2,1.43,.33)
+      for(const u of [-.37,.37])solid(x+u,z,.4,2.91)
+    }
+    // Ticket booths and illuminated entry lanes straight ahead of Door 5.
+    box(shell,0x1a2027,0,3.19,lobbyBack+.1,20.2,7.2,.16)
+    box(shell,0x374258,0,4.91,lobbyBack,20.1,3.92,.16)
+    label('A M E R I C A   F I R S T    /    A T R I U M',0,5.56,lobbyBack-.1,12.2,1.02,'#374258')
+    label('GAME   ENTRY',0,3.32,lobbyBack-.16,5.9,.83,'#e9be6f','#101b28')
+    label('TEAM STORE',5.91,3.32,lobbyBack-.16,4.25,.83,'#423374')
+    label('TICKETS',-5.91,3.32,lobbyBack-.16,4.25,.83)
+    for(let j=-4;j<=4;j++){
+      const x=j*1.91
+      box(steel,0x9badae,x,1.54,lobbyBack-.09,.1,2.83,.09)
+      if(j===4)continue
+      box(shell,j< -2||j>1?0x285266:0x0e1a21,x+.95,1.64,lobbyBack-.08,1.78,2.37,.071)
+      box(bulbs,0xffffff,x+.95,2.76,lobbyBack-.16,1.29,.035,.086)
+      box(steel,0x80848a,x+.95,.55,lobbyBack-.21,1.81,.86,.38)
+    }
+    for(let j=-2;j<2;j++){
+      const x=(j+.5)*1.91
+      // Recessed light strips, scan pedestals and illuminated lane numbers.
+      box(shell,0x253249,x,1.62,lobbyBack-.14,1.58,2.05,.09)
+      for(const s of [-1,1]){
+        box(steel,0xb2b9b9,x+s*.66,1.42,lobbyBack-.32,.19,1.72,.39)
+        box(bulbs,0xfff2bb,x+s*.66,2.34,lobbyBack-.32,.19,.029,.39)
+      }
+      box(shell,0x121c29,x,1.12,lobbyBack-.41,.42,1.33,.61)
+      box(steel,0x93b2c9,x,1.61,lobbyBack-.75,.33,.24,.07)
+      box(bulbs,0xeeffda,x,1.37,lobbyBack-.76,.24,.028,.047)
+      label('0'+(j+3),x,2.27,lobbyBack-.22,.49,.41,'#253249')
+    }
+    for(const s of [-1,1]){
+      box(shell,birch,s*5.74,1.04,lobbyBack-.52,3.78,.13,1.03)
+      for(let i=0;i<13;i++)box(shell,birch,s*(4.02+i*.28),.58,lobbyBack-.8,.18,.81,.16)
+      for(const x of [4.83,6.73]){
+        box(steel,0x111927,s*x,1.41,lobbyBack-.62,.71,.52,.15)
+        box(steel,0x879397,s*x,1.2,lobbyBack-.62,.11,.22,.15)
+        box(shell,0x247b9a,s*x,1.41,lobbyBack-.72,.59,.42,.057)
+      }
+    }
+    group.add(signs.build(dusk))
+  }
 
   for(const {shape,material,poses,colors} of batches) {
     const mesh=new T.InstancedMesh(shape,material,poses.length)

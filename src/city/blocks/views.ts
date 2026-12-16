@@ -3,6 +3,10 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  delta:{x:-991.5,z:920.7,yaw:-2.355},
+  depot:{x:-1167,z:902.8,yaw:-1.57,cameraYaw:-1.63},
+  parking:{x:-1106,z:1141.5,yaw:-1.57,cameraYaw:-.87},
+  gateway:{x:-1203,z:991,yaw:0,cameraYaw:-.52},
   alta:{x:-9,z:891,yaw:Math.PI,cameraYaw:2.33},
   tanner:{x:2.9,z:967,yaw:0,cameraYaw:1.19},
   belvedere:{x:-8.8,z:975,yaw:Math.PI,cameraYaw:2.22},

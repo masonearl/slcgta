@@ -16,7 +16,7 @@ type District = {
   index:number[]
 }
 export type BuildingBounds = {
-  minX:number, maxX:number, minZ:number, maxZ:number, maxY:number, footprint?:T.Vector2[]
+  minX:number, maxX:number, minZ:number, maxZ:number, maxY:number, vehiclesOnly?:boolean, footprint?:T.Vector2[]
 }
 
 const palettes = [

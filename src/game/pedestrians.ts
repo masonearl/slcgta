@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import type {createGame, World} from '../game'
-import {contactShadow} from './geometry'
+import {contactShadow,shoeShadows} from './geometry'
+import {walkingStride} from './gait'
 
 type Point=[number,number]
 type Route={points:Point[], lengths:number[], length:number, offset:number, pace:number}
@@ -70,16 +71,24 @@ function person(template:T.Group,animations:T.AnimationClip[],index:number) {
   const mixer=new T.AnimationMixer(actor)
   const walk=mixer.clipAction(T.AnimationClip.findByName(animations,'Walk')!).play()
   const idle=mixer.clipAction(T.AnimationClip.findByName(animations,'Idle')!).play()
-  const shadow=contactShadow(.84,.75,2,.47)
+  const shadow=contactShadow(1.05,1.25,2,.18)
+  const contacts=shoeShadows(wrapper,actor)
   wrapper.add(actor,shadow)
   const scale=.915+(index%5)*.027
   actor.scale.set(scale*(.89+(index%4)*.063),scale,scale)
-  return {wrapper,step(stride:number,phase:number,dt:number){
-    walk.weight=stride
-    idle.weight=1-stride
+  // Track real ground travel, even while stepping around a vehicle. Different
+  // heights and initial phases keep the crowd from marching in lockstep.
+  let phase=(index*.618)%1, weight=1
+  return {wrapper,step(distance:number,pace:number,dt:number){
+    const speed=dt?distance/dt:0
+    weight=T.MathUtils.damp(weight,T.MathUtils.smoothstep(speed,.03,.82*pace),15,dt)
+    phase=(phase+distance/(walkingStride*scale))%1
+    walk.weight=weight
+    idle.weight=1-weight
     walk.paused=true
-    walk.time=(phase/(1.51*scale)%1)*walk.getClip().duration
+    walk.time=phase*walk.getClip().duration
     mixer.update(dt)
+    contacts()
   }}
 }
 
@@ -91,7 +100,7 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
   const people=Array.from({length:innerWidth<760?4:9},(_,i)=>person(template,clips,i))
   for(const p of people){p.wrapper.visible=false;group.add(p.wrapper)}
   const paths=footways().map(route=>({
-    ...route, x:0,z:0,angle:0,distance:Infinity,phase:route.offset,velocity:1,track:route.offset,
+    ...route, x:0,z:0,angle:0,distance:Infinity,velocity:1,track:route.offset,
     actor:undefined as typeof people[number]|undefined
   }))
   const point=new T.Vector3(),zero=new T.Vector3()
@@ -115,13 +124,15 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
       // lane for people approaching from the other end of a path.
       const carGap=Math.hypot(x-car.x,z-car.z)
       const playerGap=mode==='walk'?Math.hypot(x-eye.x,z-eye.z):Infinity
-      const avoid=Math.max(.55,2.65-carGap*.43,1.05-playerGap*.33)
+      // Taper the lane offset before reversing, avoiding an instantaneous
+      // jump from one side of a sidewalk to the other.
+      const end=Math.min(t,length-t)
+      const avoid=Math.max(.55,2.65-carGap*.43,1.05-playerGap*.33)*T.MathUtils.smoothstep(end,0,2.2)
       path.x=x-direction*dz*avoid
       path.z=z+direction*dx*avoid
       path.angle=Math.atan2(dx*direction,dz*direction)
       path.distance=(eye.x-x)**2+(eye.z-z)**2
-      path.velocity=T.MathUtils.smoothstep(Math.min(t,length-t),-.5,1.7)
-      path.phase+=dt*path.pace*path.velocity
+      path.velocity=.22+.78*T.MathUtils.smoothstep(end,0,1.55)
     }
     const nearby=paths.filter(p=>p.distance<106**2).sort((a,b)=>a.distance-b.distance).slice(0,people.length)
     for(const path of paths){
@@ -130,19 +141,26 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
     }
     for(const path of nearby){
       const person=path.actor??people.find(p=>!used.has(p))!
-      if(!path.actor)person.wrapper.rotation.y=path.angle
+      const fresh=!path.actor
+      if(fresh)person.wrapper.rotation.y=path.angle
       path.actor=person
       used.add(person)
-      const {x,z}=path
-      const y=world.walkHeightAt?.(x,z,Infinity)??world.heightAt(x,z)
-      point.set(x,y,z)
+      const last=person.wrapper.position
+      const dx=path.x-last.x,dz=path.z-last.z
+      const f=fresh?1:Math.min(1,dt*path.pace*1.34/Math.max(.0001,Math.hypot(dx,dz)))
+      const x=last.x+dx*f,z=last.z+dz*f
+      const floor=(x:number,z:number)=>world.walkHeightAt?.(x,z,Infinity)??world.heightAt(x,z)
+      point.set(x,floor(x,z),z)
       game.pushOut(point,zero,.29)
       const visible=point.distanceToSquared(eye)>1.02||mode!=='drone'
       person.wrapper.visible=visible
-      person.wrapper.position.copy(point)
-      const a=path.angle-person.wrapper.rotation.y
+      const travel=fresh?path.pace*dt:Math.hypot(point.x-last.x,point.z-last.z)
+      const bearing=!fresh && travel>dt*.25 ? Math.atan2(point.x-last.x,point.z-last.z) : path.angle
+      if(x!==point.x||z!==point.z)point.y=floor(point.x,point.z)
+      last.copy(point)
+      const a=bearing-person.wrapper.rotation.y
       person.wrapper.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-10*dt))
-      person.step(path.velocity,path.phase,dt)
+      person.step(travel,path.pace,dt)
     }
     for(const p of people)if(!used.has(p))p.wrapper.visible=false
   }

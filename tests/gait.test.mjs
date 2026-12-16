@@ -35,6 +35,11 @@ test('the shipped character alternates planted feet, knee flexion and arm swing'
         const fore = ankle.z - position('RightFoot').z
         const arms = position('LeftHand').z - position('RightHand').z
         assert.ok(fore * arms < -.1, name + ' arms swing opposite to legs')
+        if(name==='Walk'){
+          const hips=position('LeftUpLeg').z-position('RightUpLeg').z
+          const shoulders=position('LeftArm').z-position('RightArm').z
+          assert.ok(hips*fore>.008 && shoulders*hips<-.00045,'leading hip and opposite shoulder advance')
+        }
       }
       if (name === 'Walk' && i >= 6 && i <= 18) plants.push(ankle.z + walkingStride * i / 48)
       // Measure both shoe soles on the deformed mesh, not just the ankle joints.

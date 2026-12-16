@@ -8,10 +8,12 @@ import json
 import re
 from shapely import LineString, Polygon, STRtree, box, union_all
 from shapely.ops import polygonize
+from districts import districts
 
 ROOT = Path(__file__).resolve().parents[1]
-AREAS = {'central': (-2120,-1620,5200,4200), 'sugar':(1344,4416,4416,6848),
-         'millcreek':(1600,7232,4672,9664), 'holladay':(3264,10304,6336,12736)}
+AREAS = {'central': (-2120,-1620,5200,4200)}
+for name,(x,z,width,height,_) in districts.items():
+    AREAS[name] = (x+64,z+64,x+width-64,z+height-64)
 # Use the original large blocks downtown. A street such as Social Hall Ave
 # is a feature within that block. Preserve the smaller Avenues network.
 DOWNTOWN = box(-1720,897,1550,4160)

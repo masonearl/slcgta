@@ -75,3 +75,33 @@ test('import keeps only uniquely matched public venues, never private locations 
   const geo=JSON.stringify({features:[{properties:{location:{name:'Tulie Bakery'}},geometry:{coordinates:[0,0]}},{properties:{Title:'Home'}}]})
   assert.deepEqual(matchSaved(geo,data),[tulie])
 })
+
+test('walk camera follows without feeding a held direction back into the next frame',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-follow',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const cam=new T.PerspectiveCamera()
+  const game=createGame(new T.Scene(),cam,{heightAt:()=>0,obstacles:[]},{x:0,z:0,yaw:0})
+  const {state:s}=game
+  const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))
+  for(const [right,forward] of [[1,0],[-1,0],[0,-1],[1,1]]){
+    game.reset()
+    assert.ok(game.interact())
+    // Clear the parked car before the turn.
+    for(let i=0;i<180;i++) game.update(1/60,{forward:1})
+    for(let i=0;i<150;i++) game.update(1/60,{right,forward})
+    assert.ok(angle(s.yaw,Math.atan2(right,forward))<.005)
+    assert.ok(angle(s.cameraYaw,s.yaw)<.005)
+  }
+  game.update(1/60,{lookX:260})
+  const look=s.cameraYaw
+  for(let i=0;i<30;i++)game.update(1/60)
+  assert.ok(angle(s.cameraYaw,look)<.001)
+  game.recenter()
+  assert.ok(angle(s.cameraYaw,s.yaw)<.001)
+  game.reset()
+  const lens=cam.fov
+  s.carVelocity.set(0,0,-48)
+  game.update(1/60,{forward:1})
+  assert.equal(cam.fov,lens,'acceleration must not zoom out the mountains')
+})

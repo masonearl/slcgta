@@ -24,9 +24,19 @@ Work one perimeter at a time. The first block runs from State Street to 200 East
 | Salt Lake City | 717 | 23,665 | 4,768 |
 | Sugar House | 153 | 7,245 | 3,314 |
 | Millcreek | 133 | 6,008 | 2,751 |
-| Holladay | 94 | 3,561 | 1,737 |
+| Holladay | 265 | 8,615 | 2,404 |
 
-The [indexer](../../scripts/blocks.py) polygonizes named roads. It uses major grid streets downtown, removes narrow medians and small islands, and assigns outlines by a point inside the polygon. Candidate boundaries can merge streets, split a superblock or cross at a bridge. They need human or reference review. The 12,570 unassigned records remain in the playable map and in the index under `unassigned`. They include open road networks, fringe areas and features outside the driving limits. The counts describe the baked ground layer. Separate custom models such as the Capitol and the stadium also need review in their respective blocks.
+The [indexer](../../scripts/blocks.py) polygonizes named roads. It uses major grid streets downtown, removes narrow medians and small islands, and assigns outlines by a point inside the polygon. Candidate boundaries can merge streets, split a superblock or cross at a bridge. They need human or reference review. The 13,237 unassigned records remain in the playable map and in the index under `unassigned`. They include open road networks, fringe areas and features outside the driving limits. The counts describe the baked ground layer. Separate custom models such as the Capitol and the stadium also need review in their respective blocks.
+
+## Arena area · in progress
+
+The [Door 5 approach](https://slcgta.dev/?view=delta), [400 West](https://slcgta.dev/?view=gateway),
+[100 South](https://slcgta.dev/?view=parking) and [South Temple](https://slcgta.dev/?view=depot)
+provide street checks around the arena. The depot is a custom relation-based
+model and the garage follows a design packet. The [references and remaining
+approximations](../../public/geo/README.md#delta-center) describe this pass.
+The atlas still needs a full perimeter inventory here. This pass leaves the
+downtown block review order unchanged.
 
 ## Social Hall · exterior reviewed December 16, 2026
 

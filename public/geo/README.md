@@ -21,6 +21,7 @@ uv run scripts/neighborhoods.py
 python3 scripts/places.py
 for area in sugar millcreek holladay; do python3 scripts/places.py "$area"; done
 uv run scripts/shopfronts.py
+uv run scripts/blocks.py
 ```
 
 A first run downloads roughly 1.1 GB of elevation rasters and lidar point clouds plus map features and compressed imagery. It can take several minutes. Sources are cached under `.local/geo`. Set `SLC_CACHE` to a fresh directory to query current data again. Remote datasets change over time. Keep the committed files to reproduce this specific snapshot.
@@ -36,7 +37,7 @@ The origin is the Capitol dome at 40.77743235° N, 111.88821725° W. X increases
 - `roads` stores flattened X and Z polylines. The matching `roadNames` and `roadRadii` arrays carry labels and approximate half-widths in meters. A negative radius identifies one-way travel along the line. `trees` holds surveyed or mapped OSM tree locations. `streetTrees` and `lamps` are inferred placements. Lamp entries contain X, Z, then a horizontal unit direction scaled by 100.
 - `streets.png` stores distance fields in RGB for pavement edges, the two-way centerline and intersection setbacks. `shadows.webp` adds soft ground contact beneath buildings and trees. Both cover the central grid. `valley.jpg` covers 49.152 km square around the origin at 24 m per texel. `ranges.webp` covers 73.728 km square and encodes an illustrative land-cover tint and hillshade derived from the DEM.
 
-The three additional areas each use a 3,200 × 2,560 m grid. Each `fronts.json` record contains the business name, X, Z, outward X/Z normal and width in meters. The shopfront baker fits exterior walls near public points of interest and rejects obstructed placements. Missing matches, shared spaces and changing tenants limit accuracy.
+Sugar House and Millcreek each use a 3,200 × 2,560 m grid. Holladay uses 5,280 × 4,224 m. Each `fronts.json` record contains the business name, X, Z, outward X/Z normal and width in meters. The shopfront baker fits exterior walls near public points of interest and rejects obstructed placements. Missing matches, shared spaces and changing tenants limit accuracy.
 
 ## Downtown and City Creek Center
 
@@ -46,11 +47,23 @@ The coordinates embedded in [the mall model](../../src/city/creek.ts) also deriv
 
 The center has playable outdoor passages, a simplified food court and a raised crossing. The ramps, bridge elevation, creek, store displays and sign placements are game approximations. Upper galleries are scenery. Stores have no playable interiors. Mapped tenant names can be out of date. Rebuilding the database refreshes shop nodes but leaves the hand-modeled paths and crossing in place.
 
+## Mount Olympus
+
+The Holladay district covers the approach along 4500 South, 4430 South and Wasatch Boulevard. The [parking aisle](https://www.openstreetmap.org/way/867872699), [trailhead](https://www.openstreetmap.org/node/706861963), [first trail spur](https://www.openstreetmap.org/way/1139097484) and [Pete’s Rock](https://www.openstreetmap.org/way/1279087980) come from OpenStreetMap. The steps, rocks, sign and planting are approximations. [Visit Utah](https://www.visitutah.com/places-to-go/cities-and-towns/salt-lake-city/trails/mount-olympus) identifies the trailhead on Wasatch Boulevard. [Utah.com](https://www.olympics.utah.com/destinations/cities-towns/salt-lake-city/hiking/mount-olympus-utah/) gives the approximate summit coordinates used to check the elevation mesh.
+
+The game samples the USGS terrain at 16 m across the district and preserves the ridge beyond the street coverage at 32 m intervals. A 4 m mesh blends the east-side pavement into that slope. It interpolates the road profile and adds no new survey information. [The additional USDA NAIP image](holladay/olympus.webp) covers 4,096 m square at 2 m per texel and only loads in Holladay. Hills can obscure the summit close to the trailhead. The summit is outside the playable rectangle.
+
 ## Delta Center
 
 The [arena exterior](../../src/city/delta.ts) follows the diagonally oriented outline of [OSM way 23335190](https://www.openstreetmap.org/way/23335190). The Northeast plaza canopy, front wall and roof heights were estimated from first returns in USGS lidar tile 12TVL2413. The game moves the front collision boundary inward from the mapped overhang so visitors can walk under the canopy to the main doors.
 
 Visual references include Wikimedia Commons photographs of the [plaza and roof](https://commons.wikimedia.org/wiki/File:Delta_Center_with_Arena_Station.jpg), [entrance glazing](https://commons.wikimedia.org/wiki/File:Delta_Ctr_4970.jpg), [west end](https://commons.wikimedia.org/wiki/File:Delta_Center_2023.jpg) and [earlier plaza layout](https://commons.wikimedia.org/wiki/File:Salt_Lake_City_-_Vivint_arena.jpg). The model uses original geometry and materials. No reference photographs are distributed. The letters, banners, displays and plaza ornament are original game designs. The model depicts the existing northeast entrance. [Visit Salt Lake describes the planned entrance changes](https://www.visitsaltlake.com/articles/post/delta-center-salt-lake-citys-home-for-the-jazz-and-mammoth/).
+
+[Door 5](https://www.deltacenter.com/arena-policies-faq/) is the northeast entrance. The [arena description](https://www.deltacenter.com/about-us/) places the team store inside the entrance. The walk-in atrium, displays and ticket lanes are an original playable interpretation. They omit most interior spaces and use estimated dimensions.
+
+Across 400 West, [relation 19669121](https://www.openstreetmap.org/relation/19669121) locates the former Union Pacific Depot. The [Historic American Buildings Survey](https://tile.loc.gov/storage-services/master/pnp/habshaer/ut/ut0000/ut0058/data/ut0058data.pdf) describes its sandstone, red brick, three large arched windows, twin towers and roof. [Salt Lake City's project profile](https://rda.slc.gov/wp-content/uploads/2023/09/Asher-Adams-Project-Profile.pdf) documents the eight-story hotel addition. See also [Asher Adams](https://www.marriott.com/en-us/hotels/slcau-asher-adams-autograph-collection/overview/) and [The Gateway](https://atthegateway.com/directory/dining/flemings-prime-steakhouse/). The storefront sizes and street anchors are approximate and businesses can change.
+
+The southwest garage uses the 188 ft 10 in by 122 ft 7 in footprint dimensions and seven stories in [the city's design packet](https://www.slcdocs.com/Planning/Online%20Open%20Houses/2025/PLNPCM2025-00619/Delta%20Center%20Parking%20Structure%20Final%20MDA%20Packet.pdf#page=19). The setbacks, exterior screen and bridge are illustrative. This is an exterior model based on the design. Final as-built details remain unverified.
 
 ## Accuracy
 

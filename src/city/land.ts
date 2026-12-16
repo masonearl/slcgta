@@ -137,7 +137,7 @@ function addPatch(land:T.Group,mat:T.Material,grade:Grade,outerNormals:Float32Ar
     geometry.boundingBox=bounds
     geometry.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
     const mesh=new T.Mesh(geometry,mat)
-    mesh.name='Capitol Hill · graded road terrain'
+    mesh.name='Graded road terrain'
     mesh.receiveShadow=true
     land.add(mesh)
   }

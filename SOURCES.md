@@ -78,10 +78,16 @@ code is offered under [MIT](LICENSE).
   surface texture, converted to WebP. See [driver credits](public/game/CREDITS.md)
   for the original rigged avatar and its CC0 data sources.
 
+## Mount Olympus approach
+
+See [the Holladay data notes](public/geo/README.md#mount-olympus) for the source
+of the trailhead, parking loop, terrain and two-meter USDA mosaic. The lots,
+listed roads and trailhead are covered by the OpenStreetMap attribution above.
+
 ## Delta Center and sport exhibitions
 
 See the [arena data notes](public/geo/README.md#delta-center) for the
-exterior footprint, lidar and architectural references. The
+exterior footprint, lidar, atrium, Asher Adams hotel and garage references. The
 [venue](https://www.deltacenter.com/contact/) is on West South Temple.
 The court and rink use dimensions from
 [NBA Rule 1](https://official.nba.com/rule-no-1-court-dimensions-equipment/)

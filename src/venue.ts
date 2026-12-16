@@ -4,6 +4,8 @@ import type {Sport} from './arena/shared'
 import {clock} from './arena/shared'
 import type {createGame} from './game'
 
+import {atTickets,across,depth} from './city/arena-entry'
+
 const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export function venue(game:ReturnType<typeof createGame>,resume:()=>void,audio:(intensity:number)=>void) {
   const doors=get('doors')
@@ -21,9 +23,18 @@ export function venue(game:ReturnType<typeof createGame>,resume:()=>void,audio:(
     const {position:p,mode}=game.state
     return mode!=='drone'&&p.x>=-1220&&p.x<=-921&&p.z>=843&&p.z<=1140
   }
+  let atGate=false
   function refresh(hasPad:boolean) {
     doors.hidden=!nearby()
+    const {position:p,mode}=game.state
+    const gate=mode==='walk'&&atTickets(p.x,p.z)
+    if(gate&&!atGate&&!tickets.open&&!box.open)open()
+    atGate=gate
     if(!doors.hidden){
+      const door=get('doorLabel')
+      const inside=mode==='walk'&&depth(p.x,p.z)>-85.5&&depth(p.x,p.z)<-71&&Math.abs(across(p.x,p.z))<8.6
+      const text=inside?'Choose a game · Atrium':mode==='walk'?'Game night · Door 5 · '+Math.round(Math.hypot(across(p.x,p.z),depth(p.x,p.z)+85.5))+' m':'Delta Center · Game night'
+      if(door.textContent!==text)door.textContent=text
       const key=get('doorKey'),label=hasPad?'→':'E'
       if(key.textContent!==label)key.textContent=label
     }

@@ -20,6 +20,14 @@ interiors and the rest of the valley remain future work.
 
 ## Things to try
 
+- Choose **M → Mount Olympus** or [start on 4500 South](https://slcgta.dev/?area=holladay&view=olympus).
+  Follow the 6.5 km route east along 4500 and 4430 South. Turn south on
+  Wasatch Boulevard and enter the one-way lot from its south end. Compare
+  [the foothills](https://slcgta.dev/?area=holladay&view=foothills) with
+  [the trailhead](https://slcgta.dev/?area=holladay&view=trailhead).
+  Holladay loads separately from downtown. The trail ends in the foothills
+  in this version. There is no road to the summit.
+
 - Drive past Eagle Gate, Astra Tower, Washington Square and the curved glass
   wall of the Main Library. Use **B** to turn off floating names and navigate
   by the actual skyline and signs. Head uphill to the Avenues for street signs.
@@ -46,10 +54,15 @@ interiors and the rest of the valley remain future work.
 - Take the **Capitol Sprint** down State Street and west on South Temple.
   Pass eight gates on the way to Delta Center. The clock starts on movement.
   Best times stay in your browser.
-- At the **Delta Center**, use **E** to watch an animated Utah Jazz basketball
-  or Utah Mammoth hockey exhibition. Change seats to get closer. You can
-  also go directly from the Escape menu with **Game night**. The arena,
-  fictional players, play sequences and scores are original simulations.
+- Choose **M → Delta Center** or [start on the plaza](https://slcgta.dev/?view=delta).
+  Exit with **F** and head straight through **Door 5**. Hold **Shift + W** to
+  run to the ticket lanes. Choose a Utah Jazz or Utah Mammoth exhibition.
+  **C** changes seats and **Escape** returns you to the same spot.
+  **E** near the arena or **Game night** in the Escape menu skips the walk.
+  The players, plays and scores are simulated.
+- Drive west on South Temple to see the [historic depot](https://slcgta.dev/?view=depot).
+  Turn onto [400 West](https://slcgta.dev/?view=gateway) for the Gateway frontage.
+  The display windows and arena shops are scenery.
 - Use **G** for a terrain and street survey. A 256 m grid, tile IDs and
   coordinates help locate future modeling work. Fly back to the city with **G**.
 
@@ -84,6 +97,10 @@ interiors and the rest of the valley remain future work.
 | Start or cancel Capitol Sprint | J |
 | Enter or leave grid view | G |
 | Arena doors, change seat, leave | E, C, Escape |
+
+On foot, the camera settles behind you as you turn. Hold a direction to
+continue in a straight line. Let go to start a new direction relative to
+the camera. Drag for a temporary look around or tap **C** to recenter.
 
 Xbox and PlayStation controllers use the browser's standard Gamepad mapping.
 Press a button to connect. Use RT/R2 for gas, LT/L2 for brake or reverse,

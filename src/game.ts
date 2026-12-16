@@ -69,6 +69,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     impact: 0, impactX: 0, impactZ: 0,
   }
   let driveYaw = 0, footYaw = 0, spin = 0
+  let walkBasis = 0, walking = false
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
   let hero = 1, steer = 0, jumpHeld = false, manualLook = 0
   let airTime = 0, flight = 0, compression = 0, suspensionSpeed = 0
@@ -189,8 +190,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function moveFeet(dt: number, forward: number, right: number, sprint: boolean, jump: boolean) {
-    const sin = Math.sin(viewYaw), cos = Math.cos(viewYaw)
-    const speed = sprint ? 6.5 : 1.68
+    const sin = Math.sin(walkBasis), cos = Math.cos(walkBasis)
+    const speed = sprint ? 6.5 : 1.57
+    const startX = walker.x, startZ = walker.z
     const x = forward * sin + right * cos, z = -forward * cos + right * sin
     const floor = footGround(walker.x, walker.z, walker.y)
     const onGround = walker.y <= floor + .036
@@ -217,7 +219,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       walkVelocity.y = 0
     }
     avatar.root.rotation.y = -footYaw
-    avatar.update(dt, Math.hypot(walkVelocity.x, walkVelocity.z), walker.y - level)
+    // Travel after collision drives the feet, including glancing along walls.
+    const distance = Math.hypot(walker.x - startX, walker.z - startZ)
+    avatar.update(dt, dt ? Math.min(speed, distance / dt) : 0, walker.y - level)
   }
 
   function fly(dt: number, forward: number, right: number, up: number, sprint: boolean) {
@@ -236,7 +240,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const driving = state.mode === 'drive', flying = state.mode === 'drone'
     const speed = driveVelocity.length()
     let pitch = tilt
-    const baseFov = driving ? 61 + smoothstep(speed, 5, 50) * 9 : flying ? 68 : 63
+    // A changing focal length made distant ridges shrink under acceleration.
+    // Let the chase boom and foreground motion convey speed instead.
+    const baseFov = driving ? 58 : flying ? 68 : 63
     const fov = flying ? baseFov * zoom : baseFov
     if (camera.fov !== fov) {
       camera.fov = fov
@@ -262,7 +268,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const cy = Math.max(ground(cx, cz) + .37, intended)
       const y = lerp(cy, p.y + (driving ? 5.8 : 3.3), squeeze)
       camera.position.set(cx, y, cz)
-      const focus = driving ? lerp(1.43, 2.159, hero) : 1.13
+      const focus = driving ? lerp(1.82, 2.159, hero) : 1.13
       // Continue tilting above eye level even after the boom reaches the ground.
       const lookHeight = lerp(intended, y, squeeze)
       pitch = Math.atan2(p.y + focus - lookHeight, Math.max(horizontal, .05))
@@ -294,6 +300,11 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const divisor = Math.max(1, Math.hypot(forward, right))
       forward /= divisor
       right /= divisor
+      // Freeze the movement frame for a held stick or key. Feeding the chase
+      // camera back into lateral input would steer the player in circles.
+      if (!walking) walkBasis = viewYaw
+      else walkBasis += dx * scale
+      walking = !!(forward || right)
     }
     // Avoid tunneling and preserve grip across slow frames.
     const steps = Math.max(1, Math.ceil(dt * 90))
@@ -307,6 +318,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       avatar.seated(dt, steer)
       if (driveVelocity.lengthSq() > .12 || dx || dy) hero = damp(hero, 0, dx || dy ? 11 : 2.8, dt)
       viewYaw = dampAngle(viewYaw, driveYaw + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
+    } else if (state.mode === 'walk' && manualLook === 0) {
+      viewYaw = dampAngle(viewYaw, footYaw, 5.5, dt)
+      if (walking) tilt = damp(tilt, 0, 3.4, dt)
     }
     syncState()
     placeCamera()
@@ -314,6 +328,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
 
   function recenter(initialYaw?: number) {
     orbit = manualLook = 0
+    walking = false
     zoom = 1
     if (state.mode === 'drone') tilt = -.27
     else {
@@ -388,6 +403,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
 
   function toggleDrone() {
     if (state.mode === 'drone') {
+      walking = false
       state.mode = returnMode
       ;({ viewYaw, orbit, tilt, zoom, hero } = lastView)
     } else {
