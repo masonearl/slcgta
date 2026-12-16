@@ -1,23 +1,24 @@
+import {central,dataPath} from './regions'
 import rail from './city/network.json'
 import * as T from 'three'
 
 export type Location = { x:number;z:number }
 export type Destination=Location & {
-  name:string;category:string;address?:string;mall?:boolean;directory?:boolean
+  name:string;category:string;address?:string;mall?:boolean;directory?:boolean;menu?:string;site?:string
 }
 type SearchData={places:Destination[]}
 export async function fetchDirectory(){
-  const r=await fetch('/geo/places.json')
+  const r=await fetch(dataPath+'places.json')
   if(!r.ok)throw Error('Place data unavailable')
   const {places}=await r.json() as SearchData
-  for(const [name,[x,z]] of Object.entries(rail.stations)){
+  if(central)for(const [name,[x,z]] of Object.entries(rail.stations)){
     const lines=[...new Set(rail.services.filter(s=>s.stops.includes(name)).map(s=>s.line))].sort()
     places.push({name:name+' Station',x,z,category:'TRAX',address:'TRAX · '+lines.join(' / ')})
   }
   return places
 }
 const clean=(name:string)=>name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')
-export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice:(p:Destination)=>void){
+export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice:(p:Destination)=>void,isSaved:(p:Destination)=>boolean){
   const search=document.querySelector<HTMLInputElement>('#find')!
   const category=document.querySelector<HTMLSelectElement>('#filter')!
   const list=document.querySelector<HTMLElement>('#matches')!
@@ -29,15 +30,18 @@ export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice
     const group=category.value
     const quick=!terms.length&&!group
     document.getElementById('quick')!.hidden=quick
+    document.getElementById('areas')!.hidden=!quick
+    document.getElementById('importTools')!.hidden=group!=='Saved'
     list.hidden=quick
     stops.hidden=!quick
     if(quick){heading.textContent='Fast travel';return}
     const p=getPosition()
     const dist=(q:Location)=>Math.hypot(q.x-p.x,q.z-p.z)
     const hits=entries.filter(({place,text})=>{
+      if(group==='Saved'&&!isSaved(place))return false
       if(group==='City Creek'&&!place.mall)return false
       if(group==='Dining'&&!['Dining','Cafés','Bars'].includes(place.category))return false
-      if(group&&group!=='City Creek'&&group!=='Dining'&&place.category!==group)return false
+      if(group&&group!=='Saved'&&group!=='City Creek'&&group!=='Dining'&&place.category!==group)return false
       return terms.every(word=>text.includes(word))
     }).map(v=>v.place)
     const rank=(q:Destination)=>(clean(q.name)===terms.join('')?-10000:0)+(q.directory?-5000:0)+dist(q)
@@ -102,6 +106,7 @@ export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground
       ctx.setTransform(ratio,0,0,ratio,0,0)
     }
     ctx.clearRect(0,0,w,h)
+    if(!drone&&pos.x>1864.8&&pos.x<1875.5&&pos.z>2549.5&&pos.z<2566.5)return
     const candidates:{x:number;y:number;label:string;rank:number;target:boolean}[]=[]
     for(const l of labels){
       const {d,large,y}=l

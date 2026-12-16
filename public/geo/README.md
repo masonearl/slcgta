@@ -1,13 +1,13 @@
 # Salt Lake City geographic data
 
-This folder contains the offline data for Capitol Hill and downtown Salt Lake City. The assets are distributed separately from the MIT-licensed game code. Source data was retrieved on December 16, 2026.
+This folder contains the offline data for central Salt Lake City, Sugar House, Millcreek and Holladay. The assets are distributed separately from the MIT-licensed game code. Source data was retrieved on December 16, 2026.
 
 ## Credits and reuse
 
-- **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**. The modified geographic database in [slc.json](slc.json) and the derived [street](streets.png) and [contact shadow](shadows.webp) maps are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the attribution and license with copies. The Overpass snapshot is dated 2026-12-16 20:56:04 UTC. Additional geometry comes from the OSM map API for the Church Office Building and [Salt Lake Temple](https://www.openstreetmap.org/relation/15568838).
+- **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**. The modified geographic database in [slc.json](slc.json) and the derived [street](streets.png) and [contact shadow](shadows.webp) maps are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the attribution and license with copies. The overlapping central snapshots are dated December 16, 2026 at 20:56, 22:05 and 22:07 UTC. Each area has its own timestamp. The same attribution applies to the three extra districts, places, shop fronts and street controls. Additional geometry comes from the OSM map API for the Church Office Building and [Salt Lake Temple](https://www.openstreetmap.org/relation/15568838).
 - **U.S. Geological Survey, The National Map, 3D Elevation Program**. [Terrain](terrain.bin) and [mountain shading](ranges.webp) use public-domain [one-third arc-second](https://data.usgs.gov/datacatalog/data/USGS%3A3a81321b-c153-416f-98b7-cc8e5f0e17c3) and [one arc-second](https://data.usgs.gov/datacatalog/data/USGS%3A35f9c4d4-b113-4c8d-8691-47c428c29a5b) DEMs. The detailed tile is n41w112. Neighboring tiles n41w113, n42w112 and n42w113 extend the skyline.
 - **USGS lidar, Salt Lake County**. Building height estimates use the [UT_2023SaltLakeCo_C24 survey](https://thor-f5.er.usgs.gov/ngtoc/metadata/waf/elevation/lidar_point_cloud/laz/UT_2023_SaltLakeCo_1_C24/USGS_LPC_UT_2023SaltLakeCo_C24_12TVL2413.xml), collected October 7 to November 5, 2023 and published December 2, 2025. Tiles 12TVL2413, 2414, 2415, 2513, 2514 and 2515 cover six square kilometers. Each tile ID starts with 12TVL.
-- **USDA Farm Production and Conservation, National Agriculture Imagery Program**. [Valley imagery](valley.jpg) uses the [USDA NAIP service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer). Its 90 overlapping primary tiles were captured from June 23 through August 30, 2024. The near-field [aerial image](../ortho.webp) uses July 7, 2024 captures. [USDA publishes its orthophotography in the public domain](https://www.fpacbc.usda.gov/geospatial-services/customer-services).
+- **USDA Farm Production and Conservation, National Agriculture Imagery Program**. [Valley imagery](valley.jpg) uses the [USDA NAIP service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer). Its 90 overlapping primary tiles were captured from June 23 through August 30, 2024. The near-field [aerial image](../ortho.webp) uses the latest mosaic available on the retrieval date. [USDA publishes its orthophotography in the public domain](https://www.fpacbc.usda.gov/geospatial-services/customer-services).
 - The six spires use [published Salt Lake Temple dimensions](https://newsroom.churchofjesuschrist.org/additional-resources/background-on-the-salt-lake-temple) as a visual reference. The spire geometry, building materials and street furniture are original approximations.
 
 ## Rebuild
@@ -17,6 +17,10 @@ The game reads the generated files directly. With [uv](https://docs.astral.sh/uv
 ```sh
 uv run scripts/geo.py
 sh scripts/orthophoto.sh
+uv run scripts/neighborhoods.py
+python3 scripts/places.py
+for area in sugar millcreek holladay; do python3 scripts/places.py "$area"; done
+uv run scripts/shopfronts.py
 ```
 
 A first run downloads roughly 1.1 GB of elevation rasters and lidar point clouds plus map features and compressed imagery. It can take several minutes. Sources are cached under `.local/geo`. Set `SLC_CACHE` to a fresh directory to query current data again. Remote datasets change over time. Keep the committed files to reproduce this specific snapshot.
@@ -27,10 +31,12 @@ Use `uv run scripts/geo.py terrain` for elevation, hillshade and the valley phot
 
 The origin is the Capitol dome at 40.77743235° N, 111.88821725° W. X increases east, Y up, and Z south. One world unit is one meter. Local scale uses 84,417.566 meters per degree of longitude and 111,049.61 per degree of latitude. This approximation becomes less accurate toward the distant horizon.
 
-- `terrain.bin` begins with two little-endian uint16 axis lengths, then float32 X and Z axes and a row-major int16 elevation grid in decimeters relative to the Capitol. The central grid spans X −2,304 to 2,304 and Z −1,792 to 3,328 with a 16 m interval. Sample spacing increases outside that area. The detailed campus is flattened and its boundary blends into smoothed USGS elevation.
+- `terrain.bin` begins with two little-endian uint16 axis lengths, then float32 X and Z axes and a row-major int16 elevation grid in decimeters relative to the Capitol. The central grid spans X −2,304 to 5,376 and Z −1,792 to 4,352 with a 16 m interval. Sample spacing increases outside that area. The detailed campus is flattened and its boundary blends into smoothed USGS elevation.
 - `slc.json` uses integer decimeters. Each building is an array of height, story count, facade class, then alternating X and Z coordinates for its outline. A zero height or floor count means unknown. The zero-based indices in `lidarBuildings` flag heights inferred from the USGS survey. Other positive heights come from OSM. A feature can represent one component of a larger building.
 - `roads` stores flattened X and Z polylines. The matching `roadNames` and `roadRadii` arrays carry labels and approximate half-widths in meters. A negative radius identifies one-way travel along the line. `trees` holds surveyed or mapped OSM tree locations. `streetTrees` and `lamps` are inferred placements. Lamp entries contain X, Z, then a horizontal unit direction scaled by 100.
 - `streets.png` stores distance fields in RGB for pavement edges, the two-way centerline and intersection setbacks. `shadows.webp` adds soft ground contact beneath buildings and trees. Both cover the central grid. `valley.jpg` covers 49.152 km square around the origin at 24 m per texel. `ranges.webp` covers 73.728 km square and encodes an illustrative land-cover tint and hillshade derived from the DEM.
+
+The three additional areas each use a 3,200 × 2,560 m grid. Each `fronts.json` record contains the business name, X, Z, outward X/Z normal and width in meters. The shopfront baker fits exterior walls near public points of interest and rejects obstructed placements. Missing matches, shared spaces and changing tenants limit accuracy.
 
 ## Downtown and City Creek Center
 
@@ -64,9 +70,9 @@ the corresponding track for each direction.
 
 We checked all six regular patterns against the [UTA schedule feed](https://gtfsfeed.rideuta.com/GTFS.zip),
 version 2026 DEC_20261208, effective December 6, 2026 through April 10, 2027.
-The 48 in-bounds calls match in sequence across both directions. Median
-distances from published route samples to the game rails vary from 1.2 to
-3.9 m by direction. The largest sampled difference is 22.6 m. These are
+The 62 in-bounds calls match in sequence across both directions. Median
+distances from published route samples to the game rails vary from 1.3 to
+3.7 m by direction. The largest sampled difference is 22.6 m. These are
 comparisons between maps, not a survey. Verify a new feed from the repo root
 with `python3 scripts/check_rail.py /path/to/GTFS.zip`.
 
@@ -75,7 +81,7 @@ with `python3 scripts/check_rail.py /path/to/GTFS.zip`.
 - [Green 704](https://www.rideuta.com/Rider-Tools/Schedules-and-Maps/704-Green-Line)
   branches to North Temple Bridge/Guadalupe toward the airport.
 - [Red 703](https://www.rideuta.com/Rider-Tools/Schedules-and-Maps/703-Red-Line)
-  turns east toward Library, Trolley and 900 East.
+  turns east toward Library, Trolley, 900 East, Stadium and the University Medical Center.
 
 This is a downtown simulation. The service interval, dwell times, vehicles
 and most station detail are approximate. Trips cycle at the ends of modeled

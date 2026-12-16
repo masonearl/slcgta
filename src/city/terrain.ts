@@ -1,3 +1,5 @@
+import { createGrade, type RoadMap } from './grade'
+import { createLand } from './land'
 import * as T from 'three'
 
 export type Ortho = {
@@ -27,7 +29,7 @@ function noiseMap() {
 
 // All color math is in linear space. Preserve Three's lighting, shadow, fog,
 // color management and tone mapping paths by replacing only the base paint.
-function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
+function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
   const aerial = { value:1 }
   const grain = noiseMap()
   const aggregate = new T.TextureLoader().load('/asphalt.webp')
@@ -40,6 +42,7 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
       : new T.Vector4(0,0,1,1)
     shader.uniforms.cityMap = {value: ortho?.texture ?? null}
     shader.uniforms.cityRect = {value: rect}
+    shader.uniforms.roadRect = {value:roadRect}
     shader.uniforms.streetField = {value: streets}
     shader.uniforms.ranges = {value: ranges}
     shader.uniforms.valley = {value:valley}
@@ -52,7 +55,7 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
     const groundShader = /* glsl */`
       uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap;
       uniform float aerial;
-      uniform vec4 cityRect;
+      uniform vec4 cityRect, roadRect;
       varying vec3 vGround, vSlope;
 
       float noiseAt(vec2 uv) { return texture2D(grain, uv).r - .5; }
@@ -84,8 +87,8 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
         vec2 edge = min(uv,1.-uv)*abs(cityRect.zw);
         float photoWeight = smoothstep(0.,100.,min(edge.x,edge.y));
         vec3 photo = texture2D(cityMap,uv).rgb;
-        vec2 roadUV = (p-vec2(-2304.,3328.))/vec2(4608.,-5120.);
-        vec2 border = min(roadUV,1.-roadUV)*vec2(4608.,5120.);
+        vec2 roadUV = (p-roadRect.xy)/roadRect.zw;
+        vec2 border = min(roadUV,1.-roadUV)*abs(roadRect.zw);
         float inMap = smoothstep(0.,20.,min(border.x,border.y));
         // Fine grass fibres, broad patches of dry grass and faint mowing stripes.
         float fleck = noiseAt(p/5.);
@@ -149,71 +152,12 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
   return {mat, setAerial:(enabled:boolean) => { aerial.value=enabled ? 1 : 0 }}
 }
 
-export function createTerrain(data:ArrayBuffer, streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
-  const [nx, nz] = new Uint16Array(data,0,2)
-  const xs = new Float32Array(data,4,nx)
-  const zs = new Float32Array(data,4+4*nx,nz)
-  const heights = new Int16Array(data,4+4*(nx+nz))
-  if (heights.length !== nx*nz) throw Error('Unexpected terrain dimensions')
-
-  // Same diagonal as the rendering mesh, so the wheels touch the surface even
-  // on the steep parts of Capitol Hill. The inner grid has fixed 16 m spacing.
-  const firstX = xs.indexOf(-2304)
-  const firstZ = zs.indexOf(-1792)
-  const heightAt: GroundHeight = (x,z) => {
-    const u = T.MathUtils.clamp((x+2304)/16,0,288)
-    const v = T.MathUtils.clamp((z+1792)/16,0,320)
-    const col = Math.min(287,Math.floor(u)), row = Math.min(319,Math.floor(v))
-    const i = (row+firstZ)*nx+col+firstX
-    const fx = u-col, fz = v-row
-    const a = heights[i], b = heights[i+1], c = heights[i+nx], d = heights[i+nx+1]
-    return .1 * (fx+fz <= 1 ? a+(b-a)*fx+(c-a)*fz : d+(c-d)*(1-fx)+(b-d)*(1-fz))
-  }
-  const positions = new Float32Array(3*nx*nz)
-  const normals = new Float32Array(3*nx*nz)
-  for (let j=0; j<nz; j++) for(let i=0; i<nx; i++) {
-    const k = j*nx+i
-    const l = Math.max(0,i-1), r = Math.min(nx-1,i+1)
-    const t = Math.max(0,j-1), b = Math.min(nz-1,j+1)
-    const dx = .1*(heights[j*nx+r]-heights[j*nx+l])/(xs[r]-xs[l])
-    const dz = .1*(heights[b*nx+i]-heights[t*nx+i])/(zs[b]-zs[t])
-    const inv = 1/Math.hypot(1,dx,dz)
-    positions[3*k] = xs[i]
-    positions[3*k+1] = heights[k] * .1
-    positions[3*k+2] = zs[j]
-    normals[3*k] = -dx*inv
-    normals[3*k+1] = inv
-    normals[3*k+2] = -dz*inv
-  }
-  const land = new T.Group()
-  land.name = 'Salt Lake Valley · USGS 3DEP'
-  const {mat,setAerial} = surface(streets,ranges,valley,shadows,ortho)
-  const pos = new T.BufferAttribute(positions,3)
-  const norm = new T.BufferAttribute(normals,3)
-  // Share vertex attributes between independently culled patches.
-  const splitX = [0,90,162,234,306,378,nx-1]
-  const splitZ = [0,90,170,250,330,410,nz-1]
-  for(let a=1; a<splitX.length; a++) for(let b=1; b<splitZ.length; b++) {
-    const geom = new T.BufferGeometry()
-    const loX = splitX[a-1], hiX = splitX[a], loZ = splitZ[b-1], hiZ = splitZ[b]
-    const indices = new Uint32Array((hiX-loX)*(hiZ-loZ)*6)
-    let n=0, low=Infinity, high=-Infinity
-    for(let j=loZ; j<=hiZ; j++) for (let i=loX; i<=hiX; i++) {
-      const k = j*nx+i
-      low = Math.min(low, heights[k])
-      high = Math.max(high, heights[k])
-      if (i === hiX || j === hiZ) continue
-      indices[n++] = k; indices[n++] = k+nx; indices[n++] = k+1
-      indices[n++] = k+1; indices[n++] = k+nx; indices[n++] = k+nx+1
-    }
-    geom.setAttribute('position',pos)
-    geom.setAttribute('normal',norm)
-    geom.setIndex(new T.BufferAttribute(indices,1))
-    geom.boundingBox = new T.Box3(new T.Vector3(xs[loX],low*.1,zs[loZ]),new T.Vector3(xs[hiX],high*.1,zs[hiZ]))
-    geom.boundingSphere = geom.boundingBox.getBoundingSphere(new T.Sphere())
-    const mesh = new T.Mesh(geom,mat)
-    mesh.receiveShadow = true
-    land.add(mesh)
-  }
-  return { land, heightAt, setAerial }
+export function createTerrain(data:ArrayBuffer, roads:RoadMap, streets:T.Texture, ranges:T.Texture,
+                              valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
+  const grade=createGrade(data,roads)
+  const {gridX,gridZ}=grade
+  const roadRect=new T.Vector4(gridX.min,gridZ.max,gridX.max-gridX.min,gridZ.min-gridZ.max)
+  const {mat,setAerial}=surface(roadRect,streets,ranges,valley,shadows,ortho)
+  const land=createLand(grade,mat)
+  return {land,heightAt:grade.heightAt,setAerial}
 }

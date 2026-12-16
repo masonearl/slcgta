@@ -236,14 +236,15 @@ export function createCar() {
   body.add(steering)
   const wheels = wheelHubs()
   root.add(wheels.hubs)
-  root.add(body, contactShadow(2.92, 5.882, 5, .81))
+  const shadow = contactShadow(2.92, 5.882, 5, .81)
+  root.add(body, shadow)
   const beam = new T.SpotLight(0xffefd4, 850, 43, .52, .65, 1.65)
   beam.position.set(0, .584, -2.33)
   beam.target.position.set(0, -.46, -14.3)
   beam.visible = false
   root.add(beam, beam.target)
   return {
-    root, body, wheels, paint, beam,
+    root, body, wheels, paint, beam, shadow,
     update(distance: number, steer: number, braking: boolean, reversing: boolean) {
       wheels.update(distance, steer)
       steering.rotation.z = -steer * 2.7

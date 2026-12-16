@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Parts, contactShadow, material, type Point } from './geometry'
+import { gaitClock, limb, posture } from './gait'
 
 const fabric = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .81 })
 const jacket = material(0x25373f)
@@ -143,11 +144,9 @@ export function createAvatar(carBody: T.Group, onLoaded?:(model:T.Group,clips:T.
   root.add(body, shadow)
   root.visible = false
   let driver: Awaited<ReturnType<typeof import('./driver').loadDriver>> | undefined
-  let requested = false
-  function requestDriver() {
-    if (requested || typeof document === 'undefined') return
-    requested = true
-    void import('./driver')
+  function requestDriver(): Promise<void> {
+    if (typeof document === 'undefined') return Promise.resolve()
+    return import('./driver')
       .then(module => module.loadDriver(carBody, root, onLoaded))
       .then(model => {
         driver = model
@@ -157,40 +156,45 @@ export function createAvatar(carBody: T.Group, onLoaded?:(model:T.Group,clips:T.
       })
       .catch(error => console.warn('Keeping the procedural character.', error))
   }
-  if (typeof window !== 'undefined') {
-    if (window.requestIdleCallback) window.requestIdleCallback(requestDriver, { timeout: 3500 })
-    else window.setTimeout(requestDriver, 1700)
-  }
-  let phase = 0, time = 0, stride = 0, air = 0
+  const ready = requestDriver()
+  const gait = gaitClock()
+  let time = 0
   return {
     root,
+    ready,
     seated(dt: number, steering: number) {
       driver?.seated(dt, steering)
     },
     update(dt: number, speed: number, altitude: number) {
-      requestDriver()
       shadow.position.y = .036 - altitude
       shadow.material.opacity = .57 / (1 + altitude * 3)
       if (driver) return driver.onFoot(dt, speed, altitude)
       time += dt
-      stride = T.MathUtils.damp(stride, Math.min(1, speed / 2), 13, dt)
-      air = T.MathUtils.damp(air, altitude > .025 ? 1 : 0, 22, dt)
-      const run = T.MathUtils.smoothstep(speed, 2, 5.5)
-      phase += dt * (6.07 + speed * .991) * stride
-      const sway = Math.sin(phase) * stride * (1 - air)
-      body.position.y = .88 + .003 * Math.sin(time * 3) + .034 * sway * sway + .018 * run
-      body.position.x = .021 * Math.cos(phase) * stride
-      body.rotation.set(-.032 - .144 * run - .108 * air, sway * .102, -.025 * sway)
-      head.rotation.set(-body.rotation.x, -body.rotation.y + .061 * Math.sin(time * 1.134), 0)
+      const { phase, moving, running, air } = gait(dt, speed, altitude)
+      const { lerp, clamp } = T.MathUtils
+      const { shift, height } = posture(phase, running)
+      const twist = Math.cos(phase * Math.PI * 2) * moving
+      const idle = .878 + Math.sin(time * 3) * .002
+      body.position.y = lerp(lerp(idle, height * .888, moving), .858, air)
+      body.position.x = shift * moving * (1 - air)
+      body.rotation.set(-.042 - .166 * running - .093 * air, twist * .096, -.014 * twist)
+      head.rotation.set(-body.rotation.x * .815, -body.rotation.y + .053 * Math.sin(time * 1.134), 0)
       for (const { s, arm, wrist, thigh, shin, foot } of limbs) {
-        const swing = s * sway
-        const lift = Math.max(0, s * Math.cos(phase)) ** 2 * stride * (1 - air)
-        thigh.rotation.x = swing * (.473 + run * .439) + .113 + .254 * run + (s > 0 ? .91 : -.231) * air
-        shin.rotation.x = -.142 - lift * (.691 + 1.165 * run) - .23 * run - .682 * air
-        foot.rotation.x = -thigh.rotation.x - shin.rotation.x - .306 * lift - .442 * air
-        arm.rotation.x = -.154 - swing * (.467 + run * .399) - .414 * run - s * .623 * air
-        arm.rotation.z = s * (.111 + .213 * air + .025 * stride)
-        wrist.rotation.x = .263 + .217 * stride + .897 * run + .491 * air
+        const cycle = limb(phase + (s > 0 ? .5 : 0), running)
+        // Solve the shorter procedural legs in the sagittal plane. The root
+        // leans forward, so cancel its rotation before applying the joint angles.
+        const forward = lerp(0, cycle.forward * .887, moving) - s * .095 * Math.sin(body.rotation.y)
+        const down = body.position.y - lerp(.092, .092 + (cycle.height - .097) * .895, moving)
+        const upper = .403, lower = .394
+        const distanceSquared = forward * forward + down * down
+        const knee = Math.acos(clamp((distanceSquared - upper ** 2 - lower ** 2) / (2 * upper * lower), -.99, .995))
+        const angle = Math.atan2(forward, down) + Math.atan2(lower * Math.sin(knee), upper + lower * Math.cos(knee))
+        thigh.rotation.x = lerp(angle, .847 + .186 * s, air) - body.rotation.x
+        shin.rotation.x = -lerp(knee, 1.028, air)
+        foot.rotation.x = -thigh.rotation.x - shin.rotation.x - body.rotation.x - lerp(cycle.pitch * moving, .315, air)
+        arm.rotation.x = lerp(lerp(-.151, cycle.arm, moving), .834 - .23 * s, air) - body.rotation.x
+        arm.rotation.z = s * (.121 + .193 * air + .024 * moving)
+        wrist.rotation.x = lerp(lerp(.267, cycle.elbow, moving), .527, air)
       }
     },
   }

@@ -1,3 +1,4 @@
+import {limits} from './regions'
 import type { Group } from 'three'
 import type {createGame} from './game'
 import type {createCity} from './city'
@@ -7,7 +8,7 @@ import type {Location} from './directory'
 // the west edge of the raster and rows start at the north edge.
 export function coordinates(p:Location){
   const col=Math.floor((p.x+2304)/256),row=Math.floor((p.z+1792)/256)
-  const id=String.fromCharCode(65+col)+String(row+1).padStart(2,'0')
+  const id=(col>=26?'A':'')+String.fromCharCode(65+col%26)+String(row+1).padStart(2,'0')
   const lat=40.77743235-p.z/111049.61,lon=-111.88821725+p.x/84417.566
   return {id,lat,lon,x:Math.round(p.x),z:Math.round(p.z)}
 }
@@ -36,7 +37,7 @@ export function survey(game:ReturnType<typeof createGame>,city:Awaited<ReturnTyp
     city.setAerial(false)
     ribbon.hidden=false
     button.textContent='Return to city'
-    game.flyTo(p.x,city.heightAt(p.x,p.z)+485,Math.min(3065,p.z+207),0,-1.16)
+    game.flyTo(p.x,city.heightAt(p.x,p.z)+485,Math.min(limits.maxZ-5,p.z+207),0,-1.16)
   }
   function refresh(){
     if(!active)return

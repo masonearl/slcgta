@@ -1,5 +1,11 @@
+import {tulie} from './tulie'
+import {astraTower} from './astra'
+import {libertyPark} from './liberty'
+import {central} from '../regions'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
+import {countyBuilding,isCountyPart} from './county'
+import { mainLibrary } from './library'
 import { deltaCenter } from './delta'
 
 type District = {
@@ -33,7 +39,8 @@ function facadeMaterial(dusk:{value:number}) {
     shader.fragmentShader = 'uniform float dusk; varying vec3 buildingPoint; varying vec4 vFace;\n' + shader.fragmentShader.replace(
       '#include <color_fragment>', /* glsl */`
       #include <color_fragment>
-      float useType = vFace.w;
+      float useType = floor(vFace.w+.01);
+      float style = fract(vFace.w);
       vec2 uv = vFace.xy;
       vec2 id = floor(uv);
       vec2 aa = clamp(fwidth(uv)*.65,vec2(.003),vec2(.38));
@@ -67,6 +74,18 @@ function facadeMaterial(dusk:{value:number}) {
         vec2 size = tower ? vec2(.463,.386) : (house ? vec2(.192,.249) : vec2(.302,.301));
         if (civic) size = vec2(.238,.335);
         if (garage) size = vec2(.414,.386);
+        if (house) size=vec2(.142+.126*style, .225+.042*style);
+        if (!house&&!garage&&!tower&&!civic) {
+          if (style<.2) size = vec2(.175,.335);
+          else if(style<.4) size=vec2(.414,.231);
+          else if(style<.62) size=vec2(.26,.32);
+          else size=vec2(.354,.292);
+          if (uv.y<1. && style>.42)size=vec2(.436,.374);
+        }
+        if (tower) {
+          size.x=style<.24?.286:style<.43?.381:.463;
+          size.y=style>.65?.46:.36;
+        }
         vec2 windowMask = 1.-smoothstep(size-aa,size+aa,edge);
         float aperture = windowMask.x*windowMask.y*step(0.,uv.y);
         vec2 frameMask = 1.-smoothstep(size+.026-aa,size+.026+aa,edge);
@@ -117,6 +136,20 @@ function facadeMaterial(dusk:{value:number}) {
           paint*=.91+.09*seam;
           paint*=1.-.28*step(.965,fract(uv.y*5.))*fade;
         }
+        if (house&&style>.5) {
+          float course=fract(uv.y*12.);
+          paint*=1.-fade*(.17*step(.92,course)+.032*course);
+          if(style>.68 && edge.x>size.x && edge.x<size.x+.092 && edge.y<size.y+.04)
+             paint*=vec3(.24,.30,.32);
+        }
+        if(useType>3.5){
+          float bottomFloor=1.-smoothstep(.94,1.,uv.y);
+          paint*=mix(vec3(1.),style>.5?vec3(.3,.33,.35):vec3(.74,.69,.63),bottomFloor);
+          paint*=1.-.32*fade*step(.93,fract(uv.y))*step(.3,style);
+          if(style>.65)paint*=1.-.21*fade*step(.46,edge.x);
+          if(style<.2)paint*=vec3(.85,.69,.57);
+        }
+        if(tower && style>.52)paint*=vec3(.43,.55,.66);
         paint = mix(paint,house ? vec3(.64,.609,.56) : vec3(.08,.08,.076),frame);
         paint = mix(paint,window,aperture);
         if (id.x==1. && uv.y<.71 && uv.y>-.08 && house && edge.x<.181) {
@@ -243,6 +276,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  if(central)group.add(tulie(heightAt,obstacles),astraTower(heightAt),libertyPark(heightAt,obstacles),mainLibrary(heightAt,obstacles,dusk),countyBuilding(heightAt,obstacles,dusk))
   for(const [offset,feature] of features.entries()) {
     const [decimeters,stories,kind] = feature
     const pts:T.Vector2[] = []
@@ -257,6 +291,16 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     if (pts.length<3) continue
     if (!T.ShapeUtils.isClockWise(pts)) pts.reverse()
     const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2
+    if(Math.abs(cx-1334)<1 && Math.abs(cz-3202.15)<1)continue
+    if(minX>=-72.6 && maxX<=-22.5 && minZ>=1305.3 && maxZ<=1360.7 && decimeters>=280){
+      if(decimeters===280)obstacles.push({minX,maxX,minZ,maxZ,maxY:high+137.5,footprint:pts})
+      continue
+    }
+    if(Math.abs(cx-1870.15)<.18&&Math.abs(cz-2557.95)<.2)continue
+    if(isCountyPart(cx,cz))continue
+    if(minX>270 && maxX<381 && minZ>1890 && maxZ<2034)continue
+    if(Math.abs(cx-4175)<2 && Math.abs(cz-1707)<2 && maxX-minX>118)continue
+    if(Math.abs(cx-3328)<2 && Math.abs(cz-1379)<2 && maxZ-minZ>65)continue
     // Recognize the surveyed arena by envelope, independent of feature order.
     if (Math.abs(cx+1083.65)<4 && Math.abs(cz-1013.2)<4 &&
         Math.abs(maxX-minX-170.3)<5 && Math.abs(maxZ-minZ-169)<5) {
@@ -281,16 +325,17 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const eaves = top-rise
     const floorHeight = Math.max(.5,(eaves-ground)/floors)
     const color = wallColors[offset] ? new T.Color(wallColors[offset]) : tint(kind)
+    const facade=kind+.08+((offset*157)%9)*.09
     const cap = kind===0 || kind===1 ? tint(5) : kind===2 ? civicRoof : paleRoof
     for(let i=0; i<pts.length; i++) {
       const a=pts[i], b=pts[(i+1)%pts.length]
       const n=batch.position.length/3
       const bays = Math.max(1, Math.round(a.distanceTo(b)/(kind===1 ? 5.5 : kind===3 ? 2.3 : 3.25)))
       const y0=(bottom-ground)/floorHeight
-      vertex(batch,a,bottom,color,0,y0,floors,kind)
-      vertex(batch,b,bottom,color,bays,y0,floors,kind)
-      vertex(batch,b,eaves,color,bays,floors,floors,kind)
-      vertex(batch,a,eaves,color,0,floors,floors,kind)
+      vertex(batch,a,bottom,color,0,y0,floors,facade)
+      vertex(batch,b,bottom,color,bays,y0,floors,facade)
+      vertex(batch,b,eaves,color,bays,floors,floors,facade)
+      vertex(batch,a,eaves,color,0,floors,floors,facade)
       batch.index.push(n,n+1,n+2, n,n+2,n+3)
     }
     if (rise>0 && pts.length!==4) gable(batch,pts,eaves,rise,color,cap,cx,cz,maxX-minX,maxZ-minZ)

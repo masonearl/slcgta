@@ -79,10 +79,14 @@ export function wheelHubs() {
   return {
     hubs,
     update(distance: number, steer: number) {
+      const curvature = Math.tan(steer) / (2 * axle)
       for (const wheel of wheels) {
-        wheel.rotation.x -= distance / radius
         const hub = wheel.parent!
-        hub.rotation.y = hub.position.z < 0 ? -steer : 0
+        // Ackermann geometry. The inner front wheel follows a tighter arc.
+        const track = 1 - hub.position.x * curvature
+        const lead = hub.position.z < 0 ? 2 * axle * curvature : 0
+        hub.rotation.y = -Math.atan2(lead, track)
+        wheel.rotation.x -= distance * Math.hypot(track, lead) / radius
       }
     },
   }

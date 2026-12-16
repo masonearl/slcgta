@@ -1,3 +1,5 @@
+import {shopFloor} from './city/tulie'
+import {central,limits,district,dataPath} from './regions'
 import * as T from 'three'
 import {pixelRatio,adaptiveResolution} from './performance'
 import {createRail} from './city/trax'
@@ -67,16 +69,19 @@ async function boot() {
   const loader=new T.TextureLoader()
   const directory=fetchDirectory()
   const sky=loader.loadAsync('/sky.webp')
-  const ortho=await loader.loadAsync('/ortho.webp')
-  ortho.colorSpace=T.SRGBColorSpace
-  ortho.anisotropy=4
-  const cityPromise=createCity({texture:ortho,minX:-2304,maxX:2304,minZ:-1792,maxZ:3328})
+  const orthoPromise=loader.loadAsync(central?'/ortho.webp':dataPath+'ortho.webp')
+  const cityPromise=createCity(orthoPromise.then(texture=>{
+    texture.colorSpace=T.SRGBColorSpace
+    texture.anisotropy=4
+    return {texture,minX:district.left,maxX:district.left+district.width,minZ:district.top,maxZ:district.top+district.height}
+  }))
   const capitol=createCapitol()
   const campus=createGrounds()
   loading.textContent='Building Salt Lake City'
-  const [city,clouds,points]=await Promise.all([cityPromise,sky,directory])
+  const [city,clouds,points,ortho]=await Promise.all([cityPromise,sky,directory,orthoPromise])
   const light=lightCity(scene,clouds,renderer)
-  scene.add(city.group,campus.group,capitol)
+  scene.add(city.group)
+  if(central)scene.add(campus.group,capitol)
   const street=createStreetscape(city.roads,city.roadNames,city.roadRadii,city.heightAt,city.furniture)
   scene.add(street.group)
   // OSM points include upper-floor and interior tenant locations. Guide
@@ -95,8 +100,9 @@ async function boot() {
     }
   }
   const world:World={
+    bounds:limits,
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z)+plazaLift(x,z),
-    walkHeightAt:(x,z,previousY)=>z>800&&x>-500?city.walkHeightAt(x,z,previousY):world.heightAt(x,z)+campus.terrace(x,z),
+    walkHeightAt:(x,z,previousY)=>z>800&&x>-500?shopFloor(x,z,city.walkHeightAt(x,z,previousY),city.heightAt):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
       {minX:-247.23,maxX:-242.17,minZ:1021.75,maxZ:1109.25,vehiclesOnly:true,maxY:city.heightAt(-245,1065)+4},
       ...[1058,1093].map(z=>({minX:-245.12,maxX:-244.28,minZ:z-2.1,maxZ:z+2.1,maxY:city.heightAt(-245,z)+1})),
@@ -121,12 +127,12 @@ async function boot() {
     }).catch(error=>console.warn('Pedestrians unavailable',error))
   })
   const rail=createRail(world)
-  scene.add(rail.group)
+  if(central)scene.add(rail.group)
   const effects=roadEffects(game,world)
   scene.add(effects.group)
   const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals)
   traffic.setBarrierSolver(game.pushOut)
-  traffic.setTrains(rail.occupied)
+  if(central)traffic.setTrains(rail.occupied)
   const reflections=carReflections(renderer,scene,game)
   const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement,p=>approach(p,game,world))
   const run=sprint(scene,city.heightAt,game)
@@ -167,7 +173,7 @@ async function boot() {
           nx=game.state.impactX;nz=game.state.impactZ
         }
         street.update(dt/count)
-        const train=rail.update(dt/count,game.state)
+        const train=central?rail.update(dt/count,game.state):undefined
         const vehicle=traffic.update(dt/count,game.state,i===count-1)
         for(const hit of [train,vehicle])if(hit){
           game.applyImpact(hit.spin)
@@ -212,7 +218,11 @@ async function boot() {
       if(Math.abs(next-scale)>.003){scale=next;resize()}
     }
   }
-  draw(performance.now())
+  // Warm up the skinned character on the loading screen when cached.
+  // Slow downloads still get the procedural player without blocking play.
+  await Promise.race([game.driverReady, new Promise<void>(done=>setTimeout(done,700))])
+  lastTime=performance.now()
+  draw(lastTime)
   renderer.setAnimationLoop(draw)
 }
 boot().catch(error=>{

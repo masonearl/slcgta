@@ -1,10 +1,12 @@
 import controls from './controls.json'
 import { signalPhase, type Approach } from './signals'
+import { avenueCorners, compactStreet } from './avenues'
 
 export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
-  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant',
+  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade',
+  upper?: boolean,
   label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
 }
 type Segment = {
@@ -22,6 +24,15 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   const segments: Segment[] = []
   const fixtures: Fixture[] = []
   const occupied = new Set<number>()
+  const treesAndLamps = new Set<number>()
+  function clear(x: number, z: number) {
+    const px = Math.floor(x), pz = Math.floor(z)
+    if (occupied.has(key(px, pz))) return false
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      if (treesAndLamps.has(key(px + i, pz + j))) return false
+    }
+    return true
+  }
   function occupy(x: number, z: number, range: number) {
     for (let i = Math.floor(x - range); i <= x + range; i++) {
       for (let j = Math.floor(z - range); j <= z + range; j++) occupied.add(key(i, j))
@@ -30,7 +41,8 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   if (avoid) {
     for (const a of [avoid.trees, avoid.streetTrees, avoid.lamps]) {
       for (let i = 0; i < a.length; i += a === avoid.lamps ? 4 : 2) {
-        if (a[i + 1] > 1930 && Math.abs(a[i]) < 11000) occupy(a[i] / 10, a[i + 1] / 10, 0.9)
+        if ((a[i + 1] > 1930 && a[i] > -11000 && a[i] < 21200) || (a[i] > -200 && a[i + 1] < 9250))
+          treesAndLamps.add(key(Math.floor(a[i] / 10), Math.floor(a[i + 1] / 10)))
       }
     }
   }
@@ -39,7 +51,7 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     for (let j = 1; j < line.length; j++) {
       const [x, z] = line[j - 1], [x2, z2] = line[j]
       const length = Math.hypot(x2 - x, z2 - z)
-      if (length < 0.01 || Math.max(z, z2) < 130) continue
+      if (length < 0.01 || (Math.max(z, z2) < 130 && Math.max(x, x2) < -30)) continue
       const seg = { x, z, dx: (x2 - x) / length, dz: (z2 - z) / length, length,
         radius: Math.abs(radii[i]), oneWay: radii[i] < 0, name: names[i], road: i, end: j }
       segments.push(seg)
@@ -66,7 +78,7 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     return clearance
   }
   function free(x: number, z: number, min = 0.78) {
-    return z > 205 && z < 3070 && !occupied.has(key(Math.floor(x), Math.floor(z))) && setback(x, z) >= min
+    return z > 205 && z < 4200 && clear(x, z) && setback(x, z) >= min
   }
   function add(f: Fixture, space = 1.8) {
     occupy(f.x, f.z, space)
@@ -199,10 +211,33 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     add({ type: 'hydrant', x, z, yaw: Math.atan2(road.dz * sign, -road.dx * sign) })
   }
 
+  // Crossed double-sided blades on diagonal corners. Intersect the two
+  // offset road edges so that curved and oblique streets keep their angles.
+  for (const {x, z, a, b} of avenueCorners(roads, names, radii)) {
+    const det = a.dx * b.dz - a.dz * b.dx
+    let posts = 0
+    for (const [sa, sb] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      if (posts === 2) break
+      for (const extra of [1.48, 2.05, 2.7]) {
+        const u = sa * (a.radius + extra), v = sb * (b.radius + extra)
+        const px = x + (u * b.dx - v * a.dx) / det
+        const pz = z + (u * b.dz - v * a.dz) / det
+        if (px > 5200 || !clear(px, pz) || setback(px, pz) < 1.1) continue
+        for (const arm of [a, b]) {
+          fixtures.push({ type: 'blade', x: px, z: pz, yaw: Math.atan2(-arm.dz, arm.dx),
+            label: compactStreet(arm.name), upper: arm === b })
+        }
+        occupy(px, pz, 2.8)
+        posts++
+        break
+      }
+    }
+  }
+
   // Inferred pay kiosks and curb stones. Skip junctions and leave short
   // breaks between pieces for driveway approaches and terrain changes.
   for (const s of segments) {
-    if (!s.name || s.length < 18 || s.z > 3000 || Math.abs(s.x) > 1020) continue
+    if (!s.name || s.length < 18 || s.z > 4200 || Math.abs(s.x) > (s.z>2400?2100:1020)) continue
     if (s.z < 610 && s.name !== 'State Street') continue
     for (const sign of s.oneWay ? [1] : [-1, 1]) {
       const dx = s.dx * sign, dz = s.dz * sign
@@ -225,7 +260,7 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
           }
         }
         const x = cx - dz * (s.radius + 0.2), z = cz + dx * (s.radius + 0.2)
-        if (z < 210 || z > 3070 || setback(x, z) < 0.09 ||
+        if (z < 210 || z > 4200 || setback(x, z) < 0.09 ||
             setback(x + dx * 2.45, z + dz * 2.45) < 0.09 ||
             setback(x - dx * 2.45, z - dz * 2.45) < 0.09) continue
         fixtures.push({ type: 'curb', x, z, yaw, span: 4.97 })

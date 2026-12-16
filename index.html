@@ -10,9 +10,8 @@
     <meta property="og:url" content="https://slcgta.dev/"/>
     <meta property="og:description" content="Drive Capitol Hill, walk through City Creek, and catch a simulated game at the Delta Center."/>
     <link rel="icon" type="image/svg+xml" href="/mark.svg"/>
-    <link rel="preload" href="/ortho.webp" as="image" crossorigin="anonymous"/>
     <link rel="preload" href="/sky.webp" as="image" crossorigin="anonymous"/>
-    <link rel="preload" href="/geo/slc.json" as="fetch" crossorigin="anonymous"/>
+    <link rel="preload" href="/game/driver.glb" as="fetch" crossorigin="anonymous"/>
     <title>SLC GTA — Salt Lake City Free Roam</title>
     <link rel="stylesheet" href="/src/style.css"/>
   </head>
@@ -22,14 +21,12 @@
       <div id="hud">
         <canvas id="labels" aria-hidden="true"></canvas>
         <header>
-          <div class="brand">
-            <svg viewBox="0 0 64 42" width="54" height="40" aria-hidden="true">
-              <path fill="#ffda56" d="M0 40 30 1 43 22 49 14 64 40H51L38 25 32 32 23 23 11 40z"/>
-              <path fill="white" d="m18 40 8-11 9 11z"/>
+          <button id="openCity" title="Map and fast travel (M)" aria-label="Open Salt Lake City map">
+            <svg viewBox="0 0 26 24" width="24" height="22" aria-hidden="true">
+              <path fill="#e8ab64" d="M1 20v-4h3v-4h3V8h3V4h4v4h3v4h2V9h3v5h3v6h-5v-3h-5v-4h-4v3H8v4z"/>
             </svg>
-            <strong>SLC<span>GTA</span></strong>
-          </div>
-          <div class="mode"><i></i>Free roam</div>
+            <span>Salt Lake City</span><kbd>M</kbd>
+          </button>
           <canvas id="compass" width="620" height="90" aria-label="Camera compass"></canvas>
           <nav aria-label="Game options">
             <button id="time" title="Change time of day (T)" aria-label="Change time of day"><i data-lucide="sun"></i><span>4:15 PM</span></button>
@@ -38,6 +35,7 @@
             <button id="openMenu" title="Menu and controls (Esc)" aria-label="Menu and controls"><i data-lucide="menu"></i></button>
           </nav>
         </header>
+        <button id="shopPrompt" hidden></button>
         <button id="doors" hidden><kbd id="doorKey">E</kbd> Delta Center · Game night</button>
         <div id="surveyRibbon" hidden></div>
         <aside id="race" hidden><div><b id="raceTitle"></b><strong id="raceTime"></strong><p id="raceDetail"></p></div><button id="cancelRace" aria-label="Dismiss sprint">×</button></aside>
@@ -135,19 +133,40 @@
       <div class="map-grid">
         <div id="mapPane">
           <div id="mapScale"><button id="overview" aria-label="Show full map" title="Show full map">⛶</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
-          <canvas id="atlas" width="1080" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
+          <canvas id="atlas" width="1500" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
           </div>
         <section>
           <input id="find" type="search" placeholder="Find a place or address" aria-label="Find a place or address"/>
-          <select id="filter" aria-label="Place category"><option value="">Fast travel &amp; all places</option><option>City Creek</option><option>TRAX</option><option>Dining</option><option>Cafés</option><option>Bars</option><option>Shops</option><option>Buildings</option><option>Landmarks</option><option>Parks</option><option>Hotels</option></select>
+          <select id="filter" aria-label="Place category"><option value="">Fast travel &amp; all places</option><option>Saved</option><option>City Creek</option><option>TRAX</option><option>Dining</option><option>Cafés</option><option>Bars</option><option>Shops</option><option>Buildings</option><option>Landmarks</option><option>Parks</option><option>Hotels</option></select>
           <div class="results-heading"><h3 id="resultTitle">Fast travel</h3><button id="quick" hidden>Fast travel</button></div>
+          <div id="areas" aria-label="Other areas"></div>
+          <div id="importTools" hidden>
+            <button id="importPlaces">Import Google Maps list</button>
+            <input hidden type="file" id="savedFile" accept=".csv,.json,.geojson" multiple/>
+            <p id="importMessage" role="status">Takeout CSV or GeoJSON. Public places in this area only. Saved in this browser.</p>
+          </div>
           <div id="matches" hidden></div>
           <div id="stops"></div>
+          <div class="route-buttons"><button id="savePlace" hidden>Save</button><button id="showMenu" hidden>Menu</button></div>
           <p id="pinText">Select a spot on the map to set a waypoint.</p>
           <div class="route-buttons"><button id="navigate" hidden>Navigate</button><button id="clearPin" hidden>Clear</button></div>
         </section>
       </div>
-      <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USDA NAIP · July 2024</span></footer>
+      <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USDA NAIP</span></footer>
+    </dialog>
+    <dialog id="dining" aria-labelledby="diningTitle">
+      <div class="panel-title"><h2 id="diningTitle"></h2><form method="dialog"><button aria-label="Close menu"><i data-lucide="x"></i></button></form></div>
+      <div class="menu-body">
+        <p id="diningAddress"></p>
+        <div id="tulieList" hidden>
+          <h3>At the counter</h3>
+          <dl><dt>Butter croissant</dt><dd>$6.25</dd><dt>Chocolate croissant</dt><dd>$7.25</dd>
+          <dt>Morning bun</dt><dd>$6.50</dd><dt>Quiche</dt><dd>$8.75</dd>
+          <dt>French toast on brioche</dt><dd>$11.00</dd><dt>Grilled cheese sandwich</dt><dd>$13.50</dd></dl>
+          <small>Sampled December 16, 2026. Prices and selection may change.</small>
+        </div>
+        <a href="https://tuliebakery.com/" target="_blank" rel="noopener noreferrer" id="menuLink">View menu ↗</a>
+      </div>
     </dialog>
     <dialog id="tickets" aria-labelledby="venue-title">
       <div class="panel-title"><h2 id="venue-title">Delta Center</h2>

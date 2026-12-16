@@ -26,9 +26,8 @@ only. The model includes reconstructed, sampled and artistic details.
 - [USDA NAIP](https://gis.utah.gov/products/sgid/aerial-photography/naip/)
   [public-domain aerial photography](https://www.fpacbc.usda.gov/geospatial-services/customer-services)
   comes from the [USDA image service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer).
-  The 4,096 × 4,096 district image in `public/ortho.webp` spans X −2304 to 2304 and
-  Z −1792 to 3328. The four source tiles (4011109 SE, 4011110 SW, 4011117 NE and
-  4011118 NW) are dated 2024-07-07. Run `sh scripts/orthophoto.sh` to request the
+  The 4,096 × 3,277 district image in `public/ortho.webp` spans X −2304 to 5376 and
+  Z −1792 to 4352. Run `sh scripts/orthophoto.sh` to request the
   latest mosaic. The wider 2024 valley texture is a lower-resolution background.
   Source dates vary and some recent construction is absent in the photographs.
 
@@ -91,3 +90,13 @@ The seating bowl, scoreboards, lighting, jerseys, geometric graphics,
 spectators and animated exhibitions are original approximations.
 Team and venue names identify the location and sport. The project is
 independent and unaffiliated with the teams or leagues.
+
+
+## City landmarks and public businesses
+
+- The [Eagle Gate history](https://utahhistoricalmarkers.org/c/slc/the-eagle-gate-monument/) and [OSM location](https://www.openstreetmap.org/node/376253778) inform the original gateway above State Street.
+- [SGH](https://www.sgh.com/project/astra-tower/) and [Thornton Tomasetti](https://www.thorntontomasetti.com/project/astra-tower) document Astra Tower. The [footprint](https://www.openstreetmap.org/way/995054717) and parts inform the tower, terrace and parking podium.
+- [Safdie Architects](https://www.safdiearchitects.com/projects/salt-lake-city-public-library) and [the library](https://about.slcpl.org/main-library) informed the curving library wall. The [City and County Building structural survey](https://seau.org/images/meeting/030221/local_showcase_citycounty2021.pdf#page=4) and [Utah Geological Survey](https://ugspub.nr.utah.gov/publications/public_information/pi-60.pdf#page=25) informed the clock tower.
+- The [University of Utah model notes](src/city/utah/README.md) describe Rice-Eccles Stadium and campus landmarks. See the city’s [Liberty Park guide](https://www.slc.gov/parks/parks-division/liberty-park/) for the park. The [Sugar House monument](https://publicart.slc.gov/art/sugarhouse-pioneer-monument-61/) sits about 1.9 m south of the mapped point for clearance.
+- [Tulie Bakery](https://tuliebakery.com/) is the reference for the 863 East 700 South menu sample. Prices were checked on December 16, 2026. The interior and counters are illustrative. Business signs use plain text with inferred styles and positions. Actual storefronts and menus may differ.
+- The additional district data, Liberty Park paths, building coordinates, storefront fits and street signs are derived from © OpenStreetMap contributors under ODbL 1.0. See the [geographic notes](public/geo/README.md).

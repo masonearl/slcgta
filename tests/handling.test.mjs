@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {createServer} from 'vite'
+import {readFileSync} from 'node:fs'
+import {matchSaved} from '../src/favorites.ts'
+
+test('held steering makes a low speed U-turn, opens up at speed and reverses correctly',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-coupe',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const world={heightAt:()=>0,obstacles:[]}
+  const game=createGame(new T.Scene(),new T.PerspectiveCamera(),world,{x:0,z:0,yaw:0})
+  for(const hz of [10,30,60,120])for(const right of [-1,1])for(const forward of [-1,1]){
+    game.reset()
+    let width=0,elapsed=0
+    while(elapsed<3.5&&Math.abs(game.state.yaw)<Math.PI){
+      game.update(1/hz,{forward,right})
+      const {yaw,position}=game.state
+      width=Math.max(width,Math.abs(position.x)+1.335*Math.abs(Math.sin(yaw))+1.98)
+      elapsed+=1/hz
+    }
+    assert.ok(game.state.yaw*right*forward>=Math.PI)
+    assert.ok(width>9.8&&width<10.6)
+    assert.ok(elapsed<3.1)
+  }
+  game.reset()
+  game.state.carVelocity.set(0,0,-22)
+  for(let i=0;i<120;i++)game.update(1/60,{forward:1,right:1})
+  assert.ok(game.state.yaw>.7&&game.state.yaw<1.2)
+  assert.ok(game.state.speed>20)
+})
+
+test('the car launches over a crest, coasts under gravity, lands and resets',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-coupe',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const world={heightAt:(x,z)=>Math.min(-z*.22,0),obstacles:[]}
+  const g=createGame(new T.Scene(),new T.PerspectiveCamera(),world,{x:0,z:10,yaw:0})
+  const s=g.state
+  s.carVelocity.set(0,0,-30)
+  let peak=0,seconds=0
+  for(let i=0;i<420;i++){
+    const before=s.airborne,vy=s.verticalSpeed
+    g.update(1/120,before?{right:1,forward:-1,brake:true}:{})
+    peak=Math.max(peak,s.clearance)
+    if(!before||!s.airborne)continue
+    seconds+=1/120
+    assert.equal(s.yaw,0)
+    assert.equal(s.sliding,false)
+    assert.ok(Math.abs(s.verticalSpeed-vy+9.80665/120)<1e-6)
+    assert.ok(s.speed>27)
+    assert.equal(g.interact(),false)
+  }
+  assert.ok(peak>1.3&&seconds>1)
+  assert.ok(!s.airborne&&s.clearance===0&&s.landings===1&&s.jumpDistance>28)
+  g.reset()
+  assert.equal(s.verticalSpeed,0)
+  assert.equal(s.jumpDistance,0)
+  const {createGrade}=await server.ssrLoadModule('/src/city/grade.ts')
+  const dem=readFileSync('public/geo/terrain.bin'),map=JSON.parse(readFileSync('public/geo/slc.json'))
+  const grade=createGrade(dem.buffer.slice(dem.byteOffset,dem.byteOffset+dem.byteLength),map)
+  const real=createGame(new T.Scene(),new T.PerspectiveCamera(),{...world,heightAt:grade.heightAt},{x:-2,z:225,yaw:Math.PI})
+  for(let i=0;i<510;i++)real.update(1/60,{forward:1})
+  assert.ok(real.state.landings>0&&real.state.jumpDistance>10,'downhill State Street has a driveable crest')
+})
+
+test('import keeps only uniquely matched public venues, never private locations or notes',()=>{
+  const tulie={name:'Tulie Bakery',category:'Cafés',x:1,z:2}
+  const clinics={name:'Clinic',category:'Buildings',x:3,z:4}
+  const chain={name:'Open Coffee',category:'Dining',x:5,z:6}
+  const data=[tulie,clinics,chain,{...chain,x:8}]
+  const csv='Title,Note,URL\r\nHome,"Tulie Bakery",x\r\nClinic,n,y\r\nOpen Coffee,n,u\r\n"Tulie Bakery","some, note\nmore",z'
+  assert.deepEqual(matchSaved(csv,data),[tulie])
+  const geo=JSON.stringify({features:[{properties:{location:{name:'Tulie Bakery'}},geometry:{coordinates:[0,0]}},{properties:{Title:'Home'}}]})
+  assert.deepEqual(matchSaved(geo,data),[tulie])
+})

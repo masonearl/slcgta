@@ -48,7 +48,7 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
       vec3 d=normalize(vDirection);
       float lon=atan(d.z,d.x);
       float lat=asin(max(0.,d.y));
-      vec2 st=vec2(fract((lon-atan(lightDir.z,lightDir.x))*.15915494+.875),.524+lat*.298);
+      vec2 st=vec2(fract((lon-atan(lightDir.z,lightDir.x))*.15915494+.875),.617+lat*.238);
       // Longitude wraps around at the dome seam. Sampling with wrapped UV
       // gradients avoids bright/dark dotted lines from the coarsest mip.
       vec2 ux=dFdx(st),uy=dFdy(st);

@@ -22,10 +22,30 @@ export function drivetrain(v:number, throttle:number, handbrake:boolean, grade:n
   return {next, braking, acceleration: dt > 0 ? (next - v) / dt : 0}
 }
 
+export const wheelbase = 2.77
+const fullLock = 35 * Math.PI / 180
+
+// Keep the whole rack for parking maneuvers. For faster turns, use the
+// bicycle model's a = v² tan(delta) / wheelbase to scale the input range.
+export function steeringLock(speed:number, handbrake:boolean) {
+  return Math.min(fullLock, Math.atan2(wheelbase * gripLimit * (handbrake ? 1.35 : 1), speed * speed))
+}
+
+// A held key is a request for a tight circle. Ease off the gas as the
+// front tires load up, otherwise W + D accelerates out of the U-turn.
+// Preserve all braking input, and give the gas back as the wheel unwinds.
+export function cornerThrottle(v:number, throttle:number, turn:number) {
+  if (throttle * v <= 0) return throttle
+  const load = v * v * Math.tan(fullLock) / (wheelbase * gripLimit)
+  const tight = Math.min(1, Math.max(0, (Math.abs(turn) - .55) / .45))
+  const ease = Math.min(1, Math.max(0, (load - .41) / .39))
+  return throttle * (1 - tight * ease)
+}
+
 // Limit steering to what the contact patches can deliver. Reserve some
 // lateral force to catch existing slip as the throttle or wheel changes.
 export function steeringRate(angle:number,v:number,acceleration:number,handbrake:boolean){
-  const desired=Math.tan(angle)*v/2.77
+  const desired=Math.tan(angle)*v/wheelbase
   const available=Math.sqrt(Math.max(1,gripLimit**2-acceleration**2))
   const limit=handbrake?1.65:Math.min(1.62,.90*available/Math.max(1,Math.abs(v)))
   return Math.min(limit,Math.max(-limit,desired))

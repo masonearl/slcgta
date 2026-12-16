@@ -1,9 +1,14 @@
+import {shopfronts,type Front} from './city/storefronts'
+import {createEagleGate} from './city/eagle'
+import {sugarMonument} from './city/monument'
+import {central,dataPath,district} from './regions'
 import * as T from 'three'
 import { createTerrain, type Ortho } from './city/terrain'
 import { createBuildings } from './city/buildings'
 import { streetLamps, templeSpires } from './city/details'
 import { mallLayer, type Store } from './city/creek'
 import { createTrees } from './city/trees'
+import { createUtah } from './city/utah'
 
 type MapData = {
   timestamp:string
@@ -20,19 +25,21 @@ type MapData = {
 }
 
 async function read(path:string) {
-  const response = await fetch(import.meta.env.BASE_URL+'geo/'+path)
+  const response = await fetch(dataPath+path)
   if(!response.ok) throw Error('Unable to load map '+path+' ('+response.status+')')
   return response
 }
 
-export async function createCity(ortho?:Ortho) {
-  const [map,dem,streets,ranges,valley,shadows] = await Promise.all([
+export async function createCity(photo:Promise<Ortho>) {
+  const [map,dem,streets,ranges,valley,shadows,fronts,ortho] = await Promise.all([
     read('slc.json').then(r=>r.json() as Promise<MapData>),
     read('terrain.bin').then(r=>r.arrayBuffer()),
-    new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/streets.png'),
+    new T.TextureLoader().loadAsync(dataPath+'streets.png'),
     new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/ranges.webp'),
     new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/valley.jpg'),
-    new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/shadows.webp'),
+    new T.TextureLoader().loadAsync(dataPath+'shadows.webp'),
+    read('fronts.json').then(r=>r.json() as Promise<Front[]>),
+    photo,
   ])
   // Distant textures need fewer texels on small displays. Keep the street
   // field at full resolution because it encodes sub-metre signed distances.
@@ -50,19 +57,28 @@ export async function createCity(ortho?:Ortho) {
   valley.colorSpace=T.SRGBColorSpace
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
-  const {land,heightAt,setAerial}=createTerrain(dem,streets,ranges,valley,shadows,ortho)
+  const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
   const {group:buildings,obstacles,dusk} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
+  buildings.add(shopfronts(fronts,heightAt))
   // Clear the inferred roadside planting across the Delta Center forecourt,
   // including its trunk collider. Mapped trees remain in place.
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
-    if(x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
+    if(x===110&&z===8749 || x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
+  }
+  if(district.key==='sugar'){
+    for(const [items,step] of [[map.streetTrees,2],[map.lamps,4]] as const){
+      for(let i=items.length-step;i>=0;i-=step){
+        if(Math.hypot(items[i]/10-2367.34,items[i+1]/10-5791.5)<7)items.splice(i,step)
+      }
+    }
+    buildings.add(sugarMonument(heightAt,obstacles,dusk))
   }
   const trees = createTrees(map.trees.concat(map.streetTrees),heightAt)
   const group = new T.Group()
   group.name='Salt Lake City'
-  const mall=mallLayer(heightAt,map.shops)
-  buildings.add(templeSpires(heightAt),mall.group)
+  const mall=central?mallLayer(heightAt,map.shops):{walkHeightAt:heightAt,group:new T.Group(),signs:[]}
+  if(central)buildings.add(createEagleGate(heightAt,obstacles),templeSpires(heightAt),mall.group,createUtah(heightAt,obstacles))
   const furniture={lamps:map.lamps,trees:map.trees,streetTrees:map.streetTrees}
   const lamps=streetLamps(map.lamps,heightAt)
   group.add(land,buildings,trees,lamps.group)

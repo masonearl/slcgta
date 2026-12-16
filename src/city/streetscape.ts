@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { layout, type Avoid, type Fixture } from './streetscape/layout'
 import { createSignals } from './streetscape/signals'
-import { signAtlas, bus, signal, parking, stop, width, height, type Rect } from './streetscape/signs'
+import { signAtlas, bus, signal, parking, stop, width, type Rect } from './streetscape/signs'
 
 type Obstacle = {minX: number, minZ: number, maxX: number, maxZ: number, maxY?: number}
 type MatrixColor = { matrix: T.Matrix4, tint: number }
@@ -23,7 +23,7 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
   group.name = 'Downtown intersections and street furniture'
   const obstacles: Obstacle[] = []
   const signals = createSignals(objects.flatMap(f => f.approach ? [f.approach] : []))
-  const atlas = signAtlas(signals.aspects)
+  const atlas = signAtlas(signals.aspects, new Set(objects.map(f => f.label)).size)
   const cells = new Map<number, Cell>()
   const matrix = new T.Object3D()
   const cuboid = new T.BoxGeometry()
@@ -58,15 +58,15 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       tint: number, roll = 0) {
       box(u, y, v, diameter, length, diameter, tint, roll, true)
     }
-    function panel(rect: Rect, u: number, y: number, v: number, w: number, h: number, phase = 0) {
+    function panel(rect: Rect, u: number, y: number, v: number, w: number, h: number, phase = 0, back = false) {
       const [a, b, p, q] = rect
       const index = cell.positions.length / 3
       for (let i = 0; i < 4; i++) {
         const right = i === 1 || i === 2, top = i >= 2
-        const offset = u + (right ? 0.5 : -0.5) * w
+        const offset = u + (right !== back ? 0.5 : -0.5) * w
         cell.positions.push(cx + offset * c + v * s, base + y + (top ? 0.5 : -0.5) * h,
           cz - offset * s + v * c)
-        cell.uv.push((a + (right ? p : 0)) / width, 1 - (b + (top ? 0 : q)) / height)
+        cell.uv.push((a + (right ? p : 0)) / width, 1 - (b + (top ? 0 : q)) / atlas.height)
         cell.phase.push(phase)
       }
       cell.index.push(index, index + 1, index + 2, index + 2, index + 3, index)
@@ -77,6 +77,21 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       obstacles.push({minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
     }
     switch (f.type) {
+      case 'blade': {
+        const w = Math.max(1.66, Math.min(3.12, f.label!.length * 0.255 + 0.35))
+        const y = f.upper ? 3.42 : 2.91
+        if (!f.upper) {
+          rod(0, 1.48, 0, 0.095, 3.28, metal)
+          rod(0, 0.08, 0, 0.21, 0.23, dark)
+          rod(0, 3.17, 0, 0.13, 0.19, metal)
+          block(0.16, 3.65)
+        }
+        box(0, y, 0, w + 0.025, 0.472, 0.072, dark)
+        const face = atlas.street(f.label!)
+        panel(face, 0, y, 0.044, w, 0.45)
+        panel(face, 0, y, -0.044, w, 0.45, 0, true)
+        break
+      }
       case 'paint': {
         const w = f.span! / 2, d = w > 1 ? 0.19 : 1.46
         for (const [u, v] of [[-w, d], [w, d], [w, -d], [-w, d], [w, -d], [-w, -d]]) {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { drivetrain, gravity, tireSlip, steeringRate } from './game/dynamics'
+import { drivetrain, gravity, tireSlip, steeringRate, steeringLock, cornerThrottle } from './game/dynamics'
 import { crumple } from './game/damage'
 import { createAvatar } from './game/avatar'
 import { createCar, paintColor } from './game/car'
@@ -41,7 +41,7 @@ const dampAngle = (a: number, b: number, speed: number, dt: number) => a + damp(
 export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn, onCharacter?:(model:T.Group,clips:T.AnimationClip[])=>void) {
   const ground = world.heightAt
   const footGround = world.walkHeightAt ?? ground
-  const bounds = world.bounds ?? { minX: -2120, maxX: 2120, minZ: -1620, maxZ: 3070 }
+  const bounds = world.bounds ?? { minX: -2120, maxX: 5200, minZ: -1620, maxZ: 4200 }
   const { pushOut, cameraDistance } = collisionGrid(world.obstacles, bounds)
   const car = createCar(), avatar = createAvatar(car.body, onCharacter)
   const damage = crumple(car.body)
@@ -64,11 +64,14 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     color: paintColor,
     steering: 0,
     sliding: false,
+    airborne: false, clearance: 0, verticalSpeed: 0,
+    landings: 0, jumpDistance: 0,
     impact: 0, impactX: 0, impactZ: 0,
   }
   let driveYaw = 0, footYaw = 0, spin = 0
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
   let hero = 1, steer = 0, jumpHeld = false, manualLook = 0
+  let airTime = 0, flight = 0, compression = 0, suspensionSpeed = 0
   let home = spawn
   let returnMode: 'drive' | 'walk' = 'drive'
   let lastView = { viewYaw, orbit, tilt, zoom, hero }
@@ -91,8 +94,43 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const rear = ground(vehicle.x - sin * 1.385, vehicle.z + cos * 1.385)
     const left = ground(vehicle.x - cos * .83, vehicle.z - sin * .83)
     const right = ground(vehicle.x + cos * .83, vehicle.z + sin * .83)
-    vehicle.y = Math.max((front + rear + left + right) * .25, ground(vehicle.x, vehicle.z) - .07) + .018
-    car.root.rotation.set(Math.atan2(front - rear, 2.77), -driveYaw, Math.atan2(right - left, 1.66), 'YXZ')
+    const support = Math.max((front + rear + left + right) * .25, ground(vehicle.x, vehicle.z) - .07) + .018
+    const pitch = Math.atan2(front - rear, 2.77), roll = Math.atan2(right - left, 1.66)
+    const along = driveVelocity.x * sin - driveVelocity.z * cos
+    const side = driveVelocity.x * cos + driveVelocity.z * sin
+    const speed = driveVelocity.length()
+    const tangent = clamp(along * Math.tan(pitch) + side * Math.tan(roll), -speed * .55, speed * .55)
+    // The road can push up on the tires, never pull the car down. Carry the
+    // previous slope's velocity over a crest and integrate gravity exactly.
+    const free = vehicle.y + (state.verticalSpeed - .5 * gravity * dt) * dt
+    const detached = free > support && (state.airborne || (dt > 0 && speed > 4))
+    state.clearance = detached ? free - support : 0
+    vehicle.y = support + state.clearance
+    state.verticalSpeed = detached ? state.verticalSpeed - gravity * dt : tangent
+    // Small separations are suspension travel over the triangulated ground.
+    const airborne = state.clearance > (state.airborne ? 0 : .035)
+    if (airborne) {
+      airTime += dt
+      flight += dt * speed
+      const attitude = Math.atan2(state.verticalSpeed * Math.sign(along), Math.max(5, speed))
+      car.root.rotation.set(damp(car.root.rotation.x, attitude, 3.4, dt), -driveYaw, car.root.rotation.z, 'YXZ')
+    } else {
+      if (state.airborne) {
+        suspensionSpeed = -Math.min(2.7, airTime * 5)
+        if (airTime > .18) {
+          state.jumpDistance = flight
+          state.landings++
+        }
+      }
+      flight = airTime = 0
+      car.root.rotation.set(pitch, -driveYaw, roll, 'YXZ')
+    }
+    state.airborne = airborne
+    if (airborne) state.sliding = false
+    car.shadow.visible = !airborne
+    suspensionSpeed -= (310 * compression + 20 * suspensionSpeed) * dt
+    compression = clamp(compression + suspensionSpeed * dt, -.092, .04)
+    car.body.position.y = compression
     car.body.rotation.x = damp(car.body.rotation.x, clamp(acceleration * .002, -.041, .024), 9, dt)
     car.body.rotation.z = damp(car.body.rotation.z, clamp(steer * driveVelocity.lengthSq() * .00064, -.041, .041), 8, dt)
   }
@@ -102,23 +140,31 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     let forward = driveVelocity.x * sin - driveVelocity.z * cos
     const lateral = driveVelocity.x * cos + driveVelocity.z * sin
     const speed = Math.abs(forward)
-    const front = ground(vehicle.x + sin * 1.385, vehicle.z - cos * 1.385)
-    const rear = ground(vehicle.x - sin * 1.385, vehicle.z + cos * 1.385)
-    const grade = clamp((front - rear) / 2.77, -.55, .55)
-    const { next, braking, acceleration } = drivetrain(forward, throttle, handbrake, grade, dt)
-    forward = next
-    // A speed-sensitive steering rack keeps keyboard input controllable at speed.
-    const lock = .535 / (1 + speed * speed * .016) * (handbrake ? 1.12 : 1)
-    steer = damp(steer, turn * lock, turn ? 8.3 : 13, dt)
-    const turnRate = steeringRate(steer, forward, acceleration, handbrake)
-    driveYaw += (turnRate + spin) * dt
-    spin = damp(spin, 0, 3.8, dt)
+    const lock = steeringLock(speed, handbrake)
+    steer = damp(steer, turn * lock, turn ? 12 : 16, dt)
+    let acceleration = 0, braking = false, slip = 0
+    driveYaw += spin * dt
+    if (state.airborne) {
+      // Keep horizontal inertia and yaw momentum. Spinning wheels cannot
+      // accelerate, brake or redirect the chassis while in free flight.
+      driveVelocity.multiplyScalar(Math.exp(-.00027 * speed * dt))
+    } else {
+      const front = ground(vehicle.x + sin * 1.385, vehicle.z - cos * 1.385)
+      const rear = ground(vehicle.x - sin * 1.385, vehicle.z + cos * 1.385)
+      const grade = clamp((front - rear) / 2.77, -.55, .55)
+      const power = drivetrain(forward, cornerThrottle(forward, throttle, turn), handbrake, grade, dt)
+      acceleration = power.acceleration
+      braking = power.braking
+      forward = power.next
+      driveYaw += steeringRate(steer, forward, acceleration, handbrake) * dt
+      spin = damp(spin, 0, 3.8, dt)
+      const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)
+      const vx = forward * sin + lateral * cos, vz = -forward * cos + lateral * sin
+      slip = tireSlip(-vx * fz + vz * fx, acceleration, handbrake || Math.abs(spin) > .31, dt)
+      const along = vx * fx + vz * fz
+      driveVelocity.set(fx * along - fz * slip, 0, fz * along + fx * slip)
+    }
     const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)
-    // Express old momentum in the newly steered frame, then damp tire slip.
-    const vx = forward * sin + lateral * cos, vz = -forward * cos + lateral * sin
-    const slip = tireSlip(-vx * fz + vz * fx, acceleration, handbrake || Math.abs(spin) > .31, dt)
-    const along = vx * fx + vz * fz
-    driveVelocity.set(fx * along - fz * slip, 0, fz * along + fx * slip)
     vehicle.addScaledVector(driveVelocity, dt)
     // A three-circle approximation of the chassis also protects both bumpers.
     for (const offset of [1.335, 0, -1.335]) {
@@ -144,7 +190,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
 
   function moveFeet(dt: number, forward: number, right: number, sprint: boolean, jump: boolean) {
     const sin = Math.sin(viewYaw), cos = Math.cos(viewYaw)
-    const speed = sprint ? 6.5 : 2.45
+    const speed = sprint ? 6.5 : 1.68
     const x = forward * sin + right * cos, z = -forward * cos + right * sin
     const floor = footGround(walker.x, walker.z, walker.y)
     const onGround = walker.y <= floor + .036
@@ -282,6 +328,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
 
   function reset(location?: Spawn) {
     damage.repair()
+    airTime = flight = compression = suspensionSpeed = 0
+    state.airborne = false
+    state.clearance = state.verticalSpeed = state.jumpDistance = 0
     if (location) home = location
     driveYaw = home.yaw
     spin = 0
@@ -302,6 +351,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function interact() {
+    if (state.airborne) return false
     if (state.mode === 'drive') {
       const sin = Math.sin(driveYaw), cos = Math.cos(driveYaw)
       walkVelocity.set(0, 0, 0)
@@ -344,7 +394,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       returnMode = state.mode
       state.mode = 'drone'
       lastView = { viewYaw, orbit, tilt, zoom, hero }
-      driveVelocity.set(0, 0, 0)
+      if (!state.airborne) driveVelocity.set(0, 0, 0)
       flyVelocity.set(0, 0, 0)
       car.update(0, steer, false, false)
       drone.copy(camera.position)
@@ -386,5 +436,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, damage, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
+  return { state, update, damage, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, driverReady: avatar.ready, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
 }

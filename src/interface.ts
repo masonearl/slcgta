@@ -1,3 +1,6 @@
+import {dining} from './dining'
+import {canSave,privateList,matchSaved} from './favorites'
+import {central,district,regions} from './regions'
 import {
   createIcons, createElement, Sun, Sunrise, Sunset, Moon, VolumeX, Volume2,
   Maximize, Menu, Map as MapIcon, MapPin, Plane, LogOut, LogIn, RotateCcw, Camera, X, ArrowDown, CarFront,
@@ -58,8 +61,11 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   const hud=el('hud')
   const pad=el('pad')
   const arena=venue(game,resume,sound.crowd)
-  const paused=()=>arena.paused||menu.open||atlas.open||document.hidden
+  const saved=privateList()
+  const food=dining(game,points,resume)
+  const paused=()=>food.active||arena.paused||menu.open||atlas.open||document.hidden
   let currentTime=0, mode='',soundOn=false
+  let lastLanding=0
   let toastTimer=0,previousRoad=-1
   let pointer=-1,stick=-1,stickX=0,stickY=0,lookX=0,lookY=0,zoom=0,startX=0,startY=0
   let photo=false
@@ -84,6 +90,10 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     clear()
   }
   function renderMap() {
+    const choice=map.selected()
+    button('savePlace').hidden=!choice||!canSave(choice)
+    button('savePlace').textContent=choice&&saved.has(choice)?'Unsave':'Save'
+    button('showMenu').hidden=!choice||!['Dining','Bars','Cafés'].includes(choice.category)
     const dest=map.waypoint()
     const track=map.guide(state.position,state.mode==='drive')
     el('clearPin').hidden=el('navigate').hidden=!dest
@@ -140,6 +150,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   const use=()=>{
     if(state.mode==='drone')game.toggleDrone()
+    else if(state.airborne)say('Wait for landing')
     else if(!game.interact())say(state.mode==='walk'?'Move closer to your car':'No room to exit')
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=resume)
@@ -156,6 +167,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     resume()
   }
   const toggleRace=()=>{
+    if(!central){say('Travel to Salt Lake City for the Capitol Sprint');return}
     grid.leave()
     if(run.target)run.cancel()
     else{map.clear();run.start()}
@@ -174,7 +186,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   button('sound').onclick=toggleAudio
   button('lights').onclick=headlights
   button('view').onclick=capture
-  button('map').onclick=button('travel').onclick=openMap
+  button('openCity').onclick=button('map').onclick=button('travel').onclick=openMap
   button('return').onclick=reset
   button('layer').onclick=()=>{
     button('layer').textContent=map.toggle()?'Streets':'Aerial'
@@ -182,7 +194,32 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   button('overview').onclick=()=>{map.overview();renderMap()}
   map.install(renderMap)
-  const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()})
+  const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()},saved.has)
+  button('savePlace').onclick=()=>{
+    const p=map.selected()
+    if(p){
+      const kept=saved.toggle(p)
+      search();renderMap()
+      if(!kept)el('pinText').textContent='Storage unavailable. Saved for this visit only.'
+    }
+  }
+  button('showMenu').onclick=()=>food.open(map.selected())
+  const files=el<HTMLInputElement>('savedFile')
+  button('importPlaces').onclick=()=>files.click()
+  files.onchange=async()=>{
+    const unique=new Set<Destination>()
+    let failed=0
+    for(const f of Array.from(files.files??[])){
+      try{
+        if(f.size>10_000_000){failed++;continue}
+        for(const p of matchSaved(await f.text(),points))unique.add(p)
+      }catch{failed++}
+    }
+    const kept=saved.add([...unique])
+    files.value=''
+    el('importMessage').textContent=unique.size+' public matches in this area. '+(kept?'Saved on this browser.':'Session only.')+(failed?' Check file format and 10 MB limit.':'')
+    search()
+  }
   button('navigate').onclick=()=>{resume();say(map.waypoint()?.name||'Waypoint set')}
   const toggleNames=()=>{
     const enabled=names()
@@ -198,6 +235,20 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     }catch{say('Fullscreen unavailable')}
+  }
+  el('map-title').textContent=district.name
+  el('openCity').querySelector('span')!.textContent=district.name
+  if(!central){
+    button('gameNight').hidden=button('startSprint').hidden=true
+    for(const option of select('filter').options)if(['TRAX','City Creek'].includes(option.value))option.hidden=true
+  }
+  for(const region of regions){
+    if(region===district)continue
+    const b=document.createElement('button')
+    b.textContent=region.name
+    b.title='Travel to '+region.name
+    b.onclick=()=>location.assign(region.key?'/?area='+region.key:'/')
+    el('areas').append(b)
   }
   places.forEach(place=>{
     const b=document.createElement('button')
@@ -226,7 +277,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
-    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>arena.nearby()?arena.open():openMap,seat:arena.change,
+    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
     horn:()=>{if(!soundOn)toggleAudio()}
   },say)
   const commands:Record<string,()=>void>={
@@ -241,6 +292,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(food.active)return
     if(arena.paused){
       if(e.code==='KeyC'&&!e.repeat)arena.change()
       if(e.code==='KeyN'&&!e.repeat)toggleAudio()
@@ -257,6 +309,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
     if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
+    if(e.code==='KeyE'&&food.nearby&&!photo){food.open();return}
     if(e.code==='KeyE'&&arena.nearby()&&!photo){arena.open();return}
     if(e.code==='KeyH'&&!soundOn)toggleAudio()
     keys.add(e.code)
@@ -344,6 +397,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   function refresh(now:number) {
     grid.refresh()
     arena.refresh(padControl.connected)
+    food.refresh(padControl.connected)
     if(mode!==state.mode+String(padControl.connected))modes()
     if(photo)return
     const {position:p,speed,yaw,cameraYaw}=state
@@ -357,6 +411,10 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       el('waypoint').textContent=pin?'◆ '+(pin.name?pin.name+' · ':'')+distance(route?.length??d):''
       el('turn').textContent=route?.turn??''
       previousRoad=now
+    }
+    if(state.landings!==lastLanding){
+      lastLanding=state.landings
+      say('Jump · '+Math.round(state.jumpDistance*3.28084)+' ft')
     }
     const displaySpeed=Math.round(speed*2.23694)
     el('speed').textContent=String(displaySpeed)

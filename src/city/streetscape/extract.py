@@ -14,11 +14,12 @@ import xml.etree.ElementTree as ET
 cache = Path(os.environ.get('SLC_CACHE', '.local/geo'))
 cache.mkdir(parents=True, exist_ok=True)
 points, controls, ways = {}, {}, {}
-for i in range(4):
+bounds = [(-111.900, 40.748 + i * .008, -111.877) for i in range(4)]
+bounds += [(-111.900, 40.740, -111.877), (-111.877, 40.740, -111.863), (-111.877, 40.748, -111.863)]
+for i, (west, south, east) in enumerate(bounds):
     path = cache / f'center{i}.osm'
     if not path.exists():
-        south = 40.748 + i * .008
-        url = f'https://api.openstreetmap.org/api/0.6/map?bbox=-111.900,{south:.3f},-111.877,{south+.008:.3f}'
+        url = f'https://api.openstreetmap.org/api/0.6/map?bbox={west:.3f},{south:.3f},{east:.3f},{south+.008:.3f}'
         subprocess.run(['curl', '--fail', '--location', '--compressed', '-A',
                         'slcgta.dev 1.0 (github.com/masonearl/slcgta)', url, '-o', path], check=True)
     root = ET.parse(path)
@@ -27,7 +28,7 @@ for i in range(4):
         x = (float(node.get('lon')) + 111.88821725) * 84417.566
         z = (40.77743235 - float(node.get('lat'))) * 111049.61
         points[ident] = x, z
-        if -990 < x < 935 and 205 < z < 3080 and len(node):
+        if -990 < x < (2090 if z > 2400 else 935) and 205 < z < 4150 and len(node):
             controls[ident] = {t.get('k'): t.get('v') for t in node.findall('tag')}
     for way in root.iter('way'):
         tags = {t.get('k'): t.get('v') for t in way.findall('tag')}

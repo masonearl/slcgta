@@ -3,6 +3,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Parts, material } from './geometry'
+import { gaitClock, groundGaits } from './gait'
 
 function sunglasses() {
   const p = new Parts()
@@ -36,6 +37,7 @@ function sunglasses() {
 export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(model:T.Group,clips:T.AnimationClip[])=>void) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene, animations } = await loader.loadAsync('/game/driver.glb')
+  groundGaits(scene, animations)
   onLoaded?.(clone(scene) as T.Group,animations)
   scene.name = 'Driver'
   scene.rotation.y = Math.PI
@@ -76,7 +78,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     for (let i = 0; i < turns.values.length; i += 4) q.fromArray(turns.values, i).premultiply(pedal).toArray(turns.values, i)
   }
   drive.stop()
-  let stride = 0, running = 0, jumpWeight = 0, jumping = false, phase = 0
+  let gait = gaitClock(), jumping = false
   let steering = 0
 
   function seated(dt: number, steer: number) {
@@ -97,25 +99,19 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     if (scene.parent !== walker) {
       mixer.stopAllAction()
       walker.add(scene)
-      scene.position.set(0, .022, 0)
+      scene.position.set(0, .004, 0)
       scene.scale.setScalar(1)
       idle.play()
       walk.play().paused = run.play().paused = jump.play().paused = true
-      stride = running = jumpWeight = phase = 0
+      gait = gaitClock()
       jumping = false
     }
-    const { damp, smoothstep, lerp } = T.MathUtils
-    const inAir = altitude > .042
+    const { phase, moving: stride, running, air: jumpWeight } = gait(dt, speed, altitude)
+    const inAir = altitude > .027
     if (inAir && !jumping) jump.time = .315
     jumping = inAir
     if (inAir) jump.time = Math.min(.995, jump.time + .8 * dt)
     else if (jumpWeight > .01) jump.time = Math.min(1.3, Math.max(jump.time, 1.03) + dt)
-    jumpWeight = damp(jumpWeight, inAir ? 1 : 0, inAir ? 24 : 12, dt)
-    stride = damp(stride, smoothstep(speed, .04, 1.6), 17, dt)
-    running = damp(running, smoothstep(speed, 2.4, 4.6), 12, dt)
-    // Both gait clips start on the same heel strike. Share one normalized
-    // phase for cross-fades, with cadence linked to the actual ground speed.
-    phase = (phase + dt * speed / lerp(1.51, 3.36, running)) % 1
     walk.time = phase * walk.getClip().duration
     run.time = phase * run.getClip().duration
     idle.setEffectiveWeight((1 - stride) * (1 - jumpWeight))

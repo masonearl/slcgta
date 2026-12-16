@@ -62,7 +62,7 @@ for t in rows('stop_times'):
     if t['trip_id'] not in trips:
         continue
     name, (x,z) = stops[t['stop_id']]
-    if abs(x)<2120 and -1620<z<3070:
+    if -2120<x<5200 and -1620<z<4200:
         sequences[trips[t['trip_id']]].append((int(t['stop_sequence']),name))
 assert len(chosen)==len(network['services'])==6
 for sid,(line,headsign) in chosen.items():
@@ -71,7 +71,7 @@ for sid,(line,headsign) in chosen.items():
     assert service['stops']==order, (line,headsign,order)
     game = [p for w in service['ways'] for p in network['ways'][w]]
     shape = [p for n,p in sorted(shapes[sid])]
-    samples = [p for p in shape if abs(p[0])<2120 and -1620<p[1]<3070]
+    samples = [p for p in shape if -2120<p[0]<5200 and -1620<p[1]<4200]
     offsets = sorted(gap(p,game) for p in samples)
     print(line, headsign, len(order), 'stops in order,',len(samples),
           'route samples, median / max distance in m:',

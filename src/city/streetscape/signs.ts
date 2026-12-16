@@ -9,9 +9,8 @@ export const parking: Rect = [560, 6, 154, 220]
 export const bus: Rect = [746, 6, 154, 220]
 export const crossing: Rect = [930, 6, 220, 220]
 export const width = 2048
-export const height = 1024
-
-export function signAtlas(aspects: Float32Array) {
+export function signAtlas(aspects: Float32Array, count: number) {
+  const height = 254 + 81 * Math.ceil(count / 6)
   const sheet = document.createElement('canvas')
   sheet.width = width
   sheet.height = height
@@ -89,18 +88,18 @@ export function signAtlas(aspects: Float32Array) {
     const existing = labels.get(name)
     if (existing) return existing
     const index = labels.size
-    const x = 6 + index % 5 * 408, y = 254 + Math.floor(index / 5) * 94
-    const rect: Rect = [x, y, 396, 82]
+    const x = 6 + index % 6 * 340, y = 254 + Math.floor(index / 6) * 81
+    const rect: Rect = [x, y, 328, 69]
     ctx.fillStyle = '#086348'
     ctx.fillRect(...rect)
     ctx.strokeStyle = '#eef6ed'
     ctx.lineWidth = 2.6
     ctx.beginPath()
-    ctx.roundRect(x + 4, y + 4, 388, 74, 7)
+    ctx.roundRect(x + 4, y + 4, 320, 61, 7)
     ctx.stroke()
     ctx.fillStyle = '#fcfcf7'
-    ctx.font = 'bold 63px Arial, sans-serif'
-    ctx.fillText(name, x + 198, y + 45, 368)
+    ctx.font = 'bold 53px Arial, sans-serif'
+    ctx.fillText(name, x + 164, y + 38, 306)
     labels.set(name, rect)
     return rect
   }
@@ -117,5 +116,5 @@ export function signAtlas(aspects: Float32Array) {
         vMapUv.x += signalAspect[int(phase)] * 94. / 2048.;
       `)
   }
-  return { material, street }
+  return { material, street, height }
 }

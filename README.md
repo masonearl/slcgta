@@ -9,19 +9,34 @@ the Utah State Capitol. Climb out of the coupe, walk the memorial paths, or take
 the drone up to see how the valley fits together. Open the map to compare the streets
 with aerial photography, set a waypoint, or jump to another part of the city.
 
-This is a first playable district. The driving area spans roughly 4.2 × 4.7 km.
-The Capitol has a custom exterior. Surrounding buildings use geographic outlines,
-lidar-derived, estimated or tagged heights and procedural façades. Terrain is sampled and the
-Capitol terrace is leveled for gameplay. Most interiors,
-multiplayer and the rest of the metro area remain future work.
+The main drive covers approximately 7.32 × 5.82 km, from Capitol Hill to
+Liberty Park and east through the University of Utah. The map also loads
+[Sugar House](https://slcgta.dev/?area=sugar), [Millcreek](https://slcgta.dev/?area=millcreek)
+and [Holladay](https://slcgta.dev/?area=holladay) as separate districts.
+Use fast travel to cross the gaps. The four scenes share a coordinate system.
+Footprints, sampled terrain, lidar heights and custom landmarks sit alongside
+estimated heights, generated façades and approximate street furniture. Most
+interiors and the rest of the valley remain future work.
 
 ## Things to try
+
+- Drive past Eagle Gate, Astra Tower, Washington Square and the curved glass
+  wall of the Main Library. Use **B** to turn off floating names and navigate
+  by the actual skyline and signs. Head uphill to the Avenues for street signs.
+- Select **Tulie Bakery** on the map. Press **F** and walk forward through
+  the door for a sample menu. Close with **Escape** and press **E** to reopen.
+  For other restaurants, look for a menu, a business website or a menu search.
+- Under **M → Saved**, import selected Google Takeout CSV or GeoJSON lists.
+  Only unambiguous title matches to eligible public places in the loaded area
+  are used. Notes, personal coordinates and addresses are discarded.
+  The game stores matched venue IDs in the current browser. You can also
+  choose **Save** or **Unsave** on the map.
 
 - Press **M** to find City Creek Center. Exit the car with **F**, walk through
   the shopping passages and visit the food court or cross Main Street on
   the skybridge. Shops, exhibits and upper floors are scenery.
 - Jump to **TRAX · City Center** to see trains under the City Creek bridge.
-  The map's TRAX category includes 14 station locations. The Blue, Green
+  The map's TRAX category includes 19 station locations. The Blue, Green
   and Red lines use mapped tracks and UTA stop order in both directions
   inside the playable area. Schedules are simulated. There is no boarding.
 - Find a restaurant or building on the map and select **Navigate**.
@@ -56,6 +71,8 @@ multiplayer and the rest of the metro area remain future work.
 | Look around, zoom, recenter | Drag, scroll, C |
 | Leave or enter the car | F near the car |
 | Handbrake or jump | Space |
+| Run on foot | Shift |
+| Nearby restaurant menu on foot | E |
 | Fly, return | V |
 | Rise, descend, move faster | E, Q, Shift |
 | Map, search, fast travel and waypoints | M |
@@ -100,8 +117,9 @@ Stronger impacts deform the corresponding panel on the coupe. Respawn
 with **R** to repair it. Dents are cosmetic. Walkers follow selected paths
 near the Capitol, City Creek and the arena and step aside around vehicles.
 
-The driving model is a simplified planar simulation. Cars follow the
-terrain and AI vehicles normally follow lanes. There is no full suspension,
+The player car can leave the road at speed over a crest. It preserves vertical
+momentum, falls under gravity and settles after landing. Low-speed steering
+allows tight U-turns. AI vehicles normally follow lanes. There is no full suspension,
 rollover simulation or real signal schedule. Some street furniture and stop
 signs are visual detail only. Avoid using the map for real-world navigation.
 

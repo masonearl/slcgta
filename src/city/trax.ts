@@ -53,8 +53,8 @@ export function timetable(index:number){
     const limit=gap<110?4:gap<360?8.6:11.4
     times.push(times[i-1]+12+gap/limit+Math.min(10,gap/limit*.8))
   }
-  const period=900
-  const shift=times[service.stops.indexOf(startAt)+1]
+  const period=1200
+  const shift=times[service.stops.indexOf(startAt)+1]+(index===5?70:0)
   function position(time:number){
     const t=(time+shift)%period
     const last=times.length-1

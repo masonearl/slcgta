@@ -24,7 +24,7 @@ CACHE.mkdir(exist_ok=True, parents=True)
 OUT.mkdir(exist_ok=True, parents=True)
 LAT, LON = 40.77743235, -111.88821725
 X, Z = 84417.566, 111049.61  # Local meters per degree
-WEST, NORTH, EAST, SOUTH = -2304, -1792, 2304, 3328
+WEST, NORTH, EAST, SOUTH = -2304, -1792, 5376, 4352
 BOUNDS = box(WEST, NORTH, EAST, SOUTH)
 USGS = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation"
 OSM = "https://overpass-api.de/api/interpreter"
@@ -32,6 +32,18 @@ QUERY = ('[out:json][timeout:60];(way[building](40.748,-111.915,40.794,-111.86);
          'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"](40.748,-111.915,40.794,-111.86);'
          'way[leisure=park](40.748,-111.915,40.794,-111.86);way[natural=water](40.748,-111.915,40.794,-111.86);'
          'node[natural=tree](40.761,-111.901,40.786,-111.87););out geom;')
+
+
+SOUTH_QUERY = '''[out:json][timeout:90][bbox:40.7379,-111.9157,40.749,-111.8608];(
+way[building];way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];
+way[leisure=park];way[natural=water];node[natural=tree](40.740,-111.88,40.752,-111.87);
+way[railway=light_rail];node[railway~"^(station|stop|tram_stop)$"];
+way[highway~"^(service|path|cycleway|footway)$"](40.740,-111.88,40.752,-111.87););out geom;'''
+EAST_QUERY = '''[out:json][timeout:90][bbox:40.738,-111.8615,40.794,-111.824];(
+way[building];way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];
+way[leisure=park];way[natural=water];node[natural=tree](40.757,-111.854,40.773,-111.831);
+way[railway=light_rail];node[railway~"^(station|stop|tram_stop)$"];
+way[highway~"^(service)$"](40.757,-111.854,40.773,-111.831););out geom;'''
 
 
 def download(path, url, *args):
@@ -70,7 +82,10 @@ def terrain():
     assert np.isfinite(y).all() and y.min() > 900 and y.max() < 5000
     # Smooth lidar artifacts on the driving surface. Flatten the plaza and
     # its lawn so the detailed campus and the DEM have one continuous grade.
-    ref = y[(x == 0) & (z == 0)][0]
+    with rasterio.open(CACHE/'dem.tif') as ds:
+        col,row=(~ds.transform)*(LON,LAT)
+        data=ds.read(1,window=rasterio.windows.Window(int(col)-1,int(row)-1,3,3))
+        ref=map_coordinates(data,[[row%1+.5],[col%1+.5]],order=1)[0]
     y -= ref
     city = (x >= WEST) & (x <= EAST) & (z >= NORTH) & (z <= SOUTH)
     y[city] = gaussian_filter(y, 1.05)[city]
@@ -151,8 +166,21 @@ def number(value):
     return float(matches[1]) * (0.3048 if 'ft' in s or "'" in s else 1)
 
 
-def features():
-    data = json.loads(download('data.json', OSM, '--data-urlencode', 'data='+QUERY).read_text())
+def districts():
+    # Overlapping requests preserve complete ways across the seams. Keep one
+    # copy per OSM id and distinguish nodes from ways with the same number.
+    merged = {}
+    for name,query in [('data',QUERY),('south',SOUTH_QUERY),('east',EAST_QUERY)]:
+        part = json.loads(download(name+'.json',OSM,'--data-urlencode','data='+query).read_text())
+        if 'remark' in part or not part['elements']:
+            raise ValueError('Incomplete data for '+name)
+        for obj in part['elements']:
+            merged[obj['type'],obj['id']]=obj
+    return dict(osm3s=part['osm3s'],elements=list(merged.values()))
+
+
+def features(data=None):
+    data = data or districts()
     print('OSM', data['osm3s']['timestamp_osm_base'])
     roads, buildings, trees = [], [], []
     # A shared OSM node can be a junction in the middle of a straight way.
@@ -207,6 +235,10 @@ def features():
                 kind = 4
             buildings.append([round(h, 1), int(levels), kind, points(shape)[:-1]])
         elif t.get('highway') and t.get('tunnel') != 'yes':
+            if t['highway'] in ('footway', 'path', 'cycleway'):
+                continue
+            if t['highway']=='service' and (not t.get('name') or t.get('access')=='private'):
+                continue
             cuts = [i for i,node in enumerate(obj['nodes']) if incidence[node]>1]
             cuts = sorted(set([0,*cuts,len(pts)-1]))
             simplified = [pts[0]]
@@ -413,7 +445,7 @@ def street_furniture(roads,trees,buildings):
     walls = rasterize(((Polygon(pts).buffer(1.4),1) for _,_,_,pts in buildings),
                       out_shape=shape, transform=transform, dtype='uint8')
     streets = np.asarray(Image.open(OUT/'streets.png'))
-    known = cKDTree(trees)
+    known = cKDTree(trees or [(1e6,1e6)])
     rng = np.random.default_rng(423)
     generated, lamps = [], []
     occupied = set()
@@ -465,7 +497,7 @@ def contact_shadows(buildings,trees):
     # beyond the player's moving shadow camera. Coordinates match streets.png.
     from rasterio.features import rasterize
     from rasterio.transform import from_bounds
-    shape=(2560,2304)
+    shape=((SOUTH-NORTH)//2,(EAST-WEST)//2)
     tr=from_bounds(WEST,SOUTH,EAST,NORTH,*shape[::-1])
     walls=rasterize(((Polygon(pts),1.) for _,_,_,pts in buildings),
                     out_shape=shape,transform=tr,dtype='float32')

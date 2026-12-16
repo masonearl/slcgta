@@ -1,21 +1,37 @@
+import {central,district,limits,middle} from './regions'
 import rail from './city/network.json'
+import {avenueCorners,avenueGrid,compactStreet} from './city/streetscape/avenues'
+import {drawLibertyPark} from './city/liberty'
 import {directions} from './routes'
 import type {Destination} from './directory'
 type Position={x:number,z:number}
-export const places = [
+export const places = central ? [
   {title:'Utah State Capitol',x:1.5,z:191,yaw:-.305,cameraYaw:-.008},
   {title:'City Creek Center',x:-9,z:1040,yaw:-Math.PI*.5},
   {title:'Temple Square',x:-377,z:662,yaw:Math.PI*1.5},
   {title:'Delta Center',x:-991.5,z:920.7,yaw:-2.355},
   {title:'TRAX · City Center',x:-232.9,z:1066.7,yaw:-Math.PI*.5,cameraYaw:-1.37},
   {title:'Pioneer Park',x:-962,z:1709,yaw:0},
-  {title:'Washington Square',x:5,z:1982,yaw:0},
+  {title:'Washington Square',x:5,z:1982,yaw:Math.PI/2},
+  {title:'Main Library',x:348,z:2008,yaw:-.52},
+  {title:'Astra Tower',x:-42,z:1381,yaw:0},
+  {title:'Liberty Park',x:1196.9,z:3149,yaw:Math.PI},
+  {title:'University of Utah',x:3144,z:1940,yaw:Math.PI/2},
+  {title:'Eagle Gate',x:2.1,z:916,yaw:0},
+  {title:'Memory Grove',x:220,z:343,yaw:0},
+  {title:'Tulie Bakery',x:1871.71,z:2585,yaw:0},
   {title:'The Avenues',x:520,z:257,yaw:Math.PI*.5}
-]
+] : district.stops
 export function area({x,z}:Position) {
+  if(!central)return district.name
   if(x>-494&&x<22&&z>887&&z<1149)return 'City Creek'
   if(x>-1190&&x<-954&&z>907&&z<1127)return 'Delta Center'
-  if(z<505&&x>230) return x<400?'Memory Grove':'The Avenues'
+  if(x>1560&&x<2150&&z>2450&&z<3390)return '9th & 9th'
+  if(x>971&&x<1424&&z>3078&&z<3964)return 'Liberty Park'
+  if(x>245&&x<470&&z>1886&&z<2090)return 'Library Square'
+  if(x>3000&&z>-660&&z<2250)return 'University of Utah'
+  if(x>360&&z<895&&z>-1450)return 'The Avenues'
+  if(z<505&&x>170) return x<400?'Memory Grove':'The Avenues'
   if(z<520&&x>-825) return z<-750?'Ensign Peak':'Capitol Hill'
   if(z<610) return 'Marmalade'
   if(z>2160) return 'Central City'
@@ -30,8 +46,9 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   const base=document.createElement('canvas')
   const small=document.querySelector<HTMLCanvasElement>('#radar')!
   const full=document.querySelector<HTMLCanvasElement>('#atlas')!
-  const extent={left:-2304,top:-1792,width:4608,height:5120}
-  const scale=.625
+  const extent=district
+  full.width=1500;full.height=1200
+  const scale=.5
   base.width=extent.width*scale
   base.height=extent.height*scale
   const ctx=base.getContext('2d')!
@@ -49,8 +66,12 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   ctx.lineTo(-215,150)
   ctx.closePath()
   ctx.fill()
-  for (const [x,z,w,h] of [[-1195,1637,210,212],[47,1890,172,175],[-455,677,197,207],[237,-185,88,440]]) ctx.fillRect(x,z,w,h)
+  for (const [x,z,w,h] of [[-1195,1637,210,212],[47,1890,172,175],[-455,677,197,207],[237,-185,88,440],[971,3078,453,886]]) ctx.fillRect(x,z,w,h)
+  if(central)drawLibertyPark(ctx)
   const segments:{x:number,z:number,dx:number,dz:number,name:string}[]=[]
+  const corners=avenueCorners(roads,names,radii)
+  const arterial=/^(?:[1-9]\d?00 (?:South|East|West|North)|State Street|Main Street|(?:North|South|West) Temple)$/
+  const anchorsByRoad=new Map<string,{x:number,z:number,angle:number}[]>()
   function makePath(segmentsList:number[][][]) {
     ctx.beginPath()
     for(const line of segmentsList){
@@ -64,11 +85,11 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   makePath(paths);ctx.strokeStyle='#89998c';ctx.lineWidth=4;ctx.stroke()
   makePath(roads);ctx.strokeStyle='#131b24';ctx.lineWidth=19;ctx.stroke()
   ctx.strokeStyle='#879098';ctx.lineWidth=12;ctx.stroke()
-  const major=/State Street|North Temple|South Temple|Columbus Street|[1-6]00 (?:West|East|North|South)|East Capitol Boulevard/
-  makePath(roads.filter((_,i)=>major.test(names[i])))
+  const major=/Columbus Street|East Capitol Boulevard|University Street|Foothill Drive/
+  makePath(roads.filter((_,i)=>major.test(names[i])||arterial.test(names[i])))
   ctx.strokeStyle='#dce0dd';ctx.lineWidth=11;ctx.stroke()
   const railWays:Record<string,number[][]>=rail.ways
-  for(const service of rail.services){
+  if(central)for(const service of rail.services){
     makePath(service.ways.map(id=>railWays[id]))
     ctx.strokeStyle=service.line===701?'#5ba1fa':service.line===703?'#ed586f':'#47c691'
     ctx.lineWidth=3.7
@@ -78,7 +99,18 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     if(!names[i]) continue
     for(let j=1;j<line.length;j++){
       const [x,z]=line[j-1]
-      segments.push({x,z,dx:line[j][0]-x,dz:line[j][1]-z,name:names[i]})
+      const dx=line[j][0]-x,dz=line[j][1]-z,name=names[i]
+      segments.push({x,z,dx,dz,name})
+      if(avenueGrid.test(name)||arterial.test(name)){
+        if(!anchorsByRoad.has(name))anchorsByRoad.set(name,[])
+        // Multiple anchors per block retain labels as either end is
+        // clipped by the viewport, even on the winding upper avenues.
+        const samples=Math.ceil(Math.hypot(dx,dz)/60)
+        for(let k=0;k<samples;k++){
+          const t=(k+.5)/samples
+          anchorsByRoad.get(name)!.push({x:x+dx*t,z:z+dz*t,angle:Math.atan2(dz,dx)})
+        }
+      }
     }
   }
   ctx.fillStyle='#afbdba'
@@ -90,6 +122,11 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   ctx.restore()
 
   function street(p:Position) {
+    if(p.x>0&&p.z<920){
+      for(const {x,z,a,b} of corners){
+        if((p.x-x)**2+(p.z-z)**2<14**2)return compactStreet(a.name)+' & '+compactStreet(b.name)
+      }
+    }
     let name='', nearest=34*34
     for(const seg of segments) {
       const x=p.x-seg.x,z=p.z-seg.z
@@ -132,7 +169,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     g.restore()
   }
   let zoom=1
-  let center={x:0,z:768}
+  let center={...middle}
   const canvasPoint=(event:MouseEvent)=>{
     const rect=full.getBoundingClientRect()
     return {x:center.x+(event.clientX-rect.left-rect.width/2)*extent.width/rect.width/zoom,
@@ -140,8 +177,8 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
   }
   const bound=()=>{
     const hx=extent.width/2/zoom,hz=extent.height/2/zoom
-    center.x=Math.min(2304-hx,Math.max(-2304+hx,center.x))
-    center.z=Math.min(3328-hz,Math.max(-1792+hz,center.z))
+    center.x=Math.min(extent.left+extent.width-hx,Math.max(extent.left+hx,center.x))
+    center.z=Math.min(extent.top+extent.height-hz,Math.max(extent.top+hz,center.z))
   }
   const frame=(point:Position,level:number)=>{
     zoom=Math.max(1,Math.min(16,level))
@@ -172,6 +209,50 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     g.beginPath();g.arc(x,y,r,0,Math.PI*2)
     g.fillStyle=color;g.fill();g.lineWidth=r*.35;g.strokeStyle='#191e24';g.stroke()
   }
+  type Box={x:number,y:number,w:number,h:number}
+  function gridLabels(g:CanvasRenderingContext2D,x:(p:number)=>number,y:(p:number)=>number,
+    avoid:Box[],mini=false,bearing=0){
+    const w=g.canvas.width,h=g.canvas.height
+    g.save()
+    g.font=mini?'700 23px Barlow':'700 25px Barlow'
+    g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+    g.strokeStyle='#111b22';g.lineWidth=mini?6:5;g.fillStyle='#eef5f4'
+    let count=0
+    for(const [name,anchors] of anchorsByRoad){
+      const local=avenueGrid.test(name)
+      if(mini&&!local)continue
+      const letter=name.endsWith(' Street')||name.endsWith('Temple')&&name.startsWith('West')||/ (?:West|East)$/.test(name)
+      if(!mini&&local&&zoom<1.55&&(letter?name.charCodeAt(0):parseInt(name))%3!==0)continue
+      if(!mini&&!local&&zoom<1.55&&parseInt(name)<900&&parseInt(name)%200!==0)continue
+      const text=mini&&!letter?name.split(' ')[0]:compactStreet(name).replace(/^(\d+) ([NSEW]).*$/,'$1 $2')
+      const width=mini?27:g.measureText(text).width/2+6
+      let best=Infinity,chosen:Box|undefined,angle=0
+      for(const anchor of anchors){
+        const px=x(anchor.x),py=y(anchor.z)
+        if(mini){
+          const d=px*px+py*py
+          if(d>117**2||d<51**2)continue
+        }else if(px<19||px>w-19||py<19||py>h-19)continue
+        const c=Math.abs(Math.cos(anchor.angle)),s=Math.abs(Math.sin(anchor.angle))
+        const hw=width*c+17*s,hh=width*s+17*c
+        if(!mini&&(px<hw||px>w-hw||py<hh||py>h-hh))continue
+        if(avoid.some(b=>Math.abs(px-b.x)<hw+b.w&&Math.abs(py-b.y)<hh+b.h))continue
+        const score=mini?Math.abs(px*px+py*py-87**2):letter?Math.abs(py-h*.77):Math.abs(px-w*.26)
+        if(score<best){best=score;chosen={x:px,y:py,w:hw,h:hh};angle=anchor.angle}
+      }
+      if(!chosen)continue
+      avoid.push(chosen)
+      g.save()
+      g.translate(chosen.x,chosen.y)
+      const upright=angle-bearing
+      if(Math.abs(Math.cos(upright))<.08?Math.sin(upright)>0:Math.cos(upright)<0)angle+=Math.PI
+      g.rotate(angle)
+      g.strokeText(text,0,0);g.fillText(text,0,0)
+      g.restore()
+      if(mini&&++count>=6)break
+    }
+    g.restore()
+  }
   function drawSmall(p:Position,yaw:number,bearing:number,car?:Position,gate?:Position,driving=true) {
     const g=small.getContext('2d')!
     const rad=small.width/2, zoom=rad/276
@@ -180,6 +261,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     g.translate(rad,rad)
     g.rotate(-bearing)
     g.drawImage(base,(extent.left-p.x)*zoom,(extent.top-p.z)*zoom,extent.width*zoom,extent.height*zoom)
+    if(p.x>-200&&p.z<1150&&p.z>-1550)gridLabels(g,v=>(v-p.x)*zoom,v=>(v-p.z)*zoom,[],true,bearing)
     if(car) marker(g,(car.x-p.x)*zoom,(car.z-p.z)*zoom,10,'#fc7842')
     const dest=gate??pin
     if(dest){
@@ -203,6 +285,10 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     g.drawImage(aerial?image:base,x(extent.left),y(extent.top),w*zoom,h*zoom)
     if(aerial){g.fillStyle='#050d1844';g.fillRect(0,0,w,h)}
     if(pin)roadLine(g,p,pin,x,y,guide(p,driving)?.points)
+    const reserved:Box[]=[{x:55,y:133,w:55,h:133},{x:x(p.x),y:y(p.z),w:28,h:28}]
+    for(const place of places)reserved.push({x:x(place.x)+65,y:y(place.z),w:104,h:28})
+    if(pin)reserved.push({x:x(pin.x),y:y(pin.z),w:pin.name?170:26,h:pin.name?73:26})
+    gridLabels(g,x,y,reserved)
     g.textBaseline='middle';g.lineJoin='round'
     function label(txt:string,px:number,py:number,vertical=false,large=false){
       g.save();g.translate(px,py)
@@ -213,33 +299,21 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
       g.strokeText(txt,0,0);g.fillText(txt,0,0)
       g.restore()
     }
-    // The address grid originates at Main and South Temple. Use mapped
-    // road positions for labeling, never a regularized replacement street.
-    const step=zoom<1.95?2:1
-    for(let j=-6;j<=8;j+=step){
-      const east=j>0
-      const north=j<0
-      const col=x(-244+j*241.5),row=y(896+j*241.5)
-      const street=j===0?'Main St':j===1?'State St':j===-1?'West Temple':Math.abs(j)*100+(east?' E':' W')
-      const cross=j===0?'South Temple':j===-1?'North Temple':Math.abs(j)*100+(north?' N':' S')
-      const bottom=Math.min(h-75,y(2750))
-      if(bottom>y(850)&&col>0&&col<w)label(street,col,bottom,true)
-      if(row>0&&row<h&&row<y(3100)&&j>=-3&&x(-90)>0&&(!pin||Math.abs(row-y(pin.z)+49)>52||x(pin.x)>385))label(cross,Math.max(105,x(-1450)),row)
-    }
     if(zoom>=1.7){
       const sorted=segments.filter(s=>Math.abs(x(s.x)-w/2)<w*.65&&Math.abs(y(s.z)-h/2)<h*.65)
         .sort((a,b)=>Math.hypot(b.dx,b.dz)-Math.hypot(a.dx,a.dz))
       const used:{x:number;y:number;vertical:boolean}[]=[]
       const named=new Set<string>()
       for(const s of sorted){
-        if(named.has(s.name))continue
+        if(named.has(s.name)||anchorsByRoad.has(s.name))continue
         const px=x(s.x+s.dx*.5),py=y(s.z+s.dz*.5),v=Math.abs(s.dz)>Math.abs(s.dx)
         if(px<80||py<85||px>w-66||py>h-155||Math.hypot(s.dx,s.dz)*zoom<210)continue
+        if(reserved.some(q=>Math.abs(q.x-px)<q.w+(v?18:88)&&Math.abs(q.y-py)<q.h+(v?88:18)))continue
         if(used.some(q=>Math.abs(q.x-px)<(v&&q.vertical?35:167)&&Math.abs(q.y-py)<(!v&&!q.vertical?35:167)))continue
         label(s.name,px,py,v);named.add(s.name);used.push({x:px,y:py,vertical:v})
       }
     }
-    if(zoom>=2.3){
+    if(central&&zoom>=2.3){
       for(const [name,[a,b]] of Object.entries(rail.stations)){
         const px=x(a),py=y(b)
         if(px<0||py<0||px>w||py>h)continue
@@ -249,10 +323,12 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     }
     for(const place of places) {
       if(pin?.name===place.title||place.title.startsWith('TRAX'))continue
+      if(zoom<2.3 && ['Eagle Gate','Memory Grove','Main Library','Astra Tower','Tulie Bakery'].includes(place.title))continue
       const left=x(place.x),top=y(place.z)
+      if(left<0||left>w||top<0||top>h)continue
       marker(g,left,top,9,'white')
 
-      const side=place.title==='Temple Square'||place.title==='Utah State Capitol'?-1:1
+      const side=left>w-170||place.title==='Temple Square'||place.title==='Utah State Capitol'?-1:1
       g.font='700 25px Barlow'
       label(place.title,left+side*(g.measureText(place.title).width/2+17),top+(place.title==='Temple Square'?-27:place.title==='City Creek Center'?26:-9),false,true)
     }
@@ -284,7 +360,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
       if(moved)return
       const point=canvasPoint(e)
       source=undefined
-      pin={x:Math.max(-2120,Math.min(2120,point.x)),z:Math.max(-1620,Math.min(3070,point.z))}
+      pin={x:Math.max(limits.minX,Math.min(limits.maxX,point.x)),z:Math.max(limits.minZ,Math.min(limits.maxZ,point.z))}
       redraw()
     }
     full.onwheel=e=>{
@@ -301,9 +377,9 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     drawSmall,drawLarge,street,install,guide,
     selected(){return source},
     choose(p:Destination){source=p;pin=arrival(p);frame(pin,5)},
-    overview(){frame({x:0,z:768},1)},
+    overview(){frame({...middle},1)},
     toggle(){aerial=!aerial;return aerial},
     waypoint(){return pin},
-    clear(){source=undefined;pin=undefined;frame({x:0,z:768},1)},
+    clear(){source=undefined;pin=undefined;frame({...middle},1)},
   }
 }
