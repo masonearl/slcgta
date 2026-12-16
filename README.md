@@ -20,6 +20,10 @@ multiplayer and the rest of the metro area remain future work.
 - Press **M** to find City Creek Center. Exit the car with **F**, walk through
   the shopping passages and visit the food court or cross Main Street on
   the skybridge. Shops, exhibits and upper floors are scenery.
+- Jump to **TRAX · City Center** to see trains under the City Creek bridge.
+  The in-game shuttles run between Gallivan Plaza and Arena via City Center
+  and Temple Square. You can watch them and collide with them. Boarding is
+  not implemented.
 - Find a restaurant or building on the map and select **Navigate**.
   The yellow driving route uses mapped streets and one-way directions.
   A dashed connector shows the remaining distance off the road. It can cross

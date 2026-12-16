@@ -51,3 +51,14 @@ Visual references include Wikimedia Commons photographs of the [plaza and roof](
 Road paint, sidewalks, street widths, gables, facade details, heights without survey or OSM coverage, and supplemental greenery are procedural. The baker filters very small structures, simplifies outlines and uses selected road classes. Most complex multipolygons, internal courtyards, bridges, tunnels and stacked roads are omitted or simplified. Collision uses simplified footprint polygons and narrow rectangular sections in City Creek Center.
 
 The lidar pass estimates heights from the 58th percentile of the one-meter surface above nearby classified ground, inside a slightly inset footprint. It rejects small samples and implausible values. Tree cover, later construction, steep lots and registration differences can still produce errors. These assets are intended for game rendering.
+
+## Downtown rail
+
+The two polylines in [track.json](../../src/city/track.json) are derived from
+OpenStreetMap ways [106345198](https://www.openstreetmap.org/way/106345198)
+and [283890171](https://www.openstreetmap.org/way/283890171), © OpenStreetMap
+contributors, ODbL 1.0. The December 16, 2026 extract uses the same projection
+as the streets, rounded to 0.1 m. The four stops follow the
+[UTA rail map](https://www.t.rideuta.com/-/media/Files/Rider-Tools/Current-System-Maps/Rail_Map_APR2026.pdf#page=1).
+The trains and their bidirectional shuttle schedule are game approximations.
+Each train reverses on its own track at Arena and Gallivan Plaza.

@@ -1,3 +1,4 @@
+import tracks from './track.json'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
 
@@ -23,6 +24,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       // Crossing Main on foot below the span must leave the player at grade.
       if(previousY>deck-.57) return deck
     }
+    if(Math.abs(x+244.7)<2.53&&z>1021.75&&z<1109.25)return ground(x,z)+.38
     return ground(x,z)
   }
   const signs: {name:string,x:number,z:number,level:number}[]=[]
@@ -453,11 +455,8 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     [-198,1040],[-188,1032],[-171,1038],[-165,1035],[-154,1041],[-143,1039],
     [-122,1031],[-113,1012],[-112,967],[-76,1036],[-45,1034],[-37,1041]]) bushes(x,z,.68+random()*.4)
 
-  // Main Street's northbound and southbound Blue/Green Line alignment and
-  // City Center island platform. The rails are visual, not a train simulation.
-  const northbound:Point[]=[[-242.3,1180.3],[-241.5,1157.3],[-240.3,1120.9],[-240.5,1024.3],[-240.5,931.1],[-241.3,923.9],[-243.4,916.8],[-247.5,909.7],[-252,904.6],[-256.7,901.1],[-261.8,898.5],[-268,896.4],[-278.8,895.4],[-364.3,895.6],[-528.2,895.9]]
-  const southbound:Point[]=[[-528.2,899.9],[-364.3,899.8],[-280.3,899.6],[-268.3,901.1],[-258.9,905.1],[-253.5,909.8],[-248.6,916.7],[-245.6,926.6],[-245.5,937],[-248.1,973.5],[-248.9,1007.4],[-248.6,1120.7],[-246.7,1180]]
-  for(const track of [northbound,southbound]) {
+  // The rolling stock and rail meshes share the same OSM centerlines.
+  for(const track of tracks){
     for(let j=1;j<track.length;j++) {
       const [x0,z0]=track[j-1],[x1,z1]=track[j]
       const len=Math.hypot(x1-x0,z1-z0),segments=Math.ceil(len/4)

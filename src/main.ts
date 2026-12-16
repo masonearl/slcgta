@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createRail} from './city/trax'
 import {sprint} from './sprint'
 import {survey} from './survey'
 import {createStreetscape} from './city/streetscape'
@@ -91,6 +92,8 @@ async function boot() {
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z)+plazaLift(x,z),
     walkHeightAt:(x,z,previousY)=>z>800&&x>-500?city.walkHeightAt(x,z,previousY):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
+      {minX:-247.23,maxX:-242.17,minZ:1021.75,maxZ:1109.25,vehiclesOnly:true,maxY:city.heightAt(-245,1065)+4},
+      ...[1058,1093].map(z=>({minX:-245.12,maxX:-244.28,minZ:z-2.1,maxZ:z+2.1,maxY:city.heightAt(-245,z)+1})),
       ...city.obstacles,...campus.obstacles,...street.obstacles,...fixtures,
       ...[-7,0,7].map(x=>({minX:x-1.1,maxX:x+1.1,minZ:59,maxZ:61,maxY:x===0?25:3.39})),
       {minX:-62.1,maxX:62.1,minZ:-27.1,maxZ:27.1,maxY:25},
@@ -111,14 +114,17 @@ async function boot() {
       sidewalk.add(walkers.group)
     }).catch(error=>console.warn('Pedestrians unavailable',error))
   })
+  const rail=createRail(world)
+  scene.add(rail.group)
   const effects=roadEffects(game,world)
   scene.add(effects.group)
   const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals)
   traffic.setBarrierSolver(game.pushOut)
+  traffic.setTrains(rail.occupied)
   const reflections=carReflections(renderer,scene,game)
   const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement,p=>approach(p,game,world))
   const run=sprint(scene,city.heightAt,game)
-  const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group,effects.group,sidewalk])
+  const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group,effects.group,sidewalk,rail.group])
   const ui=controls(game,map,i=>{
     light.setTime(i)
     city.night(i===2)
@@ -149,8 +155,9 @@ async function boot() {
           nx=game.state.impactX;nz=game.state.impactZ
         }
         street.update(dt/count)
-        const hit=traffic.update(dt/count,game.state)
-        if(hit){
+        const train=rail.update(dt/count,game.state)
+        const vehicle=traffic.update(dt/count,game.state)
+        for(const hit of [train,vehicle])if(hit){
           game.applyImpact(hit.spin)
           if(hit.strength>impact){impact=hit.strength;nx=hit.nx;nz=hit.nz}
         }

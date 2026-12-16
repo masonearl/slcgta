@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { signalSpeed, startingProgress, type SignalLane, type Signals } from '../city/streetscape/signals'
 import type {collisionGrid} from './collision'
-import {contact,impulse} from './impact'
+import {contact,impulse,type Hull} from './impact'
 import type { createGame, World } from '../game'
 import { contactShadow } from './geometry'
 import { bodywork } from './bodywork'
@@ -194,6 +194,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   const bins = new Map<number, number>()
   const cellSize = 36
   const height = world.heightAt
+  let trains:Hull[]=[]
 
   function display(car: Vehicle) {
     const { x, z, dx, dz } = car
@@ -219,6 +220,13 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     const remaining = lane.length - car.progress
     const corner = clamp(1 - dx * next.dx - dz * next.dz, 0, 1)
     let target = lane.speed * car.cruise * (1 - .66 * corner * (1 - smoothstep(remaining, 4, 26)))
+    for(const tram of trains){
+      const ahead=(tram.x-x)*dx+(tram.z-z)*dz
+      if(ahead<0||ahead>45)continue
+      const side=Math.abs((tram.x-x)*dz-(tram.z-z)*dx)
+      const across=Math.abs(tram.fx*dz-tram.fz*dx)
+      if(side<2.43+across*4.45)target=Math.min(target,Math.max(0,(ahead-9)*.95))
+    }
     // A clear line of sight to the Capitol when waiting at the roundabout.
     if (protectView) target *= smoothstep(Math.hypot(x, z - 167), 54, 75)
     for (const p of [state.carPosition, state.position]) {
@@ -425,5 +433,5 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     if(contacted)return {strength,spin,nx,nz}
   }
-  return { group, update, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
+  return { group, update, setTrains(hulls:Hull[]){trains=hulls}, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

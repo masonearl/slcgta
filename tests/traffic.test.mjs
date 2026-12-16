@@ -61,3 +61,23 @@ test('a struck car transfers momentum to a second car, which stops at the wall',
     assert.ok(g.state.speed<38)
   }finally{await server.close()}
 })
+
+test('rail shuttle calls at four stops and resolves a side impact below the skybridge',async()=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-physics',optimizeDeps:{noDiscovery:true}})
+  try{
+    const {createRail,stops}=await server.ssrLoadModule('/src/city/trax.ts')
+    const rail=createRail({heightAt:()=>0})
+    const center=rail.occupied[1]
+    const state={mode:'drive',yaw:-Math.PI/2,carPosition:new T.Vector3(center.x+3.5,0,center.z),carVelocity:new T.Vector3(-16,0,0)}
+    const hit=rail.update(.01,state)
+    assert.ok(hit.strength>15&&state.carVelocity.x>0)
+    state.carPosition.set(center.x,6.45,center.z)
+    assert.equal(rail.update(.01,state),undefined)
+    const visited=new Set()
+    for(let i=0;i<4500;i++){
+      rail.update(.1,{mode:'drone'})
+      for(const stop of stops)if(Math.hypot(center.x-stop.x,center.z-stop.z)<9)visited.add(stop.name)
+    }
+    assert.equal(visited.size,4)
+  }finally{await server.close()}
+})

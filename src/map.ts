@@ -6,6 +6,7 @@ export const places = [
   {title:'City Creek Center',x:-9,z:1040,yaw:-Math.PI*.5},
   {title:'Temple Square',x:-377,z:662,yaw:Math.PI*1.5},
   {title:'Delta Center',x:-991.5,z:920.7,yaw:-2.355},
+  {title:'TRAX · City Center',x:-232.9,z:1066.7,yaw:-Math.PI*.5,cameraYaw:-1.37},
   {title:'Pioneer Park',x:-962,z:1709,yaw:0},
   {title:'Washington Square',x:5,z:1982,yaw:0},
   {title:'The Avenues',x:520,z:257,yaw:Math.PI*.5}
@@ -231,7 +232,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
       }
     }
     for(const place of places) {
-      if(pin?.name===place.title)continue
+      if(pin?.name===place.title||place.title.startsWith('TRAX')&&zoom<3)continue
       const left=x(place.x),top=y(place.z)
       marker(g,left,top,9,'white')
 

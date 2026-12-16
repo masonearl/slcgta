@@ -6,6 +6,7 @@ export type Obstacle = {
   maxX: number
   maxZ: number
   maxY?: number
+  vehiclesOnly?: boolean
   footprint?: T.Vector2[]
 }
 
@@ -47,6 +48,7 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
     rebound = restitution
     impact = 0
     for (const b of nearby(p)) {
+      if (b.vehiclesOnly && r < .8) continue
       if (b.maxY !== undefined && b.maxY < p.y) continue
       const x = p.x + dx, z = p.z + dz
       const rx = x - clamp(x, b.minX, b.maxX)
