@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { drivetrain, gravity, tireSlip } from './game/dynamics'
 import { createAvatar } from './game/avatar'
 import { createCar, paintColor } from './game/car'
 import { collisionGrid, type Obstacle } from './game/collision'
@@ -30,7 +31,7 @@ export type Mode = 'drive' | 'walk' | 'drone'
 const { clamp, damp, lerp, smoothstep } = T.MathUtils
 const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const dampAngle = (a: number, b: number, speed: number, dt: number) => a + damp(0, angleDelta(a, b), speed, dt)
-const approachZero = (v: number, amount: number) => Math.sign(v) * Math.max(0, Math.abs(v) - amount)
+
 
 /**
  * World units are meters and seconds. Compass bearings are radians clockwise
@@ -61,6 +62,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     color: paintColor,
     steering: 0,
     sliding: false,
+    impact: 0,
   }
   let driveYaw = 0, footYaw = 0, spin = 0
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
@@ -98,12 +100,13 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     let forward = driveVelocity.x * sin - driveVelocity.z * cos
     const lateral = driveVelocity.x * cos + driveVelocity.z * sin
     const speed = Math.abs(forward)
-    const braking = forward * throttle < -.24
-    const force = handbrake ? 0 : throttle * (braking ? 18 : throttle > 0 ? 10.9 : 6.7)
-    const resistance = .39 + .0033 * speed * speed + (handbrake ? 11 : !throttle ? 1.25 : 0)
-    forward = clamp(approachZero(forward + force * dt, resistance * dt), -14, 56)
+    const front = ground(vehicle.x + sin * 1.385, vehicle.z - cos * 1.385)
+    const rear = ground(vehicle.x - sin * 1.385, vehicle.z + cos * 1.385)
+    const grade = clamp((front - rear) / 2.77, -.55, .55)
+    const { next, braking, acceleration } = drivetrain(forward, throttle, handbrake, grade, dt)
+    forward = next
     // A speed-sensitive steering rack keeps keyboard input controllable at speed.
-    const lock = .535 / (1 + speed * speed * .0045) * (handbrake ? 1.32 : 1)
+    const lock = .535 / (1 + speed * speed * .016) * (handbrake ? 1.32 : 1)
     steer = damp(steer, turn * lock, turn ? 8.3 : 13, dt)
     const turnRate = clamp(Math.tan(steer) * forward / 2.77, -1.78, 1.78)
     driveYaw += (turnRate + spin) * dt
@@ -111,16 +114,23 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)
     // Express old momentum in the newly steered frame, then damp tire slip.
     const vx = forward * sin + lateral * cos, vz = -forward * cos + lateral * sin
-    const grip = handbrake || Math.abs(spin) > .31 ? 1.95 : 12.6
-    const slip = (-vx * fz + vz * fx) * Math.exp(-grip * dt)
+    const slip = tireSlip(-vx * fz + vz * fx, acceleration, handbrake || Math.abs(spin) > .31, dt)
     const along = vx * fx + vz * fz
     driveVelocity.set(fx * along - fz * slip, 0, fz * along + fx * slip)
     vehicle.addScaledVector(driveVelocity, dt)
     // A three-circle approximation of the chassis also protects both bumpers.
-    for (const offset of [1.335, 0, -1.335]) pushOut(vehicle, driveVelocity, .99, fx * offset, fz * offset)
+    for (const offset of [1.335, 0, -1.335]) {
+      const vx = driveVelocity.x, vz = driveVelocity.z
+      const hit = pushOut(vehicle, driveVelocity, .99, fx * offset, fz * offset, .12)
+      if (hit > 1) {
+        state.impact = Math.max(state.impact, hit)
+        const torque = offset * (fx * (driveVelocity.z - vz) - fz * (driveVelocity.x - vx))
+        spin = clamp(spin + torque * .087, -4, 4)
+      }
+    }
     const actual = driveVelocity.x * fx + driveVelocity.z * fz
     state.sliding = Math.abs(slip) > 3.8 || (handbrake && speed > 3.5)
-    settleCar(dt, force - Math.sign(forward) * resistance)
+    settleCar(dt, acceleration)
     car.update(actual * dt, steer, handbrake || braking, actual < -.08)
   }
 
@@ -130,12 +140,12 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const x = forward * sin + right * cos, z = -forward * cos + right * sin
     const floor = footGround(walker.x, walker.z, walker.y)
     const onGround = walker.y <= floor + .036
-    if (onGround && jump && !jumpHeld) walkVelocity.y = 5.68
+    if (onGround && jump && !jumpHeld) walkVelocity.y = 3.8
     jumpHeld = jump
     if (x || z) footYaw = dampAngle(footYaw, Math.atan2(x, -z), 16, dt)
     walkVelocity.x = damp(walkVelocity.x, speed * x, onGround ? 15 : 4, dt)
     walkVelocity.z = damp(walkVelocity.z, speed * z, onGround ? 15 : 4, dt)
-    walkVelocity.y -= 12.8 * dt
+    walkVelocity.y -= gravity * dt
     walker.addScaledVector(walkVelocity, dt)
     for (const offset of [-1.265, 0, 1.265]) {
       const dx = walker.x - vehicle.x - Math.sin(driveYaw) * offset
@@ -208,6 +218,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function update(dt: number, input: GameInput = {}) {
+    state.impact = 0
     dt = clamp(dt, 0, .1)
     const dx = input.lookX ?? 0, dy = input.lookY ?? 0
     if (dx || dy) manualLook = 2
@@ -366,5 +377,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, carRoot: car.root, carPaint: car.paint }
+  return { state, update, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setColor, toggleLights, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
 }

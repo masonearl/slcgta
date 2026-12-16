@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector2, Vector3} from 'three'
+import {drivetrain, gripLimit, tireSlip} from '../src/game/dynamics.ts'
+import {collisionGrid} from '../src/game/collision.ts'
+
+const bounds={minX:-100,maxX:100,minZ:-100,maxZ:100}
+test('grade changes coast speed in the correct direction, and hill hold works',()=>{
+  const coast=g=>drivetrain(10,0,false,g,.01).next
+  assert.ok(coast(.09)<coast(0)&&coast(0)<coast(-.09))
+  assert.ok(coast(-.09)>10)
+  assert.equal(drivetrain(0,0,false,-.18,.01).next,0)
+})
+test('braking from 60 mph stops in a consistent distance on level ground',()=>{
+  for(const hz of [90,120,240]){
+    let v=26.8224,x=0
+    for(let j=0;j<hz*5&&v>0;j++){
+      x+=v/hz
+      v=drivetrain(v,-1,false,0,1/hz).next
+    }
+    assert.equal(v,0)
+    assert.ok(x>33&&x<36,x+' metres')
+  }
+})
+test('tire grip is finite and shared with the brakes',()=>{
+  const drift=(a,loose=false)=>tireSlip(4,a,loose,.01)
+  assert.ok(drift(0)>=4-gripLimit*.01)
+  assert.ok(drift(0)<drift(8)&&drift(0)<drift(0,true))
+})
+test('the player and camera clear an open corner and contact a diagonal wall',()=>{
+  const obstacle={minX:0,maxX:10,minZ:0,maxZ:10,footprint:[[0,0],[10,0],[0,10]].map(([x,z])=>new Vector2(x,z))}
+  const grid=collisionGrid([obstacle],bounds)
+  const p=new Vector3(9,0,9),v=new Vector3(-12,0,-12)
+  assert.equal(grid.pushOut(p,v,1),0)
+  assert.ok(Math.abs(grid.cameraDistance(p,-1,0,12,1.5)-7.84)<.01)
+  p.set(5.2,0,5.2)
+  assert.ok(grid.pushOut(p,v,1,0,0,.12)>16)
+  assert.ok(v.x>0&&v.z>0&&p.x+p.z>=11.41)
+})
+test('a thin post arrests a 63 m/s bumper without tunnelling at 90 Hz',()=>{
+  const {pushOut}=collisionGrid([{minX:-.09,maxX:.09,minZ:-.09,maxZ:.09}],bounds)
+  const p=new Vector3(0,0,9),v=new Vector3(0,0,-63)
+  let collision=0
+  for(let i=0;i<30;i++){
+    p.addScaledVector(v,1/90)
+    collision=Math.max(collision,pushOut(p,v,.99,0,-1.335,.12))
+  }
+  assert.equal(collision,63)
+  assert.ok(p.z>2.4&&v.z>0)
+})

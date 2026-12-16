@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 type Point = [number, number]
-type Obstacle = {minX:number, maxX:number, minZ:number, maxZ:number}
+type Obstacle = {minX:number, maxX:number, minZ:number, maxZ:number, maxY?:number}
 type Batch = {
   geom: T.BufferGeometry
   mat: T.Material
@@ -150,6 +150,62 @@ export function createGrounds() {
     }
   }
   strip([[102,102],[125,104],[140,104]],3)
+  // South approach. Light granite roundel, radial seams and yellow outer
+  // ring in the middle of the State St / 300 North roundabout.
+  const disc=batch(new T.CylinderGeometry(1,1,1,80),solid,false)
+  for(const [radius,y,color] of [[7.39,.009,0x393738],[7.26,.014,0xe7b33f],[7.05,.018,0xbfb7aa],
+    [5.97,.022,0xaaa090],[5.88,.026,0xcec5b8],[3.95,.030,0x928978],[3.89,.034,0xb1a593]]){
+    put(disc,color,-.1,y-.05,164.1,radius,.1,radius)
+  }
+  for(let i=0;i<24;i++){
+    const a=i*PI/12
+    put(slab,0x736c62,-.1+5.5*Math.sin(a),.026,164.1+5.5*Math.cos(a),.017,.009,3.1,a)
+  }
+  // South terrace, lettering, granite piers, stainless steel bollards.
+  for(let j=0;j<6;j++){
+    const z=146.8-j*.43, y=.148*(j+1)
+    put(box,0xccc3b4,0,y/2,z,14,y,.44)
+    put(box,0xe0d7ca,0,y,z+.205,14,.025,.063)
+  }
+  put(box,0xc2b4a0,0,.43,141.22,14,.89,6.47)
+  put(box,0xd2c3af,0,1.55,139,13.6,1.42,1.2)
+  put(box,0xe3d7c6,0,2.28,139,13.87,.11,1.32)
+  obstacles.push({minX:-6.92,maxX:6.92,minZ:138.38,maxZ:139.65,maxY:2.33})
+  const face=document.createElement('canvas')
+  face.width=1536;face.height=128
+  const ctx=face.getContext('2d')!
+  ctx.fillStyle='#3e3429';ctx.font='bold 96px Times New Roman';ctx.textAlign='center'
+  ctx.fillText('S T A T E   O F   U T A H',768,99,1450)
+  const legend=new T.CanvasTexture(face)
+  legend.colorSpace=T.SRGBColorSpace
+  const tablet=new T.Mesh(new T.PlaneGeometry(12.54,1.04),new T.MeshStandardMaterial({map:legend,transparent:true,depthWrite:false}))
+  tablet.position.set(0,1.62,139.606)
+  group.add(tablet)
+  for(const side of [-1,1]){
+    for(const x of [6.72,3.61]){
+      const z=145.66
+      put(box,dark,x*side,1.51,z,.062,.061,3.1,0,.316)
+      for(const dz of [-1.14,1.14]){
+        put(cylinder,dark,x*side,1.04-dz*.32,z+dz,.036,.96,.036)
+      }
+      obstacles.push({minX:x*side-.046,maxX:x*side+.046,minZ:144.35,maxZ:147,maxY:1.95})
+    }
+    for(const x of [13.7,21.35]){
+      put(box,stone,x*side,.76,143.1,.95,1.52,6.9)
+      put(box,sand,x*side,1.55,143.1,1.05,.11,7)
+      obstacles.push({minX:x*side-.48,maxX:x*side+.48,minZ:139.65,maxZ:146.55,maxY:1.6})
+    }
+  }
+  for(let i=-10;i<=10;i++){
+    const x=i*1.92,z=148.8-.003*x*x
+    put(cylinder,0x575651,x,.46,z,.134,.92,.134)
+    for(const y of [.14,.78,.925])put(cylinder,0xa19c92,x,y,z,.146,.043,.146)
+    obstacles.push({minX:x-.135,maxX:x+.135,minZ:z-.135,maxZ:z+.135,maxY:.948})
+  }
+  function terrace(x:number,z:number){
+    if(Math.abs(x)>7||z<138||z>147.02)return 0
+    return Math.min(.895,Math.ceil((147.02-z)/.43)*.148)
+  }
   // North garden and oval reflecting pool
   plaza(0,-74,96,94)
   for(const s of [-1,1]) {
@@ -197,6 +253,7 @@ export function createGrounds() {
     put(cylinder,dark,x,4.37,z,.122,.06,.122)
   }
   function bench(x:number,z:number,s:number) {
+    obstacles.push({minX:x-.28,maxX:x+.28,minZ:z-1.17,maxZ:z+1.17,maxY:1})
     for(const dz of [-.9,.9]) {
       put(box,dark,x,.26,z+dz,.47,.48,.075)
       put(box,dark,x+.25*s,.64,z+dz,.07,.72,.075,0,0,-s*.13)
@@ -273,5 +330,5 @@ export function createGrounds() {
     mesh.receiveShadow=true
     group.add(mesh)
   }
-  return {group,obstacles,paths,lamps:bulbs.mat as T.MeshStandardMaterial}
+  return {group,obstacles,paths,terrace,lamps:bulbs.mat as T.MeshStandardMaterial}
 }

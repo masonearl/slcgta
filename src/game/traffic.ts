@@ -1,7 +1,10 @@
 import * as T from 'three'
+import { signalSpeed, startingProgress, type SignalLane, type Signals } from '../city/streetscape/signals'
+import type {collisionGrid} from './collision'
 import {contact,impulse} from './impact'
 import type { createGame, World } from '../game'
-import { Parts, contactShadow, material, type Point } from './geometry'
+import { contactShadow } from './geometry'
+import { bodywork } from './bodywork'
 
 type State = ReturnType<typeof createGame>['state']
 type Lane = {
@@ -17,6 +20,7 @@ type Lane = {
   offset: number
   curb: number
   exits: Lane[]
+  lights?: SignalLane['lights']
 }
 type Vehicle = {
   previous: Lane
@@ -30,6 +34,7 @@ type Vehicle = {
   dx: number
   dz: number
   nextInCell: number
+  brakingForLight?: boolean
   drift?: {vx:number; vz:number; spin:number; wait:number; resting:boolean}
   color: T.Color
   style: number
@@ -44,7 +49,7 @@ const palette = [
 
 // A signed road radius encodes one-way travel in digitized order. Keep only
 // connected roads with an onward route. A car never has to jump a dead end.
-function network(roads: number[][][], names: string[], radii: number[]) {
+function network(roads: number[][][], names: string[], radii: number[], signals?: Signals) {
   const lanes: Lane[] = []
   const junctions = new Map<string, Lane[]>()
   roads.forEach((points, i) => {
@@ -66,6 +71,7 @@ function network(roads: number[][][], names: string[], radii: number[]) {
           speed: !name ? 6 : width < 5 ? 9.3 : width < 7 ? 12.5 : 15.2,
           offset: oneWay ? Math.max(0, Math.min(1.75, width - 4.1)) : Math.min(2.14, width * .34),
           curb: width >= 5.26 && name ? width - 1.19 : 0,
+          lights: signals?.lights(i, j, direction),
           exits: [],
         }
         if (!junctions.has(from)) junctions.set(from, [])
@@ -122,64 +128,6 @@ function locate(car: Vehicle) {
   car.dz = dz / length
 }
 
-function bodywork(style: number) {
-  const utility = style === 1, pickup = style === 2
-  const width = pickup ? .998 : .919, length = pickup ? 2.56 : utility ? 2.286 : 2.207
-  const belt = pickup ? 1.173 : utility ? 1.061 : .922
-  const roof = pickup ? 1.837 : utility ? 1.729 : 1.441
-  const back = pickup ? .54 : utility ? 2.111 : 1.672
-  const paint = material(0xffffff, .334, .39)
-  paint.side = T.DoubleSide
-  const trim = new T.MeshStandardMaterial({ vertexColors: true, roughness: .414, metalness: .22, side: T.DoubleSide })
-  const black = material(0x15191f), glass = material(0x2d3a46), rim = material(0xa2a7ab)
-  const headlights = material(0xfffbe8), tails = material(0xd52a1d)
-  const shell = new Parts(), details = new Parts()
-  function profile(z: number, w: number, y: number): Point[] {
-    return [[-w * .947, .23, z], [-w, y * .82, z], [-w * .963, y, z],
-      [w * .963, y, z], [w, y * .82, z], [w * .947, .23, z]]
-  }
-  const panels = [
-    profile(-length, width * .889, belt - .166),
-    profile(-length + .27, width, belt - .067),
-    profile(-.99, width, belt),
-    profile(length - .312, width, belt),
-    profile(length, width * .949, belt - .062),
-  ]
-  shell.surface(paint, panels)
-  for (const side of [panels[0], panels[4]]) {
-    const outline = new T.Shape(side.map(([x, y]) => new T.Vector2(x, y)))
-    shell.add(new T.ShapeGeometry(outline), paint, 0, 0, side[0][2])
-  }
-  const topBack = back - (utility || pickup ? .132 : .663)
-  const cabin = [[-1.163, width * .915, belt - .04], [-.459, width * .777, roof],
-    [topBack, width * .777, roof], [back, width * .919, belt - .022]]
-  details.surface(glass, cabin.map(([z, w, h]) => [[-w, h, z], [w, h, z]]))
-  shell.box(paint, width * 1.57, .054, topBack + .488, 0, roof, (topBack - .46) * .5)
-  if (pickup) details.box(black, width * 1.664, .061, 1.72, 0, belt - .011, 1.436)
-  details.box(black, 1.353, .319, .059, 0, belt - .391, -length)
-  details.box(rim, .368, .157, .043, 0, belt - .319, length)
-  details.box(black, 1.625, .101, .157, 0, .261, length - .049)
-  for (const s of [-1, 1]) {
-    const edge = cabin.map(([z, w, h]): Point => [s * w, h, z])
-    details.surface(glass, [edge, cabin.map(([z]): Point => [s * width * .927, belt - .011, z])])
-    shell.line(paint, .052, [edge[0], edge[1]], 1)
-    shell.line(paint, .069, [edge[2], edge[3]], 1)
-    if (!pickup) details.line(black, .042, [[s * width * .928, belt, .291], [s * width * .776, roof, .326]], 1)
-    details.box(black, .19, .116, .157, s * (width + .047), belt + .106, -.794)
-    details.box(rim, .047, .049, .196, s * width, belt - .132, .135)
-    details.box(headlights, .363, .119, .064, s * width * .689, belt - .266, -length)
-    details.box(tails, .354, .172, .06, s * width * .703, belt - .206, length)
-    for (const z of [-length + .761, length - .739]) {
-      const radius = pickup ? .398 : utility ? .36 : .325
-      details.add(new T.CylinderGeometry(radius, radius, .281, 12).rotateZ(Math.PI / 2),
-        black, s * (width - .117), radius, z)
-      details.add(new T.CylinderGeometry(radius * .624, radius * .624, .024, 10).rotateZ(Math.PI / 2),
-        rim, s * (width + .026), radius, z)
-    }
-  }
-  return [shell.build().children[0] as T.Mesh, details.fabric(trim).children[0] as T.Mesh]
-}
-
 const cellId = (x: number, z: number) => (x + 256) * 512 + z
 const capacity = 168
 
@@ -187,10 +135,11 @@ const capacity = 168
  * Moving cars follow OSM lanes until a collision takes them off course.
  * Struck cars coast to a stop, then ease back onto the network when clear.
  */
-export function createTraffic(scene: T.Scene, world: World, roads: number[][][], names: string[], radii: number[] = []) {
+export function createTraffic(scene: T.Scene, world: World, roads: number[][][], names: string[], radii: number[] = [],
+  signals?: Signals) {
   let seed = 38137
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  const lanes = network(roads, names, radii)
+  const lanes = network(roads, names, radii, signals)
   function onward(lane: Lane) {
     if (lane.exits.length === 1) return lane.exits[0]
     if (random() < .24) return lane.exits[Math.floor(random() * lane.exits.length)]
@@ -291,7 +240,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         const lateral = rx * dz - rz * dx
         if (parallel > .5 && Math.abs(lateral) < 2) {
           target = Math.min(target, Math.max(0, (gap - 6.42) * .78))
-        } else if (Math.abs(parallel) < .5 && gap > 4.5) {
+        } else if (Math.abs(parallel) < .5 && gap > 4.5 && !other.brakingForLight) {
           // At crossings yield to vehicles already in the junction or
           // arriving from the right at approximately the same time.
           const crossing = -rx * other.dx - rz * other.dz
@@ -301,7 +250,9 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         }
       }
     }
-    car.speed = clamp(target, car.speed - 8.9 * dt, car.speed + 3.26 * dt)
+    const limit = signals ? signalSpeed(lane, next, car.progress, car.speed, dt) : Infinity
+    car.brakingForLight = limit < lane.speed * car.cruise
+    car.speed = Math.min(limit, clamp(target, car.speed - 8.9 * dt, car.speed + 3.26 * dt))
     car.progress += dt * car.speed
     while (car.progress >= car.lane.length) {
       car.progress -= car.lane.length
@@ -314,6 +265,46 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
 
   // A displaced car moves independently of its lane. Keep parked cars at
   // their new positions. Moving cars steer back only after the player clears.
+  let pushOut:ReturnType<typeof collisionGrid>['pushOut'] | undefined
+  const trial=new T.Vector3(), velocity=new T.Vector3()
+  function confine(car:Vehicle) {
+    if(!pushOut || !car.drift)return
+    const m=car.drift
+    trial.set(car.x,height(car.x,car.z),car.z)
+    velocity.set(m.vx,0,m.vz)
+    const offset=car.style===2?1.57:1.33
+    for(const side of [-offset,0,offset]){
+      if(pushOut(trial,velocity,.943,car.dx*side,car.dz*side,.08)>1)m.spin*=.5
+    }
+    car.x=trial.x;car.z=trial.z
+    m.vx=velocity.x;m.vz=velocity.z
+  }
+  function hull(car:Vehicle) {
+    return {x:car.x,z:car.z,fx:car.dx,fz:car.dz,halfWidth:car.style===2?1:.938,halfLength:[2.22,2.31,2.57][car.style]}
+  }
+  // A displaced car can push another vehicle into a further collision.
+  // Work only in the small neighbourhood of the active impact.
+  function chain(a:Vehicle,b:Vehicle) {
+    const m=a.drift!
+    if(Math.abs(a.x-b.x)>5.7||Math.abs(a.z-b.z)>5.7)return
+    const hit=contact(hull(a),hull(b))
+    if(!hit)return
+    const vx=b.drift?.vx??b.speed*b.dx,vz=b.drift?.vz??b.speed*b.dz
+    const mass=(v:Vehicle)=>v.style===2?2270:v.style===1?1920:1610
+    const ratio=mass(a)/mass(b)
+    const dv=impulse(hit,m.vx-vx,m.vz-vz,ratio)
+    const shift=(hit.depth+.003)/(1+ratio)
+    a.x+=hit.nx*shift;a.z+=hit.nz*shift
+    b.x-=hit.nx*shift*ratio;b.z-=hit.nz*shift*ratio
+    m.vx+=dv.x;m.vz+=dv.z
+    const offset=(b.x-a.x)*hit.nz-(b.z-a.z)*hit.nx
+    const turn=clamp(offset*dv.closing*.032,-2.6,2.6)
+    m.spin+=turn
+    b.drift={vx:vx-dv.x*ratio,vz:vz-dv.z*ratio,spin:(b.drift?.spin??0)+turn*ratio,wait:2.8,resting:false}
+    b.speed=0
+    confine(a);confine(b)
+  }
+
   function coast(car:Vehicle,dt:number,state:State) {
     const motion=car.drift!
     if(motion.resting)return
@@ -321,9 +312,11 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     const angle=Math.atan2(car.dx,-car.dz)+motion.spin*dt
     car.dx=Math.sin(angle);car.dz=-Math.cos(angle)
     car.x+=motion.vx*dt;car.z+=motion.vz*dt
-    const friction=Math.exp(-1.72*dt)
-    motion.vx*=friction;motion.vz*=friction;motion.spin*=friction
-    if(motion.wait>0)return
+    // Braked wheels dissipate momentum faster on a parked vehicle.
+    const speed=Math.hypot(motion.vx,motion.vz)
+    const friction=Math.max(0,1-(car.cruise?5.8:8.5)*dt/Math.max(.01,speed))
+    motion.vx*=friction;motion.vz*=friction;motion.spin*=Math.exp(-2.45*dt)
+    if(motion.wait>0||speed>.15)return
     if(!car.cruise){motion.resting=true;return}
     if(Math.hypot(car.x-state.carPosition.x,car.z-state.carPosition.z)<11)return
     const {x,z,dx,dz}=car
@@ -346,7 +339,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw)
     const hit=contact(
       {x:p.x,z:p.z,fx,fz,halfWidth:walking?.27:.999,halfLength:walking?.27:2.32},
-      {x:car.x,z:car.z,fx:car.dx,fz:car.dz,halfWidth:car.style===2?1:.938,halfLength:[2.22,2.31,2.57][car.style]}
+      hull(car)
     )
     if(!hit)return
     const {nx,nz,depth}=hit
@@ -358,7 +351,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       return
     }
     const vx=car.drift?.vx??car.speed*car.dx,vz=car.drift?.vz??car.speed*car.dz
-    const ratio=car.cruise?(car.style===2?.61:.85):.31
+    const ratio=1550/(car.style===2?2270:car.style===1?1920:1610)
     const change=impulse(hit,v.x-vx,v.z-vz,ratio)
     const shift=(depth+.005)/(1+ratio)
     p.x+=nx*shift;p.z+=nz*shift
@@ -374,6 +367,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     return {strength:change.closing,spin:turn}
   }
 
+  let firstFrame = true
   function update(dt: number, state: State) {
     let strength=0,spin=0,contacted=false
     if (!group.visible) return
@@ -384,17 +378,25 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i]
       if (car.cruise === 0) continue
+      if (firstFrame && car.lane.lights) {
+        car.progress = startingProgress(car.lane, car.progress)
+        locate(car)
+      }
       const id = cellId(Math.floor(car.x / cellSize), Math.floor(car.z / cellSize))
       car.nextInCell = bins.get(id) ?? -1
       bins.set(id, i)
     }
+    firstFrame = false
     for (const child of group.children) (child as T.InstancedMesh).count = 0
+    const visible:Vehicle[]=[]
     for (const car of cars) {
-      if(car.drift)coast(car,dt,state)
+      if(car.drift){
+        if(!car.drift.resting){coast(car,dt,state);confine(car)}
+      }
       else if (car.cruise) advance(car, clamp(dt, 0, .1), state, protectView)
       const distance = (car.x - camera.x) ** 2 + (car.z - camera.z) ** 2
       if (distance > 487 ** 2) continue
-      if (protectView && (car.x ** 2 + (car.z - 167) ** 2 < 52 ** 2)) continue
+      if (protectView && !car.drift && (car.x ** 2 + (car.z - 167) ** 2 < 52 ** 2)) continue
       if(state.mode!=='drone'){
         const impact=collide(car,state)
         if(impact){
@@ -402,8 +404,19 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
           if(impact.strength>strength){strength=impact.strength;spin=impact.spin}
         }
       }
-      display(car)
+      visible.push(car)
     }
+    for(let i=0;i<visible.length;i++) {
+      const a=visible[i]
+      if(!a.drift||a.drift.resting)continue
+      confine(a)
+      for(let j=0;j<visible.length;j++){
+        const b=visible[j]
+        if(a===b||j<i&&b.drift&&!b.drift.resting)continue
+        chain(a,b)
+      }
+    }
+    for(const car of visible)display(car)
     for (const child of group.children) {
       const batch = child as T.InstancedMesh
       batch.instanceMatrix.needsUpdate = true
@@ -411,5 +424,5 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     if(contacted)return {strength,spin}
   }
-  return { group, update }
+  return { group, update, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

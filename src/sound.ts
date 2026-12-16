@@ -80,5 +80,9 @@ export function audio() {
     const noise=ctx.createBufferSource();noise.buffer=data
     noise.connect(gain);noise.start()
   }
-  return {toggle,update,crash}
+  function crowd(cheer:number) {
+    if(!enabled)return
+    wind.gain.setTargetAtTime(.075+.36*cheer+.012*Math.sin(ctx.currentTime*2.13),ctx.currentTime,.11)
+  }
+  return {toggle,update,crash,crowd}
 }

@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { layout, type Avoid, type Fixture } from './streetscape/layout'
+import { createSignals } from './streetscape/signals'
 import { signAtlas, bus, signal, parking, stop, width, height, type Rect } from './streetscape/signs'
 
 type Obstacle = {minX: number, minZ: number, maxX: number, maxZ: number, maxY?: number}
 type MatrixColor = { matrix: T.Matrix4, tint: number }
 type Cell = {
   x: number, z: number, boxes: MatrixColor[], rods: MatrixColor[],
-  positions: number[], uv: number[], phase: number[], index: number[],
+  positions: number[], uv: number[], phase: number[], index: number[], paint: number[],
 }
 const cellSize = 360
 const metal = 0x989c9a
@@ -21,12 +22,15 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
   const group = new T.Group()
   group.name = 'Downtown intersections and street furniture'
   const obstacles: Obstacle[] = []
-  const atlas = signAtlas()
+  const signals = createSignals(objects.flatMap(f => f.approach ? [f.approach] : []))
+  const atlas = signAtlas(signals.aspects)
   const cells = new Map<number, Cell>()
   const matrix = new T.Object3D()
   const cuboid = new T.BoxGeometry()
   const shaft = new T.CylinderGeometry(0.46, 0.5, 1, 8, 1, false, Math.PI / 8)
   const body = new T.MeshLambertMaterial()
+  const stripe = new T.MeshLambertMaterial({ color: 0xd1cfc3, polygonOffset: true,
+    polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 
   function place(f: Fixture) {
     const { x, z, yaw } = f
@@ -34,7 +38,7 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
     const id = ix * 100 + iz
     if (!cells.has(id)) cells.set(id, {
       x: (ix + 0.5) * cellSize, z: (iz + 0.5) * cellSize,
-      boxes: [], rods: [], positions: [], uv: [], phase: [], index: [],
+      boxes: [], rods: [], positions: [], uv: [], phase: [], index: [], paint: [],
     })
     const cell = cells.get(id)!
     const cx = x - cell.x, cz = z - cell.z
@@ -73,6 +77,28 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       obstacles.push({minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
     }
     switch (f.type) {
+      case 'paint': {
+        const w = f.span! / 2, d = w > 1 ? 0.19 : 1.46
+        for (const [u, v] of [[-w, d], [w, d], [w, -d], [-w, d], [w, -d], [-w, -d]]) {
+          const dx = u * c + v * s, dz = v * c - u * s
+          cell.paint.push(cx + dx, heightAt(x + dx, z + dz) + 0.025, cz + dz)
+        }
+        break
+      }
+      case 'hydrant': {
+        const red = 0xbe3622
+        rod(0, 0.16, 0, 0.37, 0.37, dark)
+        rod(0, 0.53, 0, 0.31, 0.61, red)
+        rod(0, 0.31, 0, 0.41, 0.084, red)
+        rod(0, 0.83, 0, 0.38, 0.13, red)
+        rod(0, 0.92, 0, 0.28, 0.09, red)
+        rod(0, 0.98, 0, 0.105, 0.074, metal)
+        rod(0, 0.62, 0, 0.16, 0.57, red, Math.PI / 2)
+        box(0, 0.59, 0.18, 0.23, 0.17, 0.23, dark, 0, true, Math.PI / 2)
+        box(0, 0.59, 0.28, 0.11, 0.06, 0.11, red, 0, true, Math.PI / 2)
+        block(0.51, 1.02, 0.46)
+        break
+      }
       case 'curb': {
         const half = f.span! / 2
         const a = heightAt(x - half * s, z - half * c)
@@ -86,7 +112,7 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         const span = f.span!
         const rise = Math.max(0, heightAt(x - span * c, z + span * s) - base)
         const y = rise + 6.75
-        const phase = Math.abs(c) > 0.7 ? 1 : 2
+        const phase = f.approach!.phase
         rod(0, 0.11, 0, 0.68, 0.43, footing)
         rod(0, y / 2 + 0.16, 0, 0.29, y + 0.34, metal)
         rod(0, 0.47, 0, 0.4, 0.44, dark)
@@ -94,10 +120,9 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         rod(-span / 2, y, 0, 0.21, span, metal, Math.PI / 2)
         const brace = Math.min(3.7, span * 0.55)
         rod(-brace / 2, y - 0.48, 0, 0.085, Math.hypot(brace, 0.96), metal,
-          Math.PI / 2 + Math.atan2(0.96, brace))
+          Math.PI / 2 - Math.atan2(0.96, brace))
         // Opposing approaches share a green phase. The orthogonal approaches
-        // get an all-red pause before they turn green. Ambient vehicles have
-        // their own animation and do not use the signal as a routing source.
+        // get an all-red pause before they turn green.
         const heads = span > 12.5 ? 3 : 2
         for (let i = 0; i < heads; i++) {
           const u = -span + 0.33 + i * Math.min(3.6, (span - 2) / (heads - 1))
@@ -108,12 +133,14 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
             box(u, y + 0.43 - lamp * 0.43, 0.47, 0.41, 0.055, 0.25, black)
           }
         }
-        const w = f.label ? Math.min(4.4, Math.max(2.8, f.label.length * 0.34)) : 0.94
-        const h = f.label ? 0.78 : 0.94
-        const u = -w / 2 - 0.55
-        box(u, y + 0.31, -0.09, 0.07, 1.24, 0.08, metal)
-        box(u, y + 0.75, 0.05, w + 0.035, h + 0.035, 0.115, dark)
-        panel(atlas.street(f.label ?? ''), u, y + 0.75, 0.122, w, h)
+        if (f.label !== undefined) {
+          const w = f.label ? Math.min(4.4, Math.max(2.8, f.label.length * 0.34)) : 0.94
+          const h = f.label ? 0.78 : 0.94
+          const u = -w / 2 - 0.55
+          box(u, y + 0.31, -0.09, 0.07, 1.24, 0.08, metal)
+          box(u, y + 0.75, 0.05, w + 0.035, h + 0.035, 0.115, dark)
+          panel(atlas.street(f.label), u, y + 0.75, 0.122, w, h)
+        }
         // Pedestrian call box and push button, on the sidewalk face.
         box(0, 1.28, 0.19, 0.22, 0.34, 0.13, yellow)
         box(0, 1.25, 0.27, 0.12, 0.12, 0.05, black)
@@ -196,6 +223,14 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
     }
     add(cell.boxes, cuboid)
     add(cell.rods, shaft)
+    if (cell.paint.length) {
+      const markings = new T.BufferGeometry()
+      markings.setAttribute('position', new T.Float32BufferAttribute(cell.paint, 3))
+      markings.computeVertexNormals()
+      const mesh = new T.Mesh(markings, stripe)
+      mesh.receiveShadow = true
+      patch.add(mesh)
+    }
     if (cell.index.length) {
       const faces = new T.BufferGeometry()
       faces.setAttribute('position', new T.Float32BufferAttribute(cell.positions, 3))
@@ -210,5 +245,5 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
     lod.addLevel(new T.Group(), 565, 0.09)
     group.add(lod)
   }
-  return { group, obstacles }
+  return { group, obstacles, signals, update: signals.update }
 }

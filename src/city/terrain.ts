@@ -115,7 +115,7 @@ function surface(streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:
         float dashes = smoothstep(.04,.10,fract((p.x+p.y)*.102)) *
                          (1.-smoothstep(.41,.48,fract((p.x+p.y)*.102)));
         float lane = paint(c-3.38,.074,aa) * smoothstep(2.,2.8,e) * fade * dashes;
-        float stopLine = paint(j-2.4,.19,aa) * step(.65,e) * step(1.05,c);
+        float stopLine = paint(j-2.4,.19,aa) * step(.65,e) * step(1.05,c) * (1.-step(7.6,c));
         float crossing = (1.-smoothstep(1.16-aa,1.16+aa,abs(j-.36))) *
                          (1.-smoothstep(.21-aa,.21+aa,abs(fract(c*.95)-.5))) *
                          step(.98,e) * (1.-smoothstep(.14,.32,aa)) * (1.-step(7.6,c));

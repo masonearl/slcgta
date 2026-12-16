@@ -1,14 +1,15 @@
 import controls from './controls.json'
+import { signalPhase, type Approach } from './signals'
 
 export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
-  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint',
-  label?: string, span?: number, shelter?: boolean, seat?: boolean,
+  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant',
+  label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
 }
 type Segment = {
   x: number, z: number, dx: number, dz: number, length: number,
-  radius: number, oneWay: boolean, name: string,
+  radius: number, oneWay: boolean, name: string, road: number, end: number,
 }
 
 const key = (x: number, z: number) => x * 8192 + z
@@ -40,7 +41,7 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
       const length = Math.hypot(x2 - x, z2 - z)
       if (length < 0.01 || Math.max(z, z2) < 130) continue
       const seg = { x, z, dx: (x2 - x) / length, dz: (z2 - z) / length, length,
-        radius: Math.abs(radii[i]), oneWay: radii[i] < 0, name: names[i] }
+        radius: Math.abs(radii[i]), oneWay: radii[i] < 0, name: names[i], road: i, end: j }
       segments.push(seg)
       for (let a = Math.floor((Math.min(x, x2) - 24) / 64); a <= (Math.max(x, x2) + 24) / 64; a++) {
         for (let b = Math.floor((Math.min(z, z2) - 24) / 64); b <= (Math.max(z, z2) + 24) / 64; b++) {
@@ -72,6 +73,8 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     fixtures.push(f)
   }
 
+  const crossings: { x: number, z: number, rx: number, rz: number, reach: number }[] = []
+  const junctions: { x: number, z: number }[] = []
   // OSM signal points mark approaches. Move the mast to the far corner,
   // clear of the opposite carriageway on divided roads. Stop signs instead
   // belong on the near side. Local +Z always faces the approaching driver.
@@ -84,14 +87,17 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
       for (const s of nearby(x, z)) {
         const alignment = dx * s.dx + dz * s.dz
         if (Math.abs(alignment) < 0.84 || (s.oneWay && alignment < 0)) continue
-        const score = distance(s, x, z) + 3 * (1 - Math.abs(alignment))
+        const t = (x - s.x) * s.dx + (z - s.z) * s.dz
+        // Prefer the incoming edge when the node lies on a shared endpoint.
+        const entering = (alignment < 0 ? s.length - t : t) < 0.08
+        const score = distance(s, x, z) + 3 * (1 - Math.abs(alignment)) + (entering ? 0.15 : 0)
         if (score < best) { best = score; approach = s }
       }
       if (!approach) continue
       const sign = (dx * approach.dx + dz * approach.dz) < 0 ? -1 : 1
       const fx = approach.dx * sign, fz = approach.dz * sign
       const rx = -fz, rz = fx
-      let label = '', nearest = 43, far = 0
+      let label = '', nearest = 43, far = 0, nearRadius = 0
       if (!pedestrian) {
         for (const s of nearby(x + fx * 19, z + fz * 19)) {
           if (!s.name || s.name === approach.name) continue
@@ -101,12 +107,27 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
           if (along < -2 || along > s.length + 2) continue
           const t = (s.x + along * s.dx - x) * fx + (s.z + along * s.dz - z) * fz
           if (t < -4 || t >= 43) continue
-          if (t < nearest) { nearest = t; label = s.name }
+          if (t < nearest) { nearest = t; label = s.name; nearRadius = s.radius }
           far = Math.max(far, t + s.radius)
         }
       }
       const start = signal ? (far ? far + 2.15 : 7.5) : -1.5
       const yaw = Math.atan2(-fx, -fz)
+      // Preserve the directed segment and painted line location for traffic.
+      // Some undivided crossings use a single node at the junction center.
+      const along = (x - approach.x) * approach.dx + (z - approach.z) * approach.dz
+      const setbackToLine = nearest <= 6 ? nearRadius - nearest + 3 : 2.3
+      // The two ends of a mid-block crossing can straddle a grid boundary.
+      // Resolve all approaches to a shared center before selecting a wave.
+      const ahead = far ? (nearest + far - nearRadius) / 2 : 12
+      const cx = x + fx * ahead, cz = z + fz * ahead
+      const junction = junctions.find(p => (cx - p.x) ** 2 + (cz - p.z) ** 2 < 28 ** 2)
+      if (signal && !junction) junctions.push({ x: cx, z: cz })
+      const control = signal ? {
+        road: approach.road, end: approach.end, direction: sign < 0 ? 1 : 0,
+        stopAt: (sign < 0 ? approach.length - along : along) - setbackToLine,
+        phase: signalPhase(junction?.z ?? cz, Math.abs(fz) > 0.7),
+      } : undefined
       // The base street texture omits the lane field on one-way roads. Use
       // their approach point to position a striped crossing on this carriageway.
       if (signal && approach.oneWay && approach.radius > 3.5 && (pedestrian || nearest > 6)) {
@@ -116,12 +137,19 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
           const d = distance(s, x, z)
           if (d < approach.radius + s.radius + 0.7) left = Math.max(left, d + s.radius)
         }
-        for (let u = approach.radius - 0.95; u > -left + 0.92; u -= 1.13) {
-          const px = x + rx * u, pz = z + rz * u
-          if (setback(px, pz) < -0.35) {
-            fixtures.push({ type: 'paint', x: px, z: pz, yaw, span: 0.45 })
+        const mid = (approach.radius - left) / 2
+        const mx = x + rx * mid, mz = z + rz * mid
+        if (!crossings.some(c => Math.hypot(mx - c.x, mz - c.z) < 3.8)) {
+          crossings.push({ x: mx, z: mz, rx, rz, reach: (approach.radius + left) / 2 })
+          for (let u = approach.radius - 0.95; u > -left + 0.92; u -= 1.13) {
+            const px = x + rx * u, pz = z + rz * u
+            if (setback(px, pz) < -0.35) {
+              fixtures.push({ type: 'paint', x: px, z: pz, yaw, span: 0.45 })
+            }
           }
         }
+        fixtures.push({ type: 'paint', x: x - fx * 2.3, z: z - fz * 2.3, yaw,
+          span: approach.radius * 2 - 1.44 })
       }
       outer: for (let n = 0; n <= 12; n += 1.5) {
         const d = start + (signal ? n : -n)
@@ -131,8 +159,8 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
           const pz = z + fz * d + rz * offset
           if (!free(px, pz) || setback(px, pz) > 4.7) continue
           const span = offset + (approach.oneWay ? approach.radius * 0.57 : -0.8)
-          add({ type: signal ? 'signal' : 'stop', x: px, z: pz, yaw, label,
-            span: Math.max(4.7, Math.min(17.8, span)) }, 3)
+          add({ type: signal ? 'signal' : 'stop', x: px, z: pz, yaw, label: pedestrian ? '' : label || undefined,
+            span: Math.max(4.7, Math.min(17.8, span)), approach: control }, 3)
           break outer
         }
       }
@@ -162,6 +190,14 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     const x = x10 / 10, z = z10 / 10
     if (free(x, z) && setback(x, z) < 6) add({ type: 'pole', x, z, yaw: 0 })
   }
+  for (const [x10, z10] of controls.hydrants) {
+    const x = x10 / 10, z = z10 / 10
+    if (!free(x, z, 0.45) || setback(x, z) > 7) continue
+    const road = nearby(x, z).reduce((a, b) =>
+      distance(a, x, z) - a.radius < distance(b, x, z) - b.radius ? a : b)
+    const sign = (x - road.x) * road.dz > (z - road.z) * road.dx ? -1 : 1
+    add({ type: 'hydrant', x, z, yaw: Math.atan2(road.dz * sign, -road.dx * sign) })
+  }
 
   // Inferred pay kiosks and curb stones. Skip junctions and leave short
   // breaks between pieces for driveway approaches and terrain changes.
@@ -177,7 +213,11 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
           const lanes = Math.round((s.radius - 1.12) / 1.68)
           const junction = nearby(cx, cz).some(other =>
             Math.abs(other.dx * dz - other.dz * dx) > 0.4 && distance(other, cx, cz) < other.radius + 10)
-          if (!junction) {
+          const crossing = crossings.some(c => {
+            const a = cx - c.x, b = cz - c.z
+            return Math.abs(a * c.rz - b * c.rx) < 5 && Math.abs(a * c.rx + b * c.rz) < c.reach + s.radius
+          })
+          if (!junction && !crossing) {
             for (let i = 1; i < lanes; i++) {
               const u = (i - lanes / 2) * 3.36
               fixtures.push({ type: 'paint', x: cx - dz * u, z: cz + dx * u, yaw, span: 0.14 })

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
+import { deltaCenter } from './delta'
 
 type District = {
   position:number[]
@@ -8,7 +9,7 @@ type District = {
   index:number[]
 }
 export type BuildingBounds = {
-  minX:number, maxX:number, minZ:number, maxZ:number, maxY:number
+  minX:number, maxX:number, minZ:number, maxZ:number, maxY:number, footprint?:T.Vector2[]
 }
 
 const palettes = [
@@ -23,12 +24,13 @@ const palettes = [
 
 // Tile window bays in local wall space instead of stretching one texture over
 // a block. UV.y is height in floors. UV.zw are total floor count and use class.
-function facadeMaterial() {
+function facadeMaterial(dusk:{value:number}) {
   const m = new T.MeshLambertMaterial({vertexColors:true})
   m.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute vec4 faceData; varying vec4 vFace;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=faceData;')
-    shader.fragmentShader = 'varying vec4 vFace;\n' + shader.fragmentShader.replace(
+    shader.uniforms.dusk=dusk
+    shader.vertexShader = 'attribute vec4 faceData; varying vec4 vFace; varying vec3 buildingPoint;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=faceData; buildingPoint=position;')
+    shader.fragmentShader = 'uniform float dusk; varying vec3 buildingPoint; varying vec4 vFace;\n' + shader.fragmentShader.replace(
       '#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       float useType = vFace.w;
@@ -40,6 +42,20 @@ function facadeMaterial() {
       float fade = 1. - smoothstep(.12,.37,aa.x+aa.y);
       float seed = fract(sin(dot(mod(id,vec2(100.)),vec2(17.155,72.137)))*4123.71);
       vec3 paint = diffuseColor.rgb;
+      // Use the viewing ray for recessed glazing and reflections. No extra
+      // passes per building, including at night.
+      vec3 ray=normalize(buildingPoint-cameraPosition);
+      vec3 wall=normalize(cross(dFdx(buildingPoint),dFdy(buildingPoint)));
+      vec3 mirrored=reflect(ray,wall);
+      float facing=max(.15,abs(dot(ray,wall)));
+      float raking=pow(1.-facing,3.);
+      float sheen=clamp(.27+mirrored.y*.74,.0,.8);
+      vec2 inset=vec2(dot(ray,vec3(wall.z,0.,-wall.x)),ray.y)/facing;
+      vec2 inside=st+clamp(inset,-2.,2.)*.047;
+      vec2 fine=uv*vec2(9.,29.);
+      fine.x+=mod(floor(fine.y),2.)*.5;
+      vec2 mortar=1.-smoothstep(vec2(.0),vec2(.047,.092),abs(fract(fine)-.5));
+      float brickFade=1.-smoothstep(.09,.46,aa.y*29.);
       if (useType > 4.5) {
         // Roof sheet seams
         paint *= 1. - fade*.19*step(.475,edge.y);
@@ -69,8 +85,38 @@ function facadeMaterial() {
           window += vec3(.038,.085,.105)*smoothstep(.27,.8,elevation);
           window += .1*(smoothstep(.3,.34,st.y)-smoothstep(.4,.44,st.y))*fade;
         }
+        float glass=aperture*min(1.,1.-.94*min(1.,mullion)*fade);
+        if(!garage) {
+          // Lintels, side reveals and recessed blinds behind the outer pane.
+          vec2 lining=smoothstep(size-.016-aa,size+aa,abs(inside-.5));
+          float reveal=max(lining.x,lining.y);
+          float shades=smoothstep(.68-seed*.37,.71-seed*.37,inside.y)*step(.45,seed);
+          float blind=shades*(.87+.13*step(.47,fract(inside.y*31.)));
+          window=mix(window*.71,vec3(.45,.416,.367),blind*fade*.41);
+          window*=1.-fade*reveal*.7;
+          vec3 reflection=mix(vec3(.02,.032,.046),vec3(.32,.515,.71),sheen);
+          float glow=pow(max(0.,dot(mirrored,vec3(-.539,.69,.482))),23.);
+          totalEmissiveRadiance+=glass*(reflection*(.17+.38*raking)+glow*vec3(.45,.32,.24))*(1.-.88*dusk);
+          float lit=step(tower?.63:.56,seed)*dusk*glass;
+          vec3 warm=mix(vec3(.82,.44,.167),vec3(.87,.737,.482),fract(seed*68.));
+          totalEmissiveRadiance+=warm*lit*(.4+.6*inside.y)*(1.-reveal*.89*fade)*(1.-.7*blind);
+        }
+        if(house||useType>3.5){
+          float joint=.06*min(1.,mortar.x+mortar.y);
+          paint*=1.-joint*brickFade;
+          paint*=1.-.093*brickFade*step(.93,fract(sin(dot(floor(fine),vec2(22.,5.8)))*345.));
+        }
         float row = smoothstep(.472-aa.y,.494+aa.y,edge.y);
         paint *= 1.-fade*(row*.27 + .15*step(.95,fract(uv.y*(house ? 18. : 5.))));
+        // Shadow under the sill and weather streaks below the jambs.
+        float below=size.y+st.y-.5;
+        float recess=1.-smoothstep(.0,.052+aa.y,abs(below+.04));
+        paint*=1.-fade*(1.-smoothstep(size.x,size.x+.046,edge.x))*.39*recess;
+        if(!house&&!garage&&!tower) {
+          float seam=1.-smoothstep(.48,.5,abs(fract(uv.x*2.)-.5));
+          paint*=.91+.09*seam;
+          paint*=1.-.28*step(.965,fract(uv.y*5.))*fade;
+        }
         paint = mix(paint,house ? vec3(.64,.609,.56) : vec3(.08,.08,.076),frame);
         paint = mix(paint,window,aperture);
         if (id.x==1. && uv.y<.71 && uv.y>-.08 && house && edge.x<.181) {
@@ -189,7 +235,8 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   group.name = 'OSM · Capitol Hill and downtown'
   const obstacles: BuildingBounds[] = []
   const tiles = new Map<number,District>()
-  const material = facadeMaterial()
+  const dusk={value:0}
+  const material = facadeMaterial(dusk)
   let randomState = 0x5fd1205
   const random = () => ((randomState = (Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296)
   const tint = (k:number) => palettes[k][Math.floor(random()*palettes[k].length)]
@@ -210,6 +257,12 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     if (pts.length<3) continue
     if (!T.ShapeUtils.isClockWise(pts)) pts.reverse()
     const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2
+    // Recognize the surveyed arena by envelope, independent of feature order.
+    if (Math.abs(cx+1083.65)<4 && Math.abs(cz-1013.2)<4 &&
+        Math.abs(maxX-minX-170.3)<5 && Math.abs(maxZ-minZ-169)<5) {
+      group.add(deltaCenter(heightAt,pts,obstacles,features,dusk))
+      continue
+    }
     const tile = Math.floor(cx/768) + 32*Math.floor(cz/768)
     let batch = tiles.get(tile)
     if(!batch) {
@@ -244,7 +297,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     else roof(batch,pts,eaves,cap,rise)
     if(partBases[offset]) continue
     if(minX<0 && maxX>-485 && minZ<1135 && maxZ>902) shopBounds(pts,minZ,maxZ,top,obstacles)
-    else obstacles.push({minX,maxX,minZ,maxZ,maxY:top})
+    else obstacles.push({minX,maxX,minZ,maxZ,maxY:top,footprint:pts})
   }
 
   for(const tile of tiles.values()) {
@@ -260,5 +313,5 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     buildings.receiveShadow=true
     group.add(buildings)
   }
-  return { group, obstacles }
+  return { group, obstacles, dusk }
 }

@@ -78,3 +78,16 @@ code is offered under [MIT](LICENSE).
 - [Asphalt 04](https://polyhaven.com/a/asphalt_04) by Poly Haven is a CC0 road
   surface texture, converted to WebP. See [driver credits](public/game/CREDITS.md)
   for the original rigged avatar and its CC0 data sources.
+
+## Delta Center and sport exhibitions
+
+See the [arena data notes](public/geo/README.md#delta-center) for the
+exterior footprint, lidar and architectural references. The
+[venue](https://www.deltacenter.com/contact/) is on West South Temple.
+The court and rink use dimensions from
+[NBA Rule 1](https://official.nba.com/rule-no-1-court-dimensions-equipment/)
+and the [NHL rulebook](https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf#page=5).
+The seating bowl, scoreboards, lighting, jerseys, geometric graphics,
+spectators and animated exhibitions are original approximations.
+Team and venue names identify the location and sport. The project is
+independent and unaffiliated with the teams or leagues.

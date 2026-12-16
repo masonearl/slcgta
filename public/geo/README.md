@@ -1,6 +1,6 @@
 # Salt Lake City geographic data
 
-This folder contains the offline data for the Capitol Hill district. The assets are distributed separately from the MIT-licensed game code. Source data was retrieved on December 16, 2026.
+This folder contains the offline data for Capitol Hill and downtown Salt Lake City. The assets are distributed separately from the MIT-licensed game code. Source data was retrieved on December 16, 2026.
 
 ## Credits and reuse
 
@@ -32,8 +32,22 @@ The origin is the Capitol dome at 40.77743235° N, 111.88821725° W. X increases
 - `roads` stores flattened X and Z polylines. The matching `roadNames` and `roadRadii` arrays carry labels and approximate half-widths in meters. A negative radius identifies one-way travel along the line. `trees` holds surveyed or mapped OSM tree locations. `streetTrees` and `lamps` are inferred placements. Lamp entries contain X, Z, then a horizontal unit direction scaled by 100.
 - `streets.png` stores distance fields in RGB for pavement edges, the two-way centerline and intersection setbacks. `shadows.webp` adds soft ground contact beneath buildings and trees. Both cover the central grid. `valley.jpg` covers 49.152 km square around the origin at 24 m per texel. `ranges.webp` covers 73.728 km square and encodes an illustrative land-cover tint and hillshade derived from the DEM.
 
+## Downtown and City Creek Center
+
+Four additional OpenStreetMap API extracts cover longitude −111.900 to −111.877 and latitude 40.748 to 40.780. The baker uses selected building relations and 352 mapped parts of 87 structures for details such as stepped towers. In `slc.json`, `buildingParts` lists building indices. The optional `partBases` and `wallColors` tables give the base height in meters and facade color by index. Each entry in `shops` records a mapped name, X and Z in meters, and a floor index defaulting to zero.
+
+The coordinates embedded in [the mall model](../../src/city/creek.ts) also derive from OpenStreetMap contributors under ODbL 1.0, including the [Main Street crossing](https://www.openstreetmap.org/way/425370854), [tracks](https://www.openstreetmap.org/way/106345198) and [platform](https://www.openstreetmap.org/way/254605316). The [merchant manual](https://mallmaverick.imgix.net/web/property_managers/1/properties/709/all/20250625211837/CCC_Merchant_Manual_June_2025.pdf#page=39) and [roof project profile](https://www.tnemec.com/documents/1351/PP_City_Creek_Center_Profile.pdf) informed the original canopy and storefront design.
+
+The center has playable outdoor passages, a simplified food court and a raised crossing. The ramps, bridge elevation, creek, store displays and sign placements are game approximations. Upper galleries are scenery. Stores have no playable interiors. Mapped tenant names can be out of date. Rebuilding the database refreshes shop nodes but leaves the hand-modeled paths and crossing in place.
+
+## Delta Center
+
+The [arena exterior](../../src/city/delta.ts) follows the diagonally oriented outline of [OSM way 23335190](https://www.openstreetmap.org/way/23335190). The Northeast plaza canopy, front wall and roof heights were estimated from first returns in USGS lidar tile 12TVL2413. The game moves the front collision boundary inward from the mapped overhang so visitors can walk under the canopy to the main doors.
+
+Visual references include Wikimedia Commons photographs of the [plaza and roof](https://commons.wikimedia.org/wiki/File:Delta_Center_with_Arena_Station.jpg), [entrance glazing](https://commons.wikimedia.org/wiki/File:Delta_Ctr_4970.jpg), [west end](https://commons.wikimedia.org/wiki/File:Delta_Center_2023.jpg) and [earlier plaza layout](https://commons.wikimedia.org/wiki/File:Salt_Lake_City_-_Vivint_arena.jpg). The model uses original geometry and materials. No reference photographs are distributed. The letters, banners, displays and plaza ornament are original game designs. The model depicts the existing northeast entrance. [Visit Salt Lake describes the planned entrance changes](https://www.visitsaltlake.com/articles/post/delta-center-salt-lake-citys-home-for-the-jazz-and-mammoth/).
+
 ## Accuracy
 
-Road paint, sidewalks, street widths, gables, facade details, heights without survey or OSM coverage, and supplemental greenery are procedural. The baker filters very small structures, simplifies outlines and uses selected road classes. Most complex multipolygons, internal courtyards, bridges, tunnels and stacked roads are omitted or simplified. Collision uses axis-aligned building bounds.
+Road paint, sidewalks, street widths, gables, facade details, heights without survey or OSM coverage, and supplemental greenery are procedural. The baker filters very small structures, simplifies outlines and uses selected road classes. Most complex multipolygons, internal courtyards, bridges, tunnels and stacked roads are omitted or simplified. Collision uses simplified footprint polygons and narrow rectangular sections in City Creek Center.
 
 The lidar pass estimates heights from the 58th percentile of the one-meter surface above nearby classified ground, inside a slightly inset footprint. It rejects small samples and implausible values. Tree cover, later construction, steep lots and registration differences can still produce errors. These assets are intended for game rendering.

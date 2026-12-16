@@ -147,8 +147,13 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     const a=spans[i-1],b=spans[i],ya=bridge(a),yb=bridge(b)
     const width=2*halfWidth
     beam(stone,0xbeb3a0,[a,center],[b,center],ya-.19,yb-.19,.38,width)
+    // Narrow anti-slip joints and brass guide strips along both approaches.
+    for(let x=a+.63;x<b-.12;x+=i===2?1.8:.63) {
+      block(stone,0x887b68,x,bridge(x)+.015,center,.043,.021,width-.36)
+    }
     for(const s of [-1,1]) {
       const z=center+s*(halfWidth-.075)
+      beam(steel,0xb8a586,[a,z-s*.38],[b,z-s*.38],ya+.013,yb+.013,.018,.145)
       beam(steel,0x384348,[a,z],[b,z],ya-.32,yb-.32,.62,.23)
       beam(clear,0x8faeae,[a,z],[b,z],ya+.61,yb+.61,1.19,.08)
       beam(steel,0x546368,[a,z],[b,z],ya+1.20,yb+1.20,.09,.1)
@@ -242,6 +247,48 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
           box(steel,0xb7a784,s*.095,1.13,.73,.034,.69,.056)
           box(stone,tone,s*(w*.5-.13),tall*.5,.55,.27,tall,.4)
           box(glow,0xf0d69e,s*(w*.5-.14),2.91,.83,.095,.83,.126)
+          // Recessed display bays. Keep separate panes, merchandising shelves,
+          // objects and fitted lights so parallax survives at walking distance.
+          if(!court && wing>1.1) {
+            const finish= [0xaf9474,0xb4a189,0x796659,0xc8bda3][(i+level)%4]
+            const zoneW=wing*.94
+            const showcase=wing>2.1 && level===0 && !/Cafe|Ebar|Cheesecake|Brio|Subway|Dawgs|Bowls/.test(tenant)
+            box(stone,finish,u,.20,.809,zoneW,.34,.38)
+            box(stone,0x7d6758,u,2.82,.65,zoneW,.11,.28)
+            box(clear,0x6294aa,u,1.59,1.0,zoneW,2.96,.04)
+            if(showcase) {
+              const merchandise=[0xbb6948,0x647e92,0x3e424c,0xefe6cb,0x71605b,0x9f937c,0xc69c58,0xb2b8bd]
+              const stock=Math.max(2,Math.min(5,Math.round(wing/.7)))
+              for(let j=0;j<stock;j++) {
+                const center=u+((j+.5)/stock-.5)*zoneW
+                const col=merchandise[Math.floor(random()*merchandise.length)]
+                if((i+count)%3===1 || /Store|House|Gap|LOFT|Cotton/i.test(tenant)) {
+                  const tag=tenant==='Apple Store'
+                  box(stone,tag ? 0xe7e3d9 : finish,center,.61,.829,.45,.58,.28)
+                  if(tag) {
+                    box(steel,0xd8d6ce,center,1.1,.81,.42,.31,.04)
+                    box(pane,0x236a86,center,1.1,.84,.39,.27,.025)
+                    box(steel,0xb1b6bd,center,.96,.81,.04,.16,.065)
+                  } else {
+                    box(stone,col,center,1.35,.814,.403,.69,.206)
+                    box(stone,col,center,1.62,.817,.58,.21,.213)
+                    box(stone,0xd1b898,center,1.78,.812,.146,.18,.148)
+                  }
+                } else {
+                  for(let row=0;row<3;row++) {
+                    const y=.58+row*.52
+                    const shade=merchandise[(j+row+i)%merchandise.length]
+                    box(stone,finish,center,y,.82,zoneW/stock,.049,.32)
+                    box(stone,shade,center,y+.17,.822,.32,.278,.193)
+                    box(steel,0xbaa484,center,y+.34,.83,.16,.088,.036)
+                  }
+                }
+              }
+            } else {
+              box(stone,finish,u,.79,.76,zoneW,.105,.32)
+              for(let j=-1;j<=1;j++) box(glow,0xd9a567,u+j*wing*.28,2.22,.81,.21,.16,.17)
+            }
+          }
           const columns=Math.max(1,Math.round(wing/1.52))
           for(let k=0;k<columns;k++) {
             const center=u+((k+.5)/columns-.5)*wing
@@ -261,7 +308,18 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
         if(court) {
           box(stone,0xa0927f,0,.52,.82,w-.65,1.0,.87)
           box(stone,0x383330,0,1.066,.84,w-.43,.13,1.05)
-          for(const s of [-1,1]) box(glow,0xfbcfa0,s*w*.24,2.5,.71,w*.36,.64,.07)
+          const cuisines=[0xac4e37,0x5f803e,0x9a7355,0xbF8842,0x913e38]
+          for(let k=-1;k<=1;k++) {
+            const dx=k*w*.292
+            box(steel,0x141c1e,dx,2.51,.71,w*.285,.88,.079)
+            box(stone,cuisines[(i+count+1+k)%5],dx,2.84,.767,w*.27,.135,.043)
+            for(let line=0;line<4;line++) {
+              box(glow,0xe2cfab,dx-w*.042,2.66-line*.145,.768,w*(.121+random()*.05),.031,.027)
+              box(glow,0xecdaba,dx+w*.098,2.66-line*.145,.768,.19,.036,.027)
+            }
+            box(steel,0x7b8384,dx,1.17,1.06,.55,.132,.55)
+            box(stone,cuisines[(i+1+k)%5],dx,1.27,1.06,.39,.084,.31)
+          }
         }
         if(tenants.has(tenant)) {
           const size=Math.min(w-.65,Math.max(3.85,tenant.length*.47))
@@ -289,7 +347,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   run([-299,1039.9],[-263,1043.7],-1,['Tecovas','Walgreens'],['Vuori','Coach','böhme'])
   run([-397.4,1000],[-397.4,1022],-1,['Nordstrom'],['Nordstrom'])
   run([-383.9,1023],[-371,1038],-1,['Nordstrom Ebar','Loft'],['Pandora','Free People'])
-  run([-381,999],[-373,990],-1,['Louis Vuitton','Tiffany & Company'])
+  run([-381,999],[-373,990],1,['Louis Vuitton','Tiffany & Company'])
   run([-357,972],[-357,990],1,['LensCrafters','Swarovski'],['Hugo Boss'])
   run([-357,990],[-345,1005],1,['Sunglass Hut','Tumi'],["Arc'teryx",'Psycho Bunny'])
   run([-263,972],[-263,1025],-1,['H&M','FORM Spa Face and Body'])
@@ -305,7 +363,8 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   run([-121.8,1074],[-121.8,1114],1,['The Cheesecake Factory'])
   run([-97.8,972],[-23.2,972],1,['Costa Vida','Chick-fil-A','Kneaders Bakery & Cafe','Osaka Japan',"Jeeva's",'Popeyes',"McDonald's"],[],true)
   run([-95,987.5],[-24,987.5],-1,['Johnny Rockets','Subway','Shake Shack','Sbarro','Zimbu','Sal Y Limón'],[],true)
-  run([-89,1029],[-42,1029],1,['Vitality Bowls','Subway'])
+  run([-92,1039.3],[-72,1033.8],1,['Vitality Bowls'])
+  run([-67.5,1029],[-42,1029],1,['Subway'])
   for(let x=-95;x< -20;x+=5.5) {
     const floor=ground(x,980)
     block(steel,0x696562,x,floor+5.1,979.76,.16,.21,17.3)
@@ -343,7 +402,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       const dx=b.x-a.x,dz=b.z-a.z
       const inv=1/Math.hypot(dx,dz)
       const x=(a.x+b.x)/2,z=(a.z+b.z)/2
-      beam(channel,0x338c91,[a.x,a.z],[b.x,b.z],a.y+.12,b.y+.12,.10,width)
+      beam(channel,0x338c91,[a.x-dx*.063,a.z-dz*.063],[b.x+dx*.063,b.z+dz*.063],a.y+.12,b.y+.12,.10,width)
       for(const s of [-1,1]) {
         const edge=width*.5+random()*.13
         const u=x+dz*inv*edge*s,v=z-dx*inv*edge*s

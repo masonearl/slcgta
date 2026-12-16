@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {sprint} from './sprint'
+import {survey} from './survey'
 import {createStreetscape} from './city/streetscape'
 import {fetchDirectory,placeLabels} from './directory'
 import {createTraffic} from './game/traffic'
@@ -84,7 +86,7 @@ async function boot() {
   }
   const world:World={
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):city.heightAt(x,z),
-    walkHeightAt:(x,z,previousY)=>z>800?city.walkHeightAt(x,z,previousY):world.heightAt(x,z),
+    walkHeightAt:(x,z,previousY)=>z>800?city.walkHeightAt(x,z,previousY):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
       ...city.obstacles,...campus.obstacles,...street.obstacles,...fixtures,
       ...[-7,0,7].map(x=>({minX:x-1.1,maxX:x+1.1,minZ:59,maxZ:61,maxY:x===0?25:3.39})),
@@ -98,14 +100,18 @@ async function boot() {
     ]
   }
   const game=createGame(scene,camera,world,places[0])
-  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii)
+  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals)
+  traffic.setBarrierSolver(game.pushOut)
   const reflections=carReflections(renderer,scene,game)
-  const map=mapView(city.roads,city.roadNames,campus.paths,ortho.image as HTMLImageElement)
+  const map=mapView(city.roads,city.roadNames,city.roadRadii,campus.paths,ortho.image as HTMLImageElement)
+  const run=sprint(scene,city.heightAt,game)
+  const grid=survey(game,city,[capitol,campus.group,traffic.group,street.group])
   const ui=controls(game,map,i=>{
     light.setTime(i)
+    city.night(i===2)
     reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
-  },quality,points,labels.toggle)
+  },quality,points,labels.toggle,run,grid)
   let shock=0
   const shake=!matchMedia("(prefers-reduced-motion: reduce)").matches
   let lastTime=0, hudUpdate=-100, frames=0, elapsed=0
@@ -115,17 +121,18 @@ async function boot() {
     lastTime=now
     if(document.hidden)return
     ui.poll(dt)
+    if(ui.arena.render(renderer,dt))return
     if(!ui.paused()){
       // Limit each relative displacement to ~1.4 m. Fast crossings still
       // resolve even if the browser drops a frame or a tab resumes.
       const input=ui.input()
-      const count=game.state.mode==='drive'?Math.max(1,Math.ceil(dt*(game.state.speed+19)/1.4)):1
+      const count=game.state.mode==='drone'?1:Math.max(1,Math.ceil(dt*Math.max(30,(game.state.speed+35)/1.14)))
       input.lookX/=count;input.lookY/=count;input.zoom/=count
       let impact=0
       for(let i=0;i<count;i++){
-        const before=game.state.speed
         game.update(dt/count,input)
-        if(game.state.mode==='drive')impact=Math.max(impact,before-game.state.speed)
+        if(game.state.mode==='drive')impact=Math.max(impact,game.state.impact)
+        street.update(dt/count)
         const hit=traffic.update(dt/count,game.state)
         if(hit){
           game.applyImpact(hit.spin)
@@ -141,11 +148,13 @@ async function boot() {
         camera.position.y+=shock*.145*Math.sin(now*.067)
         shock*=Math.exp(-8*dt)
       }
+      run.tick(dt)
       light.update(camera,game.state.position)
       if(now-hudUpdate>40) {
         hudUpdate=now
         ui.refresh(now)
-        labels.update(game.state.position,map.waypoint(),game.state.mode==='drone')
+        if(!grid.active)labels.update(game.state.position,map.waypoint(),game.state.mode==='drone')
+        document.getElementById('labels')!.style.visibility=grid.active?'hidden':''
       }
     }
     reflections.update(now,detail)

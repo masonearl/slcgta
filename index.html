@@ -34,6 +34,9 @@
             <button id="openMenu" title="Menu and controls (Esc)" aria-label="Menu and controls"><i data-lucide="menu"></i></button>
           </nav>
         </header>
+        <button id="doors" hidden><kbd id="doorKey">E</kbd> Delta Center · Game night</button>
+        <div id="surveyRibbon" hidden></div>
+        <aside id="race" hidden><div><b id="raceTitle"></b><strong id="raceTime"></strong><p id="raceDetail"></p></div><button id="cancelRace" aria-label="Dismiss sprint">×</button></aside>
         <div id="notice" role="status"></div>
         <div id="location">
           <button id="map" title="City map and fast travel (M)" aria-label="City map and fast travel">
@@ -42,6 +45,7 @@
           </button>
           <div class="district">
             <div id="waypoint"></div>
+            <div id="turn"></div>
             <h1 id="district">Capitol Hill</h1>
             <p><i data-lucide="map-pin"></i><span id="road">300 North</span></p>
           </div>
@@ -78,6 +82,10 @@
           <button id="return"><i data-lucide="rotate-ccw"></i>Respawn</button>
           <button id="view"><i data-lucide="camera"></i>Photo mode</button>
         </div>
+        <div class="row journeys">
+          <button id="startSprint" title="Start a timed run (J)">Capitol Sprint</button>
+          <button id="gameNight">Game night</button><button id="survey" title="Explore empty grid (G)">City grid</button>
+        </div>
         <h3>Controls</h3>
         <div class="guide">
           <div><span>Move</span><kbd>W A S D</kbd></div>
@@ -94,6 +102,8 @@
           <div><span>Respawn</span><kbd>R</kbd></div>
           <div><span>Hide interface</span><kbd>P</kbd></div>
           <div><span>Sound</span><kbd>N</kbd></div>
+          <div>Capitol Sprint <kbd>J</kbd></div><div>City grid <kbd>G</kbd></div>
+          <div>Arena doors <kbd>E</kbd></div><div>Change seat <kbd>C</kbd></div>
         </div>
         <details class="controllers"><summary>Xbox &amp; PS5 controls</summary>
           <p>Pair or plug in a controller, then press a button.</p>
@@ -104,7 +114,7 @@
             <div>Jump <kbd>X / □</kbd></div><div>Handbrake <kbd>RB / R1</kbd></div>
             <div>Drone <kbd>↑</kbd></div><div>Respawn <kbd>↓</kbd></div>
             <div>Horn <kbd>LS press</kbd></div><div>Center <kbd>RS press</kbd></div>
-          </div><p>View / Create opens the map. Menu / Options pauses. Use the D-pad, A / × to choose and B / ○ to go back.</p>
+          </div><p>View / Create opens the map. Menu / Options pauses. Use the D-pad, A / × to choose and B / ○ to go back. D-pad right opens the arena doors and changes seats.</p>
         </details>
         <h3>Customize</h3>
         <div class="row"><span>Place names · B</span><button id="names" aria-pressed="true">On</button></div>
@@ -120,13 +130,13 @@
       <div class="panel-title"><h2 id="map-title">Salt Lake City</h2><button id="layer">Aerial</button><button data-close aria-label="Close map"><i data-lucide="x"></i></button></div>
       <div class="map-grid">
         <div id="mapPane">
-          <div id="mapScale"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
+          <div id="mapScale"><button id="overview" aria-label="Show full map" title="Show full map">⛶</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
           <canvas id="atlas" width="1080" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
           </div>
         <section>
           <input id="find" type="search" placeholder="Find a place or address" aria-label="Find a place or address"/>
           <select id="filter" aria-label="Place category"><option value="">Fast travel &amp; all places</option><option>City Creek</option><option>Dining</option><option>Cafés</option><option>Bars</option><option>Shops</option><option>Buildings</option><option>Landmarks</option><option>Parks</option><option>Hotels</option></select>
-          <h3 id="resultTitle">Fast travel</h3>
+          <div class="results-heading"><h3 id="resultTitle">Fast travel</h3><button id="quick" hidden>Fast travel</button></div>
           <div id="matches" hidden></div>
           <div id="stops"></div>
           <p id="pinText">Select a spot on the map to set a waypoint.</p>
@@ -134,6 +144,25 @@
         </section>
       </div>
       <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USDA NAIP · July 2024</span></footer>
+    </dialog>
+    <dialog id="tickets" aria-labelledby="venue-title">
+      <div class="panel-title"><h2 id="venue-title">Delta Center</h2>
+        <button id="closeTickets" aria-label="Back to the city"><i data-lucide="x"></i></button>
+      </div>
+      <div class="ticket-body">
+        <h3>Game night</h3>
+        <button id="jazz"><span>Utah Jazz</span> Basketball <b>›</b></button>
+        <button id="mammoth"><span>Utah Mammoth</span> Hockey <b>›</b></button>
+        <p id="venueStatus" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="arenaHud" aria-label="Delta Center exhibition">
+      <div class="scoreboard"><span id="team"></span><strong id="venueScore"></strong><span>Visitors</span><time id="venueClock"></time></div>
+      <div class="seatbar">
+        <small>Delta Center · Exhibition</small>
+        <button id="seat" title="Change seat (C)">Change seat</button>
+        <button id="exitArena" title="Leave arena (Esc)">Exit</button>
+      </div>
     </dialog>
     <noscript>This game requires JavaScript and WebGL 2.</noscript>
     <script type="module" src="/src/main.ts"></script>

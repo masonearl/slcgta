@@ -11,6 +11,7 @@ export const times = [
 export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer) {
   sky.colorSpace=T.SRGBColorSpace
   sky.mapping=T.EquirectangularReflectionMapping
+  sky.wrapS=T.RepeatWrapping
   // Keep a small specular probe, using the full-size image on the dome.
   const probe = new T.PMREMGenerator(renderer)
   const preview=document.createElement('canvas')
@@ -48,7 +49,11 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
       float lon=atan(d.z,d.x);
       float lat=asin(max(0.,d.y));
       vec2 st=vec2(fract((lon-atan(lightDir.z,lightDir.x))*.15915494+.875),.524+lat*.298);
-      vec3 tex=texture2D(sky,st).rgb;
+      // Longitude wraps around at the dome seam. Sampling with wrapped UV
+      // gradients avoids bright/dark dotted lines from the coarsest mip.
+      vec2 ux=dFdx(st),uy=dFdy(st);
+      ux.x-=floor(ux.x+.5);uy.x-=floor(uy.x+.5);
+      vec3 tex=textureGrad(sky,st,ux,uy).rgb;
       vec3 clouds=pow(tex,vec3(1.27,1.09,1.0))*vec3(.86,1.02,1.16);
       vec3 outColor=mix(horizon,clouds*tint,smoothstep(-.02,.28,lat));
       outColor+=pow(max(dot(d,lightDir),0.),48.)*vec3(.65,.45,.21);

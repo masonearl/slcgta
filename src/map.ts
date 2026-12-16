@@ -1,10 +1,11 @@
+import {directions} from './routes'
 import type {Destination} from './directory'
 type Position={x:number,z:number}
 export const places = [
   {title:'Utah State Capitol',x:1.5,z:191,yaw:-.305,cameraYaw:-.008},
   {title:'City Creek Center',x:-9,z:1040,yaw:-Math.PI*.5},
   {title:'Temple Square',x:-377,z:662,yaw:Math.PI*1.5},
-  {title:'Delta Center',x:-976,z:1063,yaw:Math.PI},
+  {title:'Delta Center',x:-991.5,z:920.7,yaw:-2.355},
   {title:'Pioneer Park',x:-962,z:1709,yaw:0},
   {title:'Washington Square',x:5,z:1982,yaw:0},
   {title:'The Avenues',x:520,z:257,yaw:Math.PI*.5}
@@ -23,7 +24,7 @@ export function area({x,z}:Position) {
   return 'Downtown'
 }
 
-export function mapView(roads:number[][][], names:string[], paths:number[][][], image:HTMLImageElement) {
+export function mapView(roads:number[][][], names:string[], radii:number[], paths:number[][][], image:HTMLImageElement) {
   const base=document.createElement('canvas')
   const small=document.querySelector<HTMLCanvasElement>('#radar')!
   const full=document.querySelector<HTMLCanvasElement>('#atlas')!
@@ -90,6 +91,36 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     return name || (Math.abs(p.x)<150&&p.z<155&&p.z>-150?'Utah State Capitol':'Salt Lake City')
   }
   let pin:(Position & Partial<Destination>)|undefined
+  const route=directions(roads,names,radii)
+  let journey:ReturnType<typeof route>,lastPin:typeof pin,origin={x:Infinity,z:Infinity}
+  function guide(p:Position,drive=true){
+    if(!drive||!pin)return
+    if(lastPin!==pin||Math.hypot(p.x-origin.x,p.z-origin.z)>4){
+      lastPin=pin;origin={x:p.x,z:p.z}
+      journey=route(p,pin)
+    }
+    return journey
+  }
+  function roadLine(g:CanvasRenderingContext2D,p:Position,dest:Position,x:(v:number)=>number,y:(v:number)=>number,
+    path?:Position[]){
+    g.save()
+    g.lineCap='round'
+    g.lineJoin='round'
+    g.strokeStyle='#ffdb52'
+    const connector=(a:Position,b:Position)=>{
+      g.lineWidth=3;g.setLineDash([5,7]);g.beginPath()
+      g.moveTo(x(a.x),y(a.z));g.lineTo(x(b.x),y(b.z));g.stroke()
+    }
+    if(path?.length){
+      g.beginPath()
+      for(const point of path)g.lineTo(x(point.x),y(point.z))
+      g.lineWidth=12;g.strokeStyle='#181e25';g.stroke()
+      g.lineWidth=7;g.strokeStyle='#ffdb52';g.stroke()
+      connector(p,path[0])
+      connector(path[path.length-1],dest)
+    }else connector(p,dest)
+    g.restore()
+  }
   let zoom=1
   let center={x:0,z:768}
   const canvasPoint=(event:MouseEvent)=>{
@@ -131,7 +162,7 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     g.beginPath();g.arc(x,y,r,0,Math.PI*2)
     g.fillStyle=color;g.fill();g.lineWidth=r*.35;g.strokeStyle='#191e24';g.stroke()
   }
-  function drawSmall(p:Position,yaw:number,bearing:number,car?:Position) {
+  function drawSmall(p:Position,yaw:number,bearing:number,car?:Position,gate?:Position,driving=true) {
     const g=small.getContext('2d')!
     const rad=small.width/2, zoom=rad/276
     g.fillStyle='#1d252d';g.fillRect(0,0,rad*2,rad*2)
@@ -140,11 +171,11 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     g.rotate(-bearing)
     g.drawImage(base,(extent.left-p.x)*zoom,(extent.top-p.z)*zoom,extent.width*zoom,extent.height*zoom)
     if(car) marker(g,(car.x-p.x)*zoom,(car.z-p.z)*zoom,10,'#fc7842')
-    if(pin){
-      const dx=pin.x-p.x,dz=pin.z-p.z
+    const dest=gate??pin
+    if(dest){
+      const dx=dest.x-p.x,dz=dest.z-p.z
       const f=Math.min(zoom,(rad-18)/Math.hypot(dx,dz))
-      g.setLineDash([6,6]);g.strokeStyle='#f9d258';g.lineWidth=3
-      g.beginPath();g.moveTo(0,0);g.lineTo(dx*f,dz*f);g.stroke();g.setLineDash([])
+      roadLine(g,p,dest,v=>(v-p.x)*zoom,v=>(v-p.z)*zoom,gate?undefined:guide(p,driving)?.points)
       marker(g,dx*f,dz*f,11,'#ffda56')
     }
     g.restore()
@@ -154,19 +185,20 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     marker(g,x,y,20,'#15191e')
     g.fillStyle='white';g.font='700 24px Barlow';g.textAlign='center';g.textBaseline='middle';g.fillText('N',x,y)
   }
-  function drawLarge(p:Position,yaw:number) {
+  function drawLarge(p:Position,yaw:number,driving=true) {
     const g=full.getContext('2d')!
     const w=full.width,h=full.height
     const x=(v:number)=>(v-center.x)/extent.width*w*zoom+w/2
     const y=(v:number)=>(v-center.z)/extent.height*h*zoom+h/2
     g.drawImage(aerial?image:base,x(extent.left),y(extent.top),w*zoom,h*zoom)
     if(aerial){g.fillStyle='#050d1844';g.fillRect(0,0,w,h)}
+    if(pin)roadLine(g,p,pin,x,y,guide(p,driving)?.points)
     g.textBaseline='middle';g.lineJoin='round'
     function label(txt:string,px:number,py:number,vertical=false,large=false){
       g.save();g.translate(px,py)
       if(vertical)g.rotate(-Math.PI/2)
       g.textAlign='center';g.lineWidth=5;g.strokeStyle='#10151a'
-      g.font=large?'700 25px Barlow':'600 21px Barlow'
+      g.font=large?'700 27px Barlow':'600 23px Barlow'
       g.fillStyle=large?'#ffffff':'#d6dce0'
       g.strokeText(txt,0,0);g.fillText(txt,0,0)
       g.restore()
@@ -182,7 +214,7 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
       const cross=j===0?'South Temple':j===-1?'North Temple':Math.abs(j)*100+(north?' N':' S')
       const bottom=Math.min(h-75,y(2750))
       if(bottom>y(850)&&col>0&&col<w)label(street,col,bottom,true)
-      if(row>0&&row<h&&row<y(3100)&&j>=-3&&x(-90)>0)label(cross,Math.max(105,x(-1450)),row)
+      if(row>0&&row<h&&row<y(3100)&&j>=-3&&x(-90)>0&&(!pin||Math.abs(row-y(pin.z)+49)>52||x(pin.x)>385))label(cross,Math.max(105,x(-1450)),row)
     }
     if(zoom>=1.7){
       const sorted=segments.filter(s=>Math.abs(x(s.x)-w/2)<w*.65&&Math.abs(y(s.z)-h/2)<h*.65)
@@ -198,6 +230,7 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
       }
     }
     for(const place of places) {
+      if(pin?.name===place.title)continue
       const left=x(place.x),top=y(place.z)
       marker(g,left,top,9,'white')
 
@@ -207,10 +240,12 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     }
     if(pin){
       const a=x(pin.x),b=y(pin.z)
-      g.save();g.strokeStyle='#ffda56';g.lineWidth=4;g.setLineDash([10,10]);g.beginPath()
-      g.moveTo(x(p.x),y(p.z));g.lineTo(a,b);g.stroke();g.restore()
       marker(g,a,b,13,'#ffda56')
-      if(pin.name)label(pin.name,a,b-35,false,true)
+      if(pin.name){
+        g.font='700 27px Barlow'
+        const half=g.measureText(pin.name).width/2+12
+        label(pin.name,Math.max(half,Math.min(w-half,a)),b<70?b+48:b-49,false,true)
+      }
     }
     player(g,x(p.x),y(p.z),yaw,21)
   }
@@ -244,8 +279,9 @@ export function mapView(roads:number[][][], names:string[], paths:number[][][], 
     document.querySelector<HTMLButtonElement>('#zoomOut')!.onclick=()=>{frame(center,zoom/1.75);redraw()}
   }
   return {
-    drawSmall,drawLarge,street,install,
+    drawSmall,drawLarge,street,install,guide,
     choose(p:Destination){pin=p;frame(p,5)},
+    overview(){frame({x:0,z:768},1)},
     toggle(){aerial=!aerial;return aerial},
     waypoint(){return pin},
     clear(){pin=undefined;frame({x:0,z:768},1)},

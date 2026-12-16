@@ -42,11 +42,12 @@ export function controller(actions:Record<string,()=>void>,notice:(s:string)=>vo
     input.jump=!!buttons[2];input.sprint=!!buttons[0];input.horn=!!buttons[10]
     const popup=document.querySelector<HTMLDialogElement>('dialog[open]')
     if(popup){
-      const all=Array.from(popup.querySelectorAll<HTMLElement>('button:not(:disabled),select,a')).filter(b=>b.offsetWidth)
+      const all=Array.from(popup.querySelectorAll<HTMLElement>('button:not(:disabled),select,a,summary')).filter(b=>b.offsetWidth)
       const i=all.indexOf(document.activeElement as HTMLElement)
       const delta=(pressed(12)||pressed(14))?-1:(pressed(13)||pressed(15))?1:0
       const focus=all[i]
-      if(pressed(1)||pressed(9)||pressed(8))popup.dispatchEvent(new Event('cancel',{cancelable:true}))
+      if(popup.id==='arenaHud'&&(pressed(15)||pressed(3)))actions.seat()
+      else if(pressed(1)||pressed(9)||pressed(8))popup.dispatchEvent(new Event('cancel',{cancelable:true}))
       else if(delta&&all.length)all[(i+delta+all.length)%all.length].focus()
       else if(pressed(0)&&focus){
         if(focus instanceof HTMLSelectElement){

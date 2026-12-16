@@ -11,7 +11,7 @@ export const crossing: Rect = [930, 6, 220, 220]
 export const width = 2048
 export const height = 1024
 
-export function signAtlas() {
+export function signAtlas(aspects: Float32Array) {
   const sheet = document.createElement('canvas')
   sheet.width = width
   sheet.height = height
@@ -109,19 +109,13 @@ export function signAtlas() {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const material = new T.MeshBasicMaterial({ map, alphaTest: 0.52, toneMapped: false })
-  const clock = { value: 0 }
   material.onBeforeCompile = shader => {
-    shader.uniforms.cycleTime = clock
-    shader.vertexShader = 'attribute float phase; uniform float cycleTime;\n' + shader.vertexShader
+    shader.uniforms.signalAspect = { value: aspects }
+    shader.vertexShader = `attribute float phase; uniform float signalAspect[${aspects.length}];\n` + shader.vertexShader
       .replace('#include <uv_vertex>', `
         #include <uv_vertex>
-        if(phase > 0.) {
-          float t = mod(cycleTime + (phase > 1.5 ? 17. : 0.), 34.);
-          float lamp = t < 13. ? 2. : (t < 16. ? 1. : 0.);
-          vMapUv.x += lamp * 94. / 2048.;
-        }
+        vMapUv.x += signalAspect[int(phase)] * 94. / 2048.;
       `)
   }
-  material.onBeforeRender = () => { clock.value = (performance.now() * 0.001) % 34 }
   return { material, street }
 }

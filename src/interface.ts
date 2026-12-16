@@ -6,7 +6,10 @@ import type {createGame, GameInput} from './game'
 import {times} from './lighting'
 import {places,area,type mapView} from './map'
 import {searchPanel,type Destination} from './directory'
+import type {sprint} from './sprint'
+import type {survey} from './survey'
 import {controller} from './controller'
+import {venue} from './venue'
 import {audio} from './sound'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -45,7 +48,7 @@ function compass(yaw:number,pin:number|undefined) {
 }
 
 type Game=ReturnType<typeof createGame>
-export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean){
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>){
   createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
   const sound=audio()
   const state=game.state
@@ -54,7 +57,8 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   const atlas=el<HTMLDialogElement>('cityMap')
   const hud=el('hud')
   const pad=el('pad')
-  const paused=()=>menu.open||atlas.open||document.hidden
+  const arena=venue(game,resume,sound.crowd)
+  const paused=()=>arena.paused||menu.open||atlas.open||document.hidden
   let currentTime=0, mode='',soundOn=false
   let toastTimer=0,previousRoad=-1
   let pointer=-1,stick=-1,stickX=0,stickY=0,lookX=0,lookY=0,zoom=0,startX=0,startY=0
@@ -81,11 +85,12 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   function renderMap() {
     const dest=map.waypoint()
+    const track=map.guide(state.position,state.mode==='drive')
     el('clearPin').hidden=el('navigate').hidden=!dest
     el('pinText').textContent=dest?
-      (dest.name||'Waypoint')+' · '+distance(Math.hypot(dest.x-state.position.x,dest.z-state.position.z))+' away · '+gps(40.77743235-dest.z/111049.61)+'° N, '+gps(111.88821725-dest.x/84417.566)+'° W':
+      (dest.name||'Waypoint')+' · '+distance(track?.length??Math.hypot(dest.x-state.position.x,dest.z-state.position.z))+(track?' by road · ':' away · ')+gps(40.77743235-dest.z/111049.61)+'° N, '+gps(111.88821725-dest.x/84417.566)+'° W':
       'Select a spot on the map to set a waypoint.'
-    map.drawLarge(state.position,state.yaw)
+    map.drawLarge(state.position,state.yaw,state.mode==='drive')
   }
   function openMap() {
     if(atlas.open){resume();return}
@@ -113,6 +118,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     b.title=(soundOn?'Mute':'Enable')+' sound (N)'
   }
   function reset(){
+    run.cancel();grid.leave()
     game.reset()
     resume();say('Vehicle respawned')
   }
@@ -139,6 +145,25 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       if(e.target===popup&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))resume()
     }
   }
+  const toggleSurvey=()=>{
+    run.cancel()
+    grid.toggle(map.waypoint()??state.position)
+    resume()
+  }
+  const toggleRace=()=>{
+    grid.leave()
+    if(run.target)run.cancel()
+    else{map.clear();run.start()}
+    resume()
+  }
+  button('gameNight').onclick=()=>{
+    grid.leave();run.cancel();map.clear()
+    if(!arena.nearby())game.reset(places.find(p=>p.title==='Delta Center'))
+    arena.open()
+  }
+  button('survey').onclick=toggleSurvey
+  button('startSprint').onclick=toggleRace
+  button('cancelRace').onclick=run.cancel
   button('openMenu').onclick=openMenu
   button('time').onclick=()=>time((currentTime+1)%times.length)
   button('sound').onclick=toggleAudio
@@ -150,6 +175,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     button('layer').textContent=map.toggle()?'Streets':'Aerial'
     renderMap()
   }
+  button('overview').onclick=()=>{map.overview();renderMap()}
   map.install(renderMap)
   const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()})
   button('navigate').onclick=()=>{resume();say(map.waypoint()?.name||'Waypoint set')}
@@ -172,7 +198,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const b=document.createElement('button')
     b.append(createElement(MapPin),place.title)
     b.onclick=()=>{
-      map.clear();game.reset(place);resume()
+      grid.leave();run.cancel();map.clear();game.reset(place);resume()
       say(place.title)
     }
     el('stops').append(b)
@@ -195,15 +221,20 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
-    fly:()=>game.toggleDrone(),reset,lights:headlights,action:openMap,
+    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>arena.nearby()?arena.open():openMap,seat:arena.change,
     horn:()=>{if(!soundOn)toggleAudio()}
   },say)
   const commands:Record<string,()=>void>={
-    KeyB:toggleNames,KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
+    KeyG:toggleSurvey,KeyJ:toggleRace,KeyB:toggleNames,KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
     KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(arena.paused){
+      if(e.code==='KeyC'&&!e.repeat)arena.change()
+      if(e.code==='KeyN'&&!e.repeat)toggleAudio()
+      return
+    }
     if(e.code==='Escape'){
       if(photo)capture()
       else if(!paused()){e.preventDefault();openMenu()}
@@ -215,6 +246,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
     if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
+    if(e.code==='KeyE'&&arena.nearby()&&!photo){arena.open();return}
     if(e.code==='KeyH'&&!soundOn)toggleAudio()
     keys.add(e.code)
     commands[e.code]?.()
@@ -299,16 +331,20 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     return result
   }
   function refresh(now:number) {
+    grid.refresh()
+    arena.refresh(padControl.connected)
     if(mode!==state.mode+String(padControl.connected))modes()
     if(photo)return
     const {position:p,speed,yaw,cameraYaw}=state
     const pin=map.waypoint()
     const d=pin?Math.hypot(pin.x-p.x,pin.z-p.z):0
-    if(pin&&d<10){say('Waypoint reached');map.clear()}
+    if(pin&&d<10&&!grid.active){say('Waypoint reached');map.clear()}
     if(now>previousRoad+300||previousRoad<0){
       el('district').textContent=area(p)
       el('road').textContent=map.street(p)
-      el('waypoint').textContent=pin?'◆ '+(pin.name?pin.name+' · ':'')+distance(d):''
+      const route=map.guide(p,state.mode==='drive')
+      el('waypoint').textContent=pin?'◆ '+(pin.name?pin.name+' · ':'')+distance(route?.length??d):''
+      el('turn').textContent=route?.turn??''
       previousRoad=now
     }
     const displaySpeed=Math.round(speed*2.23694)
@@ -316,9 +352,10 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     el('gear').textContent=state.reverse?'R':'D'
     const level=displaySpeed?2+18*(speed%14)/14:2
     bars.forEach((item,i)=>item.classList.toggle('on',i<level))
-    map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'?undefined:state.carPosition)
-    compass(cameraYaw,pin?Math.atan2(pin.x-p.x,p.z-pin.z):undefined)
+    map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'||grid.active?undefined:state.carPosition,run.target,state.mode==='drive')
+    const dest=run.target??pin
+    compass(cameraYaw,dest?Math.atan2(dest.x-p.x,p.z-dest.z):undefined)
   }
-  return {input,refresh,paused,poll:(dt:number)=>padControl.poll(dt,state.mode),
+  return {input,refresh,paused,arena,poll:(dt:number)=>padControl.poll(dt,state.mode),
     crash:(strength:number)=>{padControl.rumble(strength);sound.crash(strength)}}
 }

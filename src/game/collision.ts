@@ -6,6 +6,7 @@ export type Obstacle = {
   maxX: number
   maxZ: number
   maxY?: number
+  footprint?: T.Vector2[]
 }
 
 const cell = 48
@@ -31,15 +32,20 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
   const nearby = (p: T.Vector3) => grid.get(key(Math.floor(p.x / cell), Math.floor(p.z / cell))) ?? empty
   const clamp = T.MathUtils.clamp
 
+  let rebound = 0, impact = 0
   function contact(p: T.Vector3, velocity: T.Vector3, nx: number, nz: number, depth: number) {
     p.x += nx * depth
     p.z += nz * depth
     const inward = Math.min(0, velocity.x * nx + velocity.z * nz)
-    velocity.x -= nx * inward
-    velocity.z -= nz * inward
+    impact = Math.max(impact, -inward)
+    const impulse = inward * (inward < -2 ? 1 + rebound : 1)
+    velocity.x -= nx * impulse
+    velocity.z -= nz * impulse
   }
 
-  function pushOut(p: T.Vector3, velocity: T.Vector3, r: number, dx = 0, dz = 0) {
+  function pushOut(p: T.Vector3, velocity: T.Vector3, r: number, dx = 0, dz = 0, restitution = 0) {
+    rebound = restitution
+    impact = 0
     for (const b of nearby(p)) {
       if (b.maxY !== undefined && b.maxY < p.y) continue
       const x = p.x + dx, z = p.z + dz
@@ -47,6 +53,27 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
       const rz = z - clamp(z, b.minZ, b.maxZ)
       const d2 = rx * rx + rz * rz
       if (d2 >= r * r) continue
+      if (b.footprint) {
+        // The box above is only the broad phase. Resolve against the closest
+        // point on the actual wall, including angled lots and recessed doors.
+        const ring = b.footprint
+        let inside = false, nearest = Infinity, ax = 0, az = 0
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const a = ring[j], c = ring[i]
+          const ux = c.x - a.x, uz = c.y - a.y
+          if ((a.y > z) !== (c.y > z) && x < a.x + (z - a.y) * ux / uz) inside = !inside
+          const t = clamp(((x - a.x) * ux + (z - a.y) * uz) / (ux * ux + uz * uz || 1), 0, 1)
+          const qx = x - a.x - t * ux, qz = z - a.y - t * uz
+          const d = qx * qx + qz * qz
+          if (d < nearest) {nearest = d; ax = qx; az = qz}
+        }
+        if (!inside && nearest >= r * r) continue
+        const dist = Math.sqrt(nearest) * (inside ? -1 : 1)
+        if (Math.abs(dist) > 1e-7) {
+          contact(p, velocity, ax / dist, az / dist, r - dist)
+          continue
+        }
+      }
       if (d2 > 1e-9) {
         const d = Math.sqrt(d2)
         contact(p, velocity, rx / d, rz / d, r - d)
@@ -64,9 +91,10 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
     if (x > bounds.maxX - r) contact(p, velocity, -1, 0, x - bounds.maxX + r)
     if (z < bounds.minZ + r) contact(p, velocity, 0, 1, bounds.minZ + r - z)
     if (z > bounds.maxZ - r) contact(p, velocity, 0, -1, z - bounds.maxZ + r)
+    return impact
   }
 
-  // Test a horizontal boom against axis-aligned building footprints.
+  // Clip the camera boom at the first actual wall.
   function cameraDistance(p: T.Vector3, dx: number, dz: number, desired: number, height: number) {
     let length = desired
     for (const b of nearby(p)) {
@@ -76,7 +104,20 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
       const z1 = (b.minZ - .14 - p.z) * iz, z2 = (b.maxZ + .14 - p.z) * iz
       const near = Math.max(Math.min(x1, x2), Math.min(z1, z2))
       const far = Math.min(Math.max(x1, x2), Math.max(z1, z2))
-      if (near >= 0 && near <= far) length = Math.min(length, near)
+      if (far < 0 || near > length || near > far) continue
+      if (!b.footprint) {
+        if (near >= 0) length = Math.min(length, near)
+        continue
+      }
+      const ring = b.footprint
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[j], c = ring[i], u = c.x - a.x, v = c.y - a.y
+        const cross = dx * v - dz * u
+        if (Math.abs(cross) < 1e-8) continue
+        const x = a.x - p.x, z = a.y - p.z
+        const t = (x * v - z * u) / cross, f = (x * dz - z * dx) / cross
+        if (t > 0 && f >= 0 && f <= 1) length = Math.min(length, Math.max(0, t - .16))
+      }
     }
     return length
   }

@@ -18,11 +18,12 @@ export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice
   const list=document.querySelector<HTMLElement>('#matches')!
   const stops=document.querySelector<HTMLElement>('#stops')!
   const heading=document.querySelector<HTMLElement>('#resultTitle')!
-  const entries=data.map(place=>({place,text:clean([place.name,place.address,place.mall?'City Creek':''].join(' '))}))
+  const entries=data.map(place=>({place,text:clean([place.name,place.address,place.mall?'City Creek':'',place.name==='Delta Center'?'Utah Jazz Utah Mammoth basketball hockey':''].join(' '))}))
   function results(){
     const terms=search.value.split(/\s+/).map(clean).filter(Boolean)
     const group=category.value
     const quick=!terms.length&&!group
+    document.getElementById('quick')!.hidden=quick
     list.hidden=quick
     stops.hidden=!quick
     if(quick){heading.textContent='Fast travel';return}
@@ -48,6 +49,11 @@ export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice
       list.append(b)
     }
     list.scrollTop=0
+  }
+  document.getElementById('quick')!.onclick=()=>{
+    search.value=category.value=''
+    results()
+    stops.querySelector('button')?.focus()
   }
   search.oninput=category.onchange=results
   return results
@@ -97,7 +103,7 @@ export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground
       const target=d===selected
       const dist=Math.hypot(d.x-pos.x,d.z-pos.z)
       if(!target&&dist>(large?drone?450:155:drone?128:62))continue
-      if(!target&&(dist<6||d.name==='State of Utah'))continue
+      if(!target&&(dist<6||d.name==='State of Utah'||d.name==='Delta Center'&&dist<125&&!drone))continue
       v.set(d.x,y,d.z).project(camera)
       if(v.z>1||v.z<0||Math.abs(v.x)>.91||v.y>.7||v.y<-.3)continue
       const xx=(1+v.x)*w*.5,yy=(1-v.y)*h*.5

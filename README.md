@@ -10,8 +10,27 @@ with aerial photography, set a waypoint, or jump to another part of the city.
 This is a first playable district. The driving area spans roughly 4.2 × 4.7 km.
 The Capitol has a custom exterior. Surrounding buildings use geographic outlines,
 lidar-derived, estimated or tagged heights and procedural façades. Terrain is sampled and the
-Capitol terrace is leveled for gameplay. Traffic uses arcade collision physics. Most interiors,
+Capitol terrace is leveled for gameplay. Most interiors,
 multiplayer and the rest of the metro area remain future work.
+
+## Things to try
+
+- Press **M** to find City Creek Center. Exit the car with **F**, walk through
+  the shopping passages and visit the food court or cross Main Street on
+  the skybridge. Shops, exhibits and upper floors are scenery.
+- Find a restaurant or building on the map and select **Navigate**.
+  The yellow driving route uses mapped streets and one-way directions.
+  A dashed connector shows the remaining distance off the road. It can cross
+  buildings. This is game guidance only.
+- Take the **Capitol Sprint** down State Street and west on South Temple.
+  Pass eight gates on the way to Delta Center. The clock starts on movement.
+  Best times stay in your browser.
+- At the **Delta Center**, use **E** to watch an animated Utah Jazz basketball
+  or Utah Mammoth hockey exhibition. Change seats to get closer. You can
+  also go directly from the Escape menu with **Game night**. The arena,
+  fictional players, play sequences and scores are original simulations.
+- Use **G** for a terrain and street survey. A 256 m grid, tile IDs and
+  coordinates help locate future modeling work. Fly back to the city with **G**.
 
 ## Controls
 
@@ -28,16 +47,35 @@ multiplayer and the rest of the metro area remain future work.
 | Headlights, horn, sound | L, H, N |
 | Cycle light, hide interface | T, P |
 | Respawn, settings | R, Escape |
+| Start or cancel Capitol Sprint | J |
+| Enter or leave grid view | G |
+| Arena doors, change seat, leave | E, C, Escape |
 
 Xbox and PlayStation controllers use the browser's standard Gamepad mapping.
 Press a button to connect. Use RT/R2 for gas, LT/L2 for brake or reverse,
 the left stick to steer, the right stick to look, Y/triangle to enter or
 leave, A/cross to run, X/square to jump and RB/R1 to brake. Use the D-pad
 up for the drone, down to reset, Menu/Options to pause and View/Create for
-the map. The browser and OS must recognize the controller.
+the map. Press D-pad right at the arena entrance or inside to switch seats.
+Choose with A/cross and return with B/circle. The browser and OS must recognize the controller.
 
 Touch devices have a virtual stick and context-sensitive buttons. Double-tap
 the view to restore the interface after entering photo mode.
+
+## Driving simulation
+
+The coupe uses a 2.77 m wheelbase, a nominal 1,550 kg mass, speed-dependent
+steering, power-limited acceleration, grade, drag and combined tire grip.
+The driver can slide under heavy steering and the handbrake. Fixed obstacles
+use a spatial index, a three-circle chassis and mapped wall edges where
+available. Cars use oriented rectangles, mass-dependent momentum transfer,
+friction and yaw impulses. A struck vehicle can hit another car or a wall.
+Traffic queues at modeled signals on a shared simulation clock.
+
+The driving model is a simplified planar simulation. Cars follow the
+terrain and AI vehicles normally follow lanes. There is no full suspension,
+rollover simulation or real signal schedule. Some street furniture and stop
+signs are visual detail only. Avoid using the map for real-world navigation.
 
 ## Develop
 

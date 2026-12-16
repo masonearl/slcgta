@@ -50,7 +50,7 @@ for refs, tags in ways.values():
                 continue
             directions[key].add(bearing if forward else (bearing + 180) % 360)
 
-data = dict(signals=[], stops=[], bus=[], poles=[])
+data = dict(signals=[], stops=[], bus=[], poles=[], hydrants=[])
 for ident, tags in controls.items():
     coord = [round(v * 10) for v in points[ident]]
     kind = tags.get('highway')
@@ -65,6 +65,8 @@ for ident, tags in controls.items():
         data['bus'].append([*coord, int(tags.get('shelter') == 'yes'), int(tags.get('bench') == 'yes')])
     elif tags.get('power') == 'pole':
         data['poles'].append(coord)
+    elif tags.get('emergency') == 'fire_hydrant':
+        data['hydrants'].append(coord)
 for key, rows in data.items():
     rows.sort()
     print(key, len(rows))

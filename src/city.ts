@@ -51,7 +51,13 @@ export async function createCity(ortho?:Ortho) {
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
   const {land,heightAt,setAerial}=createTerrain(dem,streets,ranges,valley,shadows,ortho)
-  const {group:buildings,obstacles} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
+  const {group:buildings,obstacles,dusk} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
+  // Clear the inferred roadside planting across the Delta Center forecourt,
+  // including its trunk collider. Mapped trees remain in place.
+  for(let i=map.streetTrees.length-2;i>=0;i-=2) {
+    const x=map.streetTrees[i],z=map.streetTrees[i+1]
+    if(x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
+  }
   const trees = createTrees(map.trees.concat(map.streetTrees),heightAt)
   const group = new T.Group()
   group.name='Salt Lake City'
@@ -59,12 +65,16 @@ export async function createCity(ortho?:Ortho) {
   buildings.add(templeSpires(heightAt),mall.group)
   const furniture={lamps:map.lamps,trees:map.trees,streetTrees:map.streetTrees}
   const lamps=streetLamps(map.lamps,heightAt)
-  group.add(land,buildings,trees,lamps)
+  group.add(land,buildings,trees,lamps.group)
   const roads = map.roads.map(coords=>{
     const line:number[][]=[]
     for(let i=0;i<coords.length;i+=2) line.push([coords[i]/10,coords[i+1]/10])
     return line
   })
-  return {group,land,buildings,trees,lamps,furniture,setAerial,heightAt,obstacles,
+  function night(active:boolean){
+    dusk.value=active?1:0
+    lamps.setNight(active)
+  }
+  return {group,land,buildings,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
     walkHeightAt:mall.walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
 }
