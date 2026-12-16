@@ -175,6 +175,56 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(0.14, 3.45)
         break
       }
+      case 'bollard': {
+        rod(0,.43,0,.18,1.03,dark)
+        rod(0,.86,0,.19,.06,metal)
+        rod(0,.975,0,.14,.047,black)
+        block(.19,1)
+        break
+      }
+      case 'bin':
+      case 'recycle': {
+        const shell=f.type==='bin'?0x344139:0x205882
+        rod(0,.41,0,.61,.87,shell)
+        for(const y of [.09,.78,.99])rod(0,y,0,.65,.068,black)
+        for(const u of [-.26,.26])rod(u,.89,0,.054,.19,black)
+        rod(0,1.05,0,.53,.082,shell)
+        block(.62,1.09)
+        break
+      }
+      case 'marker': {
+        box(0,.57,0,.86,1.29,.47,0xa89b81)
+        box(0,1.24,0,1.02,.13,.61,0xccbea3)
+        box(0,.76,.248,.72,.74,.045,0x554634)
+        for(let i=0;i<9;i++)box(0,1.02-i*.061,.275,i===0?.39:.6,i===0?.032:.012,.012,0xb6a27b)
+        block(.91,1.31,.52)
+        break
+      }
+      case 'rack': {
+        const count=Math.max(1,Math.ceil((f.capacity??2)/2))
+        for(let i=0;i<count;i++){
+          const u=(i-(count-1)/2)*.79
+          for(const v of [-.32,.32]){
+            rod(u,.34,v,.054,.87,dark)
+            rod(u,.04,v,.12,.076,metal)
+          }
+          box(u,.77,0,.052,.695,.052,dark,0,true,Math.PI/2)
+        }
+        block(.13+(count-1)*.79,.79,.72)
+        break
+      }
+      case 'bench': {
+        for(const u of [-.69,.69]){
+          box(u,.2,0,.085,.58,.46,black)
+          box(u,.61,-.21,.069,.78,.07,black)
+        }
+        for(let i=0;i<4;i++){
+          box(0,.46,.21-i*.128,1.89,.077,.11,0x875638)
+          box(0,.56+i*.114,-.18,1.89,.094,.061,0x996645)
+        }
+        block(1.88,.99,.52)
+        break
+      }
       case 'bus': {
         const pole = f.shelter || f.seat ? -1.52 : 0
         rod(pole, 1.18, 0, 0.086, 2.62, metal)

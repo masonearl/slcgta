@@ -147,7 +147,12 @@ function select(block){
     const house=houses[id],button=document.createElement('button'),span=document.createElement('span')
     button.textContent=names.get(house.key)??'Outline '+id
     button.dataset.id=id;button.setAttribute('aria-pressed','false')
-    span.textContent=house.height?(house.height/10)+' m'+(map.lidar.has(id)?' · lidar':''):'Estimated'
+    const heights=block.profiles?.[house.key]
+    if(heights?.length){
+      const low=Math.min(...heights).toFixed(1),high=Math.max(...heights).toFixed(1)
+      span.textContent=(low===high?low:low+'–'+high)+' m · lidar'
+      button.title='Median roof samples above the local curb, in metres'
+    }else span.textContent=house.height?(house.height/10)+' m'+(map.lidar.has(id)?' · lidar':''):'Estimated'
     button.append(span)
     button.onclick=()=>{overview=false;highlight(id)}
     $('items').append(button)

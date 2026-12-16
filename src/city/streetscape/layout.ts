@@ -1,3 +1,4 @@
+import social from '../blocks/social-street.json'
 import controls from './controls.json'
 import { signalPhase, type Approach } from './signals'
 import { avenueCorners, compactStreet } from './avenues'
@@ -5,7 +6,9 @@ import { avenueCorners, compactStreet } from './avenues'
 export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
-  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade',
+  type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade' |
+        'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker',
+  source?: number, capacity?: number,
   upper?: boolean,
   label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
 }
@@ -179,10 +182,34 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
     }
   }
 
+  // Surveyed curb furniture takes precedence over inferred placements.
+  // Keep the GTFS boarding point separate from the physical shelter centre.
+  const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
+  const surveyed=(x:number,z:number)=>hasSocial&&x>7&&x<236&&z>901&&z<1129
+  if(hasSocial)for(const item of social.fixtures){
+    let {x,z}=item
+    if(item.shelter){
+      const shelter=social.ways['1525349227']
+      x=(shelter[0][0]+shelter[2][0])/2
+      z=(shelter[0][1]+shelter[2][1])/2
+    }
+    const yaw=x<18?-halfPi:x>220?halfPi:z<930?Math.PI:0
+    // Sub-metre adjustments clear the rendered curb, signal mast and trunk.
+    if(item.id===13911274902)x+=.24
+    if(item.id===13885863226)x+=.24
+    if(item.id===11198491682)x-=.33
+    if(item.id===12256369456)x+=.85
+    if(item.id===13911092000)z-=.34
+    if(item.id===11198517551)z-=.34
+    add({x,z,yaw,source:item.id,type:item.type as Fixture['type'],
+      shelter:item.shelter,seat:item.seat,capacity:item.capacity},.65)
+  }
+
   // Keep bus facilities on the mapped side. Move in towards the sidewalk
   // where a stop lies outside the rendered right of way.
   for (const [x10, z10, shelter, seat] of controls.bus) {
     const x = x10 / 10, z = z10 / 10
+    if(surveyed(x,z))continue
     let road: Segment | undefined, best = 12
     for (const s of nearby(x, z)) {
       const d = Math.abs(distance(s, x, z) - s.radius)
@@ -204,7 +231,7 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   }
   for (const [x10, z10] of controls.hydrants) {
     const x = x10 / 10, z = z10 / 10
-    if (!free(x, z, 0.45) || setback(x, z) > 7) continue
+    if (surveyed(x,z) || !free(x, z, 0.45) || setback(x, z) > 7) continue
     const road = nearby(x, z).reduce((a, b) =>
       distance(a, x, z) - a.radius < distance(b, x, z) - b.radius ? a : b)
     const sign = (x - road.x) * road.dz > (z - road.z) * road.dx ? -1 : 1
@@ -263,10 +290,14 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
         if (z < 210 || z > 4200 || setback(x, z) < 0.09 ||
             setback(x + dx * 2.45, z + dz * 2.45) < 0.09 ||
             setback(x - dx * 2.45, z - dz * 2.45) < 0.09) continue
+        // Gaps at the mapped 200 East driveways and the two loading aprons.
+        if (surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
+          (z>1123 && (Math.abs(x-58.3)<5 || Math.abs(x-136)<5)) ||
+          (z>1023 && z<1030 && [89.8,123.8,139.3].some(u=>Math.abs(x-u)<5)))) continue
         fixtures.push({ type: 'curb', x, z, yaw, span: 4.97 })
         if (z > 830 && z < 2100 && x > -960 && x < 540 && (t - 34) % 65 === 0) {
           const px = x - dz, pz = z + dx
-          if (free(px, pz, 1)) add({ type: 'meter', x: px, z: pz, yaw: yaw - halfPi })
+          if (!surveyed(px,pz) && free(px, pz, 1)) add({ type: 'meter', x: px, z: pz, yaw: yaw - halfPi })
         }
       }
     }

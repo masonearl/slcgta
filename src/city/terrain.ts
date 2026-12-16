@@ -1,3 +1,4 @@
+import {socialPaving} from './blocks/paving'
 import { createGrade, type RoadMap } from './grade'
 import { createLand } from './land'
 import * as T from 'three'
@@ -29,7 +30,7 @@ function noiseMap() {
 
 // All color math is in linear space. Preserve Three's lighting, shadow, fog,
 // color management and tone mapping paths by replacing only the base paint.
-function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
+function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, paving:T.Texture|null, ortho?:Ortho) {
   const aerial = { value:1 }
   const grain = noiseMap()
   const aggregate = new T.TextureLoader().load('/asphalt.webp')
@@ -49,11 +50,12 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
     shader.uniforms.aerial = aerial
     shader.uniforms.shadeMap = {value:shadows}
     shader.uniforms.aggregate = {value:aggregate}
+    shader.uniforms.socialGround = {value:paving}
     shader.uniforms.grain = {value:grain}
     shader.vertexShader = 'varying vec3 vGround;\nvarying vec3 vSlope;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vSlope = normal;')
     const groundShader = /* glsl */`
-      uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap;
+      uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap, socialGround;
       uniform float aerial;
       uniform vec4 cityRect, roadRect;
       varying vec3 vGround, vSlope;
@@ -146,6 +148,14 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         float contact = texture2D(shadeMap,roadUV).r;
         base *= mix(1.,contact,inMap*aerial);
         vec3 result=mix(base, street, inMap*smoothstep(-2.4-aa,-2.4+aa,e));
+        if(p.x>7. && p.x<240. && p.y>900. && p.y<1134. && aerial>.5){
+          vec3 detail=texture2D(socialGround,(p-vec2(0.,890.))/256.).rgb;
+          vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;
+          float access=1.-smoothstep(-aa,aa,e);
+          result=mix(result,drive,detail.r*access);
+          result=mix(result,vec3(.61,.59,.53),detail.g*access);
+          result=mix(result,vec3(.107,.072,.039)*(.79+.33*fleck)*contact,detail.b*access);
+        }
         if(aerial<.5){
           // Survey view uses the actual street field, with 256 m development tiles.
           vec2 coord=p/256.;
@@ -163,12 +173,13 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
   return {mat, setAerial:(enabled:boolean) => { aerial.value=enabled ? 1 : 0 }}
 }
 
-export function createTerrain(data:ArrayBuffer, roads:RoadMap, streets:T.Texture, ranges:T.Texture,
+export function createTerrain(data:ArrayBuffer, roads:RoadMap & {trees:number[]}, streets:T.Texture, ranges:T.Texture,
                               valley:T.Texture, shadows:T.Texture, ortho?:Ortho) {
   const grade=createGrade(data,roads)
   const {gridX,gridZ}=grade
   const roadRect=new T.Vector4(gridX.min,gridZ.max,gridX.max-gridX.min,gridZ.min-gridZ.max)
-  const {mat,setAerial}=surface(roadRect,streets,ranges,valley,shadows,ortho)
+  const paving=gridZ.min<900?socialPaving(roads.trees):null
+  const {mat,setAerial}=surface(roadRect,streets,ranges,valley,shadows,paving,ortho)
   const land=createLand(grade,mat)
   return {land,heightAt:grade.heightAt,setAerial}
 }

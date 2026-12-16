@@ -62,22 +62,28 @@ export class Panels {
     const mat=new T.MeshLambertMaterial({vertexColors:true})
     mat.onBeforeCompile=s=>{
       s.uniforms.dusk=dusk
-      s.vertexShader='attribute float surface; varying float finish; varying vec3 world;\n'+s.vertexShader
-        .replace('#include <begin_vertex>','#include <begin_vertex>\nworld=position;finish=surface;')
-      s.fragmentShader='varying vec3 world; varying float finish; uniform float dusk;\n'+s.fragmentShader
+      s.vertexShader='attribute float surface; varying float finish; varying vec3 world; varying vec3 panelNormal;\n'+s.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nworld=position;finish=surface;panelNormal=normal;')
+      s.fragmentShader='varying vec3 world; varying vec3 panelNormal; varying float finish; uniform float dusk;\n'+s.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        // Use the panel normal. Differencing world positions at this scale
+        // makes the window grid shimmer as the camera moves at twilight.
+        vec3 n=normalize(panelNormal);
         vec2 uv=vec2(dot(world,vec3(n.z,0.,-n.x)),world.y);
         if(finish>.5&&finish<1.5){
           vec3 eye=normalize(world-cameraPosition);
           vec3 r=reflect(eye,n);
-          float seed=fract(sin(dot(floor(uv/vec2(3.,3.7)),vec2(5.83,3.69)))*3175.71);
+          vec2 cell=uv/vec2(2.84,3.65);
+          float seed=fract(sin(dot(floor(cell),vec2(5.83,3.69)))*3175.71);
+          vec2 pane=abs(fract(cell)-.5);
+          vec2 edge=smoothstep(vec2(.41,.34),vec2(.48,.46),pane);
+          float light=(1.-max(edge.x,edge.y))*(.56+.44*seed);
           float towers=step(r.y,.12+.13*sin(3.*floor(12.*(r.x+r.z))));
           vec3 sky=mix(vec3(.10,.17,.22),vec3(.26,.49,.73),smoothstep(.0,.75,r.y));
           sky*=1.-.52*towers;
           float rim=pow(1.-abs(dot(n,eye)),3.);
           totalEmissiveRadiance+=sky*(.36+.47*rim)*(1.-.91*dusk);
-          totalEmissiveRadiance+=dusk*step(.73,seed)*vec3(.65,.38,.16);
+          totalEmissiveRadiance+=dusk*light*step(.73,seed)*vec3(.65,.38,.16);
           diffuseColor.rgb*=.8+.22*seed;
         }else if(finish>1.5){
           vec2 course=uv*(finish>2.5?vec2(4.5,12.):vec2(1.,2.4));

@@ -99,6 +99,15 @@ for row in (r for file in ([area] if area else ['data','south','east']) for r in
     address=' '.join(tags[k] for k in ('addr:housenumber','addr:street') if tags.get(k))
     if address:item['address']=address
     features.append(item)
+if not area:
+    # Public names missing from the way-only query. OSM nodes 13948771923
+    # and 9268067088 locate the building and branch. Keep homes out.
+    for title,x,z,addr in [
+          ('Seraph',94,942,'136 East South Temple'),
+          ('Bank of Utah · City Creek',207,1044,'50 South 200 East'),
+          ('179 Social Hall',200,989,'179 East Social Hall Avenue')]:
+        if not any(normalize(q['name'])==normalize(title) for q in features):
+            features.append(dict(name=title,x=x,z=z,category='Buildings',address=addr))
 features.sort(key=lambda item:item['name'].casefold())
 out={'snapshot':data['osm3s']['timestamp_osm_base'],'places':features}
 print(out['snapshot'],len(features),Counter(f['category'] for f in features),sum(1 for f in features if f.get('directory')))

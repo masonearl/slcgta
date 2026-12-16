@@ -1,5 +1,7 @@
+import heights from '../../../docs/blocks/social-hall-heights.json'
 import * as T from 'three'
 import {Parts,material} from '../../game/geometry'
+import street from './social-street.json'
 import {Panels} from './panels'
 import data from './social-hall.json'
 import type {GroundHeight} from '../terrain'
@@ -22,16 +24,44 @@ export function socialHallBlock(ground:GroundHeight){
     // footprints stay on the ordinary renderer and are caught by the audit.
     const name=models.get([minX,minZ,maxX,maxZ].map(x=>Math.round(x*10)).join(','))
     if(!name)return false
+    // Each small sample uses the same curb datum as its roof. Referencing
+    // game elevation at that curb preserves the surveyed rise on sloping lots.
+    const record=heights[name as keyof typeof heights]
+    const curb=record?ground(record.curb[0],record.curb[1]):base
+    if(record)top=curb+record.samples[0].rise
+    let maxY=top
+    const raised=record?.samples[1]?.rise
+    if(raised)maxY=curb+raised
     const height=top-base
+    if(name==='bank'){
+      // Raised mechanical enclosure inside the lower perimeter roof.
+      details.box(copper,40.3,maxY-top,14,180.7,(top+maxY)/2,1050.2)
+      details.box(limestone,40.6,.21,14.3,180.7,maxY,1050.2)
+      for(let i=0;i<5;i++)details.box(tile,40.42,.12,14.12,180.7,top+.8+i*.78,1050.2)
+    }
+    if(name==='office'){
+      details.box(copper,36.8,maxY-top,20,199.6,(top+maxY)/2,996)
+      for(const x of [193,205])details.box(limestone,4.7,1.5,4.8,x,maxY+.71,1001)
+    }
+    if(name==='deck'){
+      // The upper surface is close to street grade at the north edge.
+      // The only tall roof returns are in the northwest corner.
+      details.box(limestone,6.2,maxY-top,5.8,158.74,(top+maxY)/2,921.24)
+      details.box(copper,6.4,.19,6,158.74,maxY,921.24)
+      for(const x of [158,184]){
+        for(let i=0;i<12;i++)details.box(limestone,4.9,.04,.12,x,top+.03,926+2.6*i)
+      }
+    }
     if(name==='alta'){
       // Broad hipped roof and two projecting chimneys above the upper loggia.
       const left=19.3,right=71.1,north=915.9,south=941.8
       const a=[left,top,north],b=[right,top,north],c=[right,top,south],d=[left,top,south]
-      const west=[31,top+4.1,929],east=[59,top+4.1,929]
+      const west=[31,maxY,929],east=[59,maxY,929]
+      maxY=top+4.15
       for(const points of [[b,a,west,east],[a,d,west],[d,c,east,west],[c,b,east]])walls.face(points,0x634a3e)
       for(const x of [29,55]){
-        details.box(tile,1.7,5.7,2.1,x,top+2.7,925)
-        details.box(limestone,2,.38,2.4,x,top+5.45,925)
+        details.box(tile,1.7,4.05,2.1,x,top+1.91,925)
+        details.box(limestone,2,.38,2.4,x,top+3.94,925)
       }
       for(const x of [26,37,48,59]){
         details.box(limestone,2.7,1.65,2.5,x,top+1,920.7)
@@ -43,13 +73,17 @@ export function socialHallBlock(ground:GroundHeight){
       // Two-storey house with a front porch, recorded in the South Temple
       // historic district survey. Roof pitch and balusters are estimates.
       const a=[191.3,top,921],b=[202.9,top,921],c=[202.9,top,944],d=[191.3,top,944]
-      const front=[197,top+2.05,926],rear=[197,top+2.05,939]
+      const front=[197,maxY,926],rear=[197,maxY,936]
       for(const ring of [[b,a,front],[a,d,rear,front],[d,c,rear],[c,b,front,rear]])walls.face(ring,0x574b40)
       details.box(copper,7.7,.32,3.82,196.6,base+3.86,920.3)
       for(const x of [193.1,195.4,197.8,200.1])details.box(limestone,.22,3.81,.22,x,base+1.9,918.6)
     }
     if(name==='tanner'){
       // The historic library has curved stair bays and a four-column entry.
+      details.box(limestone,12.4,maxY-top,16,38.6,(top+maxY)/2,958.1)
+      const crown=curb+heights.tanner.samples[2].rise
+      details.box(copper,4.3,crown-maxY,10,39.1,(crown+maxY)/2,958.25)
+      maxY=crown
       const floor=ground(26.4,958.5)
       for(const z of [951.5,965.2]){
         details.add(new T.CylinderGeometry(1.92,2.06,top-floor-.3,20),limestone,28,floor+(top-floor-.3)/2,z)
@@ -79,6 +113,26 @@ export function socialHallBlock(ground:GroundHeight){
         panel(l,r,foot,head,d,iron)
         for(const x of [l,u])panel(x+.105,x+width/2-.105,foot+.23,head-.14,d+.012,pane,1)
         for(const x of [u-.24,u+.24])panel(x-.036,x+.036,foot+.84,foot+1.6,d+.04,pale)
+      }
+      // Resolve the mapped doorway on a wall even when the ground slopes
+      // across the footprint. Never place an entrance by the polygon centre.
+      const portal=(id:keyof typeof street.entries,width:number,kind:'door'|'garage'|'dock')=>{
+        const [x,z]=street.entries[id]
+        const u=((x-a.x)*(b.x-a.x)+(z-a.y)*(b.y-a.y))/w
+        const offset=Math.abs((x-a.x)*(b.y-a.y)-(z-a.y)*(b.x-a.x))/w
+        if(offset>.13||u<width/2||u>w-width/2)return
+        const y=ground(x,z)-base
+        const l=u-width/2,r=u+width/2
+        if(kind==='door'){
+          doors(u,y-.14,width,y+3.16,.38)
+          band(l-.52,r+.52,y+3.17,y+3.44,1.44,iron)
+        }else{
+          panel(l-.27,r+.27,y-.26,y+3.65,.33,concrete)
+          panel(l,r,y-.22,y+3.16,.36,iron)
+          if(kind==='garage')sign('P A R K I N G',u,y+3.39,width,.51,.4,'#254158')
+          else for(let row=0;row<11;row++)panel(l+.14,r-.14,y+.29*row,y+.29*row+.246,.41,steel)
+          for(const dx of [l+.14,r-.14])panel(dx-.094,dx+.094,y-.2,y+1.11,.43,0xe0a730)
+        }
       }
       const bay=(u:number,y:number,width:number,rise:number,arched=false,trim=stone)=>{
         const l=u-width/2,r=u+width/2
@@ -132,7 +186,8 @@ export function socialHallBlock(ground:GroundHeight){
         for(let i=0;i<n;i++)band(i*w/n,i*w/n+.087,-.8,h,.15,steel)
         for(const y of [h,h-.36,h*.52])strip(y,.103,.19,steel)
         strip(.42,1.5,.28,concrete)
-        if(west){doors(w/2,-.4,3.3,2.68);sign('S O C I A L   H A L L',w/2,3.49,7.7,.68,.31)}
+        if(west)sign('S O C I A L   H A L L',w/2,3.49,7.7,.68,.31)
+        if(east)portal('14137337248',3.3,'door')
         continue
       }
       if(name==='market'||name==='terrace'){
@@ -150,15 +205,24 @@ export function socialHallBlock(ground:GroundHeight){
             const y=6+i*(h-6)/22
             panel(0,w,y,y+.32,.215,i%4?steel:0x697379)
           }
+          if(north){
+            portal('12883815353',4.1,'door')
+            portal('10147832146',5.5,'garage')
+            portal('11240936722',5.5,'garage')
+          }
+          if(south){
+            portal('12883815354',4.46,'door')
+            portal('12200481807',4.66,'dock')
+            portal('13928563782',4.66,'dock')
+          }
           if(south&&w>60){
-            for(const x of [8,55]){
+            for(const x of [3.6,55]){
               band(x-3.25,x+3.25,-3,h+.4,.58,0xb94d2b)
               panel(x-2.93,x+2.93,-2.9,h-.12,.601,0x355263,1)
               for(let i=0;i<5;i++)panel(x-3,x+3,3*i-.2,3*i+.04,.64,iron)
             }
-            band(19,45,3.83,4.29,3.3,iron)
+            band(6.5,24,3.83,4.29,3.3,iron)
             sign('harmons',32,9.3,19,3.9,.62,'#a5291b')
-            doors(32,-3.2,6.4,3.75,.32)
           }
         }else{
           for(let y=4.6;y<h+.3;y+=3.02)strip(y,1.14,.38,concrete)
@@ -195,7 +259,7 @@ export function socialHallBlock(ground:GroundHeight){
         for(const y of [1.5,5.3,h-2.13,h-.55])strip(y,.25,.31,pale)
         if(west&&w>13){
           for(const u of [w/2-3.46,w/2,w/2+3.46]){
-            bay(u,6.09,2.12,2.98,true,pale)
+            bay(u,5.78,2.12,2.31,true,pale)
             bay(u,1.55,2.14,2.84,false,pale)
             doors(u,.73,2.25,4.45,.28)
           }
@@ -242,7 +306,16 @@ export function socialHallBlock(ground:GroundHeight){
         if(name==='plant')for(let i=0;i<10;i++)strip(h-i*.41,.18,.2,iron)
         else{
           panel(0,w,-2,h-1,.09,iron)
-          strip(h,1,.22,concrete)
+          // Two parking levels confirmed by the club. The roof is the
+          // exposed upper deck. Keep the survey height and open guard rail.
+          strip(h,.35,.22,concrete)
+          for(let x=.4;x<w;x+=2.56)band(x,x+.095,h,h+1.03,.13,iron)
+          strip(h+1.05,.094,.15,iron)
+          strip(h+.57,.061,.15,iron)
+          if(north){
+            band(w*.5-4,w*.5+4,h+.05,h+1.01,.22,bronze)
+            sign('ALTA CLUB  ·  164',w*.5,h+.53,7.3,.76,.24)
+          }
           for(let x=.2;x<w;x+=5.9)band(x,x+.52,-2,h,.2,concrete)
         }
       }else if(name==='tires'){
@@ -264,9 +337,24 @@ export function socialHallBlock(ground:GroundHeight){
             strip(y+.27,.42,.24,concrete)
           }else for(let j=0;j<n;j++)bay((j+.5)*w/n,y+.81,1.71,2.17)
         }
+        if(name==='office'&&south&&w>25){
+          const y=ground((a.x+b.x)/2,(a.y+b.y)/2)-base
+          band(w/2-4.5,w/2+4.5,y-.2,y+4.35,.32,stone)
+          doors(w/2,y-.12,4.4,y+3.39,.38)
+          band(w/2-3.9,w/2+3.9,y+3.4,y+3.71,1.83,bronze)
+          sign('1 7 9',w/2,y+3.99,1.81,.59,.36,'#42382b')
+        }
+        if(bank&&north&&w>35){
+          const y=ground(a.x-7,a.y)-base
+          doors(7,y-.15,4.35,y+3.22)
+          band(2,12,y+3.26,y+3.61,2,iron)
+          sign('50 SOUTH',7,y+4.16,5.21,.87,.38)
+        }
         if(bank&&east&&w>18){
-          doors(w*.45,-2,4,3.4)
-          sign('BANK OF UTAH',w*.45,4.4,9,1.46,.34,'#293848')
+          const y=ground(a.x,a.y-w*.45)-base
+          doors(w*.45,y-.15,4,y+3.23)
+          band(w*.45-5,w*.45+5,y+3.24,y+3.49,1.8,iron)
+          sign('BANK OF UTAH',w*.45,y+4.44,9,1.46,.34,'#293848')
         }
         if(name==='plinth'&&north&&w>30){
           doors(w/2,-1.62,5.3,3.27)
@@ -276,7 +364,7 @@ export function socialHallBlock(ground:GroundHeight){
         strip(h,.24,.26,concrete)
       }
     }
-    return true
+    return {roofY:top,maxY}
   }
   function build(dusk:{value:number}){
     const group=walls.build(dusk)

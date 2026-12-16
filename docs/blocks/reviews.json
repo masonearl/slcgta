@@ -2,11 +2,23 @@
   "central-123-1016": {
     "model": "social-hall",
     "title": "Social Hall",
-    "status": "In review",
+    "status": "Reviewed",
     "date": "2026-12-16",
-    "notes": "13 buildings, 17 outlines and parts. All four approaches checked. The two eastern office façades, parking levels and current condition at 174 East still need better references.",
+    "notes": "Checked 13 buildings and 43 curb fixtures from four streets and Social Hall Avenue. Height ranges show separate lidar samples above nearby curb level. Signs, glazing and rooftop details remain approximate.",
     "views": {
-      "alta":"Alta Club", "tanner":"O.C. Tanner", "belvedere":"Belvedere", "social":"Social Hall", "state95":"95 State", "harmons":"Harmons", "east":"200 East", "temple":"South Temple"
+      "alta": "Alta Club",
+      "tanner": "O.C. Tanner",
+      "belvedere": "Belvedere",
+      "social": "Social Hall",
+      "state95": "95 State",
+      "harmons": "Harmons",
+      "east": "200 East",
+      "temple": "South Temple",
+      "north": "164–178 E",
+      "office": "179 Social Hall",
+      "bank": "Bank of Utah",
+      "garage": "Garage apron",
+      "stop": "State St stop"
     }
   }
 }

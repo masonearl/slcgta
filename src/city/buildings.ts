@@ -324,9 +324,10 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const ground = (low+high)*.5
     const bottom = partBases[offset] ? ground+partBases[offset]-.45 : low-2.5
     const top = Math.max(ground+h, high+1.2+rise)
-    if(block?.model(pts,minX,minZ,maxX,maxZ,ground,top)){
-      roof(batch,pts,top,paleRoof,0)
-      obstacles.push({minX,maxX,minZ,maxZ,maxY:top,footprint:pts})
+    const surveyed=block?.model(pts,minX,minZ,maxX,maxZ,ground,top)
+    if(surveyed){
+      roof(batch,pts,surveyed.roofY,paleRoof,0)
+      obstacles.push({minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts})
       continue
     }
     const eaves = top-rise

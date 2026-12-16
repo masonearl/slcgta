@@ -10,6 +10,11 @@ const approaches:Record<string,Spawn>={
   state95:{x:4.8,z:1149,yaw:0,cameraYaw:.6},
   harmons:{x:79,z:1145,yaw:Math.PI/2,cameraYaw:.54},
   east:{x:235.5,z:1004,yaw:Math.PI,cameraYaw:-2.24},
+  bank:{x:245,z:1074,yaw:0,cameraYaw:-.95},
+  office:{x:173,z:1023.1,yaw:Math.PI/2,cameraYaw:1.06},
+  garage:{x:114,z:1023.1,yaw:Math.PI/2,cameraYaw:2.88},
+  north:{x:210,z:893.4,yaw:-Math.PI/2,cameraYaw:-2.67},
+  stop:{x:3.2,z:1046,yaw:0,cameraYaw:.84},
   temple:{x:141,z:892,yaw:-Math.PI/2,cameraYaw:-2.21},
 }
 export function streetView(){

@@ -90,5 +90,10 @@ if __name__=='__main__':
         record=next(b for b in area['blocks'] if b['id']==k)
         record['review']=review
         record['models']=model['buildings']
+        samples=ROOT/'docs/blocks'/(review['model']+'-heights.json')
+        if samples.exists():
+            survey=json.loads(samples.read_text())
+            record['profiles']={bounds:[v['rise'] for v in survey[name]['samples']]
+                for building in model['buildings'] for bounds,name in building['parts'] if name in survey}
     out=ROOT/'public'/'blocks'/'data.json'
     out.write_text(json.dumps(all_areas,separators=(',',':')).replace('},{"id":','},\n{"id":')+'\n')
