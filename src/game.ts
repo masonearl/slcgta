@@ -1,0 +1,338 @@
+import * as T from 'three'
+import { createAvatar } from './game/avatar'
+import { createCar, paintColor } from './game/car'
+import { collisionGrid, type Obstacle } from './game/collision'
+
+export interface GameInput {
+  /** Signed movement axes. Forward and right are positive. */
+  forward?: number
+  right?: number
+  up?: number
+  sprint?: boolean
+  brake?: boolean
+  jump?: boolean
+  /** Pointer and wheel deltas in CSS pixels since the previous frame. */
+  lookX?: number
+  lookY?: number
+  zoom?: number
+}
+
+export interface World {
+  heightAt: (x: number, z: number) => number
+  obstacles: Obstacle[]
+  bounds?: Obstacle
+}
+
+export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number }
+export type Mode = 'drive' | 'walk' | 'drone'
+
+const { clamp, damp, lerp, smoothstep } = T.MathUtils
+const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+const dampAngle = (a: number, b: number, speed: number, dt: number) => a + damp(0, angleDelta(a, b), speed, dt)
+const approachZero = (v: number, amount: number) => Math.sign(v) * Math.max(0, Math.abs(v) - amount)
+
+/**
+ * World units are meters and seconds. Compass bearings are radians clockwise
+ * from north (-Z). A Three.js object's Y rotation therefore uses -bearing.
+ */
+export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn) {
+  const ground = world.heightAt
+  const bounds = world.bounds ?? { minX: -2120, maxX: 2120, minZ: -1620, maxZ: 3070 }
+  const { pushOut, cameraDistance } = collisionGrid(world.obstacles, bounds)
+  const car = createCar(), avatar = createAvatar()
+  scene.add(car.root, avatar.root)
+  const vehicle = car.root.position, walker = avatar.root.position, drone = new T.Vector3()
+  const driveVelocity = new T.Vector3(), walkVelocity = new T.Vector3(), flyVelocity = new T.Vector3()
+  const state = {
+    mode: 'drive' as Mode,
+    position: new T.Vector3(),
+    yaw: 0,
+    speed: 0,
+    reverse: false,
+    nearCar: false,
+    carPosition: vehicle,
+    cameraYaw: 0,
+    lights: false,
+    color: paintColor,
+    steering: 0,
+    sliding: false,
+  }
+  let driveYaw = 0, footYaw = 0
+  let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
+  let hero = 1, steer = 0, jumpHeld = false, manualLook = 0
+  let home = spawn
+  let returnMode: 'drive' | 'walk' = 'drive'
+  let lastView = { viewYaw, orbit, tilt, zoom, hero }
+
+  function syncState() {
+    const flying = state.mode === 'drone', driving = state.mode === 'drive'
+    state.position.copy(flying ? drone : driving ? vehicle : walker)
+    state.yaw = flying ? viewYaw : driving ? driveYaw : footYaw
+    state.cameraYaw = viewYaw
+    state.speed = flying ? flyVelocity.length() : driving ? driveVelocity.length() : Math.hypot(walkVelocity.x, walkVelocity.z)
+    state.reverse = driving && driveVelocity.x * Math.sin(driveYaw) - driveVelocity.z * Math.cos(driveYaw) < -.08
+    state.nearCar = state.mode === 'walk' && walker.distanceToSquared(vehicle) <= 3.85 ** 2
+    state.steering = steer
+    if (!driving) state.sliding = false
+  }
+
+  function settleCar(dt: number, acceleration: number) {
+    const sin = Math.sin(driveYaw), cos = Math.cos(driveYaw)
+    const front = ground(vehicle.x + sin * 1.385, vehicle.z - cos * 1.385)
+    const rear = ground(vehicle.x - sin * 1.385, vehicle.z + cos * 1.385)
+    const left = ground(vehicle.x - cos * .83, vehicle.z - sin * .83)
+    const right = ground(vehicle.x + cos * .83, vehicle.z + sin * .83)
+    vehicle.y = Math.max((front + rear + left + right) * .25, ground(vehicle.x, vehicle.z) - .07) + .018
+    car.root.rotation.set(Math.atan2(front - rear, 2.77), -driveYaw, Math.atan2(right - left, 1.66), 'YXZ')
+    car.body.rotation.x = damp(car.body.rotation.x, clamp(acceleration * .002, -.041, .024), 9, dt)
+    car.body.rotation.z = damp(car.body.rotation.z, clamp(steer * driveVelocity.lengthSq() * .00064, -.041, .041), 8, dt)
+  }
+
+  function drive(dt: number, throttle: number, turn: number, handbrake: boolean) {
+    const sin = Math.sin(driveYaw), cos = Math.cos(driveYaw)
+    let forward = driveVelocity.x * sin - driveVelocity.z * cos
+    const lateral = driveVelocity.x * cos + driveVelocity.z * sin
+    const speed = Math.abs(forward)
+    const braking = forward * throttle < -.24
+    const force = handbrake ? 0 : throttle * (braking ? 18 : throttle > 0 ? 10.9 : 6.7)
+    const resistance = .39 + .0033 * speed * speed + (handbrake ? 11 : !throttle ? 1.25 : 0)
+    forward = clamp(approachZero(forward + force * dt, resistance * dt), -14, 56)
+    // A speed-sensitive steering rack keeps keyboard input controllable at speed.
+    const lock = .535 / (1 + speed * speed * .0045) * (handbrake ? 1.32 : 1)
+    steer = damp(steer, turn * lock, turn ? 8.3 : 13, dt)
+    const turnRate = clamp(Math.tan(steer) * forward / 2.77, -1.78, 1.78)
+    driveYaw += turnRate * dt
+    const fx = Math.sin(driveYaw), fz = -Math.cos(driveYaw)
+    // Express old momentum in the newly steered frame, then damp tire slip.
+    const vx = forward * sin + lateral * cos, vz = -forward * cos + lateral * sin
+    const grip = handbrake ? 1.95 : 12.6
+    const slip = (-vx * fz + vz * fx) * Math.exp(-grip * dt)
+    const along = vx * fx + vz * fz
+    driveVelocity.set(fx * along - fz * slip, 0, fz * along + fx * slip)
+    vehicle.addScaledVector(driveVelocity, dt)
+    // A three-circle approximation of the chassis also protects both bumpers.
+    for (const offset of [1.335, 0, -1.335]) pushOut(vehicle, driveVelocity, .99, fx * offset, fz * offset)
+    const actual = driveVelocity.x * fx + driveVelocity.z * fz
+    state.sliding = Math.abs(slip) > 3.8 || (handbrake && speed > 3.5)
+    settleCar(dt, force - Math.sign(forward) * resistance)
+    car.update(actual * dt, steer, handbrake || braking, actual < -.08)
+  }
+
+  function moveFeet(dt: number, forward: number, right: number, sprint: boolean, jump: boolean) {
+    const sin = Math.sin(viewYaw), cos = Math.cos(viewYaw)
+    const speed = sprint ? 6.5 : 2.45
+    const x = forward * sin + right * cos, z = -forward * cos + right * sin
+    const floor = ground(walker.x, walker.z)
+    const onGround = walker.y <= floor + .036
+    if (onGround && jump && !jumpHeld) walkVelocity.y = 5.68
+    jumpHeld = jump
+    if (x || z) footYaw = dampAngle(footYaw, Math.atan2(x, -z), 16, dt)
+    walkVelocity.x = damp(walkVelocity.x, speed * x, onGround ? 15 : 4, dt)
+    walkVelocity.z = damp(walkVelocity.z, speed * z, onGround ? 15 : 4, dt)
+    walkVelocity.y -= 12.8 * dt
+    walker.addScaledVector(walkVelocity, dt)
+    for (const offset of [-1.265, 0, 1.265]) {
+      const dx = walker.x - vehicle.x - Math.sin(driveYaw) * offset
+      const dz = walker.z - vehicle.z + Math.cos(driveYaw) * offset
+      const d = Math.hypot(dx, dz)
+      if (d > 0 && d < 1.301) {
+        walker.x += dx * (1.301 - d) / d
+        walker.z += dz * (1.301 - d) / d
+      }
+    }
+    pushOut(walker, walkVelocity, .303)
+    const level = ground(walker.x, walker.z)
+    if (walker.y <= level || (onGround && walkVelocity.y <= 0 && walker.y - level < .23)) {
+      walker.y = level
+      walkVelocity.y = 0
+    }
+    avatar.root.rotation.y = -footYaw
+    avatar.update(dt, Math.hypot(walkVelocity.x, walkVelocity.z), walker.y - level)
+  }
+
+  function fly(dt: number, forward: number, right: number, up: number, sprint: boolean) {
+    const sin = Math.sin(viewYaw), cos = Math.cos(viewYaw)
+    const speed = (sprint ? 93 : 23) / Math.max(1, Math.hypot(forward, right, up))
+    flyVelocity.x = damp(flyVelocity.x, (forward * sin + right * cos) * speed, 7, dt)
+    flyVelocity.z = damp(flyVelocity.z, (-forward * cos + right * sin) * speed, 7, dt)
+    flyVelocity.y = damp(flyVelocity.y, up * speed, 7, dt)
+    drone.addScaledVector(flyVelocity, dt)
+    drone.x = clamp(drone.x, bounds.minX, bounds.maxX)
+    drone.z = clamp(drone.z, bounds.minZ, bounds.maxZ)
+    drone.y = clamp(drone.y, ground(drone.x, drone.z) + 1, 1050)
+  }
+
+  function placeCamera() {
+    const driving = state.mode === 'drive', flying = state.mode === 'drone'
+    const speed = driveVelocity.length()
+    let pitch = tilt
+    const baseFov = driving ? 61 + smoothstep(speed, 5, 50) * 9 : flying ? 68 : 63
+    const fov = flying ? baseFov * zoom : baseFov
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    if (flying) {
+      camera.position.copy(drone)
+    } else {
+      // A low parked camera frames the Capitol. Raise the boom as the car starts moving.
+      const p = driving ? vehicle : walker
+      const portrait = clamp(1.37 / Math.max(.35, camera.aspect), 1, 2.05)
+      const base = driving ? lerp(7.25 + speed * .032, 6.42, hero) : 4.16
+      const distance = (base * zoom - 2.22) * portrait + 2.22
+      const height = driving ? lerp(2.95, 1.567, hero) : 1.721
+      const anchor = driving ? .814 : 1.174
+      const angle = Math.atan2(height - anchor, distance) + tilt
+      const dx = -Math.sin(viewYaw), dz = Math.cos(viewYaw)
+      const arm = distance * Math.cos(angle) * 1.02
+      const horizontal = cameraDistance(p, dx, dz, arm, height)
+      const squeeze = 1 - smoothstep(horizontal, driving ? 1 : .28, driving ? 3.65 : .97)
+      const cx = p.x + dx * horizontal, cz = p.z + dz * horizontal
+      const cy = Math.max(ground(cx, cz) + .37, p.y + anchor + distance * Math.sin(angle))
+      const y = lerp(cy, p.y + (driving ? 5.8 : 3.3), squeeze)
+      camera.position.set(cx, y, cz)
+      const focus = driving ? lerp(1.43, 2.159, hero) : 1.13
+      pitch = Math.atan2(p.y + focus - y, Math.max(horizontal, .05))
+    }
+    camera.rotation.set(pitch, -viewYaw, 0, 'YXZ')
+    camera.updateMatrixWorld()
+  }
+
+  function update(dt: number, input: GameInput = {}) {
+    dt = clamp(dt, 0, .1)
+    const dx = input.lookX ?? 0, dy = input.lookY ?? 0
+    if (dx || dy) manualLook = 2
+    else manualLook = Math.max(0, manualLook - dt)
+    const flying = state.mode === 'drone'
+    const zoomDelta = Math.exp((input.zoom ?? 0) * .0008)
+    zoom = flying ? clamp(zoom * zoomDelta, .34, 1.35) : clamp(zoom * zoomDelta, .72, 1.48)
+    const scale = flying ? zoom * .003 : .004
+    if (state.mode === 'drive') {
+      orbit += dx * scale
+      if (manualLook === 0 && driveVelocity.lengthSq() > 2) {
+        orbit = dampAngle(orbit, 0, 3.4, dt)
+        tilt = damp(tilt, 0, 3.4, dt)
+      }
+    } else viewYaw += dx * scale
+    tilt = clamp(tilt + dy * scale * (flying ? -1 : 1), flying ? -1.53 : -.35, flying ? 1.5 : .98)
+    let forward = clamp(input.forward ?? 0, -1, 1), right = clamp(input.right ?? 0, -1, 1)
+    if (state.mode === 'walk') {
+      const divisor = Math.max(1, Math.hypot(forward, right))
+      forward /= divisor
+      right /= divisor
+    }
+    // Avoid tunneling and preserve grip across slow frames.
+    const steps = Math.max(1, Math.ceil(dt * 90))
+    const step = dt / steps
+    for (let i = 0; i < steps; i++) {
+      if (state.mode === 'drive') drive(step, forward, right, !!input.brake)
+      else if (state.mode === 'walk') moveFeet(step, forward, right, !!input.sprint, !!input.jump)
+      else fly(step, forward, right, input.up ?? 0, !!input.sprint)
+    }
+    if (state.mode === 'drive') {
+      if (driveVelocity.lengthSq() > .12 || dx || dy) hero = damp(hero, 0, dx || dy ? 11 : 2.8, dt)
+      viewYaw = dampAngle(viewYaw, driveYaw + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
+    }
+    syncState()
+    placeCamera()
+  }
+
+  function recenter(initialYaw?: number) {
+    orbit = manualLook = 0
+    zoom = 1
+    if (state.mode === 'drone') tilt = -.27
+    else {
+      viewYaw = state.mode === 'drive' ? initialYaw ?? driveYaw : footYaw
+      if (state.mode === 'drive') orbit = viewYaw - driveYaw
+      tilt = 0
+      hero = state.mode === 'drive' && driveVelocity.lengthSq() < .2 ? 1 : 0
+    }
+    syncState()
+    placeCamera()
+  }
+
+  function reset(location?: Spawn) {
+    if (location) home = location
+    driveYaw = home.yaw
+    vehicle.set(clamp(home.x, bounds.minX + 3, bounds.maxX - 3), 0, clamp(home.z, bounds.minZ + 3, bounds.maxZ - 3))
+    vehicle.y = ground(vehicle.x, vehicle.z)
+    driveVelocity.set(0, 0, 0)
+    flyVelocity.set(0, 0, 0)
+    walkVelocity.set(0, 0, 0)
+    car.body.rotation.set(0, 0, 0)
+    avatar.root.visible = false
+    jumpHeld = false
+    state.mode = 'drive'
+    state.sliding = false
+    steer = 0
+    drive(0, 0, 0, false)
+    recenter(home.cameraYaw)
+  }
+
+  function interact() {
+    if (state.mode === 'drive') {
+      const sin = Math.sin(driveYaw), cos = Math.cos(driveYaw)
+      walkVelocity.set(0, 0, 0)
+      let clear = false
+      for (const [side, length] of [[-1.71, 0], [1.71, 0], [0, -2.96], [0, 2.96]]) {
+        const x = vehicle.x + side * cos + length * sin, z = vehicle.z + side * sin - length * cos
+        walker.set(x, ground(x, z), z)
+        pushOut(walker, walkVelocity, .303)
+        if (Math.hypot(walker.x - x, walker.z - z) < .27) {
+          clear = true
+          break
+        }
+      }
+      if (!clear) return false
+      driveVelocity.set(0, 0, 0)
+      car.update(0, 0, false, false)
+      car.body.rotation.set(0, 0, 0)
+      steer = 0
+      state.mode = 'walk'
+      footYaw = driveYaw
+      avatar.root.rotation.y = -footYaw
+      avatar.root.visible = true
+      avatar.update(.1, 0, 0)
+      jumpHeld = false
+    } else if (state.mode === 'walk' && state.nearCar) {
+      avatar.root.visible = false
+      state.mode = 'drive'
+    } else return false
+    recenter()
+    return true
+  }
+
+  function toggleDrone() {
+    if (state.mode === 'drone') {
+      state.mode = returnMode
+      ;({ viewYaw, orbit, tilt, zoom, hero } = lastView)
+    } else {
+      returnMode = state.mode
+      state.mode = 'drone'
+      lastView = { viewYaw, orbit, tilt, zoom, hero }
+      driveVelocity.set(0, 0, 0)
+      flyVelocity.set(0, 0, 0)
+      car.update(0, steer, false, false)
+      drone.copy(camera.position)
+      drone.y += 4.5
+      tilt = -.247
+      zoom = 1
+    }
+    syncState()
+    placeCamera()
+  }
+
+  function setColor(color: string | number) {
+    car.paint.color.set(color)
+    state.color = car.paint.color.getHex()
+  }
+
+  function toggleLights(force = !state.lights) {
+    state.lights = car.beam.visible = force
+    car.update(0, steer, false, state.reverse)
+    return force
+  }
+
+  reset()
+  return { state, update, reset, recenter, interact, toggleDrone, setColor, toggleLights }
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+    <meta name="theme-color" content="#141920"/>
+    <meta name="description" content="Drive Capitol Hill, explore downtown Salt Lake City on foot, or fly over a Three.js reconstruction built with open geographic data."/>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg"/>
+    <title>SLC GTA — Salt Lake City Free Roam</title>
+    <link rel="stylesheet" href="/src/style.css"/>
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="world" tabindex="0" aria-label="Salt Lake City in 3D. Press Escape to see all controls."></canvas>
+      <div id="hud">
+        <header>
+          <div class="brand">
+            <svg viewBox="0 0 64 42" width="54" height="40" aria-hidden="true">
+              <path fill="#ffda56" d="M0 40 30 1 43 22 49 14 64 40H51L38 25 32 32 23 23 11 40z"/>
+              <path fill="white" d="m18 40 8-11 9 11z"/>
+            </svg>
+            <strong>SLC<span>GTA</span></strong>
+          </div>
+          <div class="mode"><i></i>Free roam</div>
+          <canvas id="compass" width="620" height="90" aria-label="Camera compass"></canvas>
+          <nav aria-label="Game options">
+            <button id="time" title="Change time of day (T)" aria-label="Change time of day"><i data-lucide="sun"></i><span>4:15 PM</span></button>
+            <button id="sound" title="Enable sound (N)" aria-label="Sound" aria-pressed="false"><i data-lucide="volume-x"></i></button>
+            <button id="expand" title="Fullscreen" aria-label="Fullscreen"><i data-lucide="maximize"></i></button>
+            <button id="openMenu" title="Menu and controls (Esc)" aria-label="Menu and controls"><i data-lucide="menu"></i></button>
+          </nav>
+        </header>
+        <div id="notice" role="status"></div>
+        <div id="location">
+          <button id="map" title="City map and fast travel (M)" aria-label="City map and fast travel">
+            <canvas id="radar" width="344" height="344"></canvas>
+            <span><i data-lucide="map"></i> Map</span>
+          </button>
+          <div class="district">
+            <div id="waypoint"></div>
+            <h1 id="district">Capitol Hill</h1>
+            <p><i data-lucide="map-pin"></i><span id="road">300 North</span></p>
+          </div>
+        </div>
+        <div id="speedo">
+          <div class="gear" id="gear">D</div>
+          <div class="speed"><span id="speed">0</span><small>MPH</small></div>
+          <div id="rpm"></div>
+        </div>
+        <div id="hints"></div>
+        <div id="touch">
+          <div id="pad"><div></div></div>
+          <div id="actions">
+            <button id="fly" aria-label="Toggle drone"><i data-lucide="plane"></i></button>
+            <button id="use" aria-label="Exit car"><i data-lucide="log-out"></i></button>
+            <button id="boost">Brake</button>
+            <button id="step">Run</button>
+          </div>
+        </div>
+      </div>
+      <div id="start" role="status">
+        <img src="/mark.svg" alt="" width="64" height="64">
+        <h1>Salt Lake City</h1>
+        <div class="loader"><span></span></div>
+        <p id="loading">Loading Capitol Hill</p>
+        <button hidden id="retry">Reload</button>
+      </div>
+    </main>
+    <dialog id="settings" aria-labelledby="settings-title">
+      <div class="panel-title"><h2 id="settings-title">Free roam</h2><button data-close aria-label="Resume"><i data-lucide="x"></i></button></div>
+      <div class="content">
+        <div class="row tools">
+          <button id="travel"><i data-lucide="map"></i>City map</button>
+          <button id="return"><i data-lucide="rotate-ccw"></i>Respawn</button>
+          <button id="view"><i data-lucide="camera"></i>Photo mode</button>
+        </div>
+        <h3>Controls</h3>
+        <div class="guide">
+          <div><span>Move</span><kbd>W A S D</kbd></div>
+          <div><span>Look around</span><kbd>Drag</kbd></div>
+          <div><span>Enter / exit</span><kbd>F</kbd></div>
+          <div><span>Handbrake / jump</span><kbd>Space</kbd></div>
+          <div><span>Fly / return</span><kbd>V</kbd></div>
+          <div><span>Rise / descend</span><kbd>E / Q</kbd></div>
+          <div><span>Sprint / fly fast</span><kbd>Shift</kbd></div>
+          <div><span>Recenter view</span><kbd>C</kbd></div>
+          <div><span>Headlights</span><kbd>L</kbd></div>
+          <div><span>Horn</span><kbd>H</kbd></div>
+          <div><span>Map</span><kbd>M</kbd></div>
+          <div><span>Respawn</span><kbd>R</kbd></div>
+          <div><span>Hide interface</span><kbd>P</kbd></div>
+          <div><span>Sound</span><kbd>N</kbd></div>
+        </div>
+        <h3>Customize</h3>
+        <div class="row"><label for="sunlight">Time of day</label><select id="sunlight"></select></div>
+        <div class="row"><span>Paint</span><div id="paints"></div></div>
+        <div class="row"><label for="detail">Graphics</label><select id="detail"><option value="auto">Adaptive</option><option value="high">High</option><option value="low">Performance</option></select></div>
+        <div class="row"><span>Headlights</span><button id="lights" aria-pressed="false">Off</button></div>
+        <footer><a href="https://github.com/masonearl/slcgta" target="_blank" rel="noopener">GitHub ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USGS · USDA</span></footer>
+      </div>
+      <button class="primary" data-close>Resume</button>
+    </dialog>
+    <dialog id="cityMap" aria-labelledby="map-title">
+      <div class="panel-title"><h2 id="map-title">Salt Lake City</h2><button id="layer">Aerial</button><button data-close aria-label="Close map"><i data-lucide="x"></i></button></div>
+      <div class="map-grid">
+        <canvas id="atlas" width="1080" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
+        <section>
+          <h3>Fast travel</h3>
+          <div id="stops"></div>
+          <p id="pinText">Select a spot on the map to set a waypoint.</p>
+          <button id="clearPin" hidden>Clear waypoint</button>
+        </section>
+      </div>
+      <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USDA NAIP · July 2024</span></footer>
+    </dialog>
+    <noscript>This game requires JavaScript and WebGL 2.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

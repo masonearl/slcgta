@@ -1,0 +1,66 @@
+// Synthesized engine harmonics, road noise, and dual-tone horn. No sampled audio.
+export function audio() {
+  let ctx:AudioContext, master:GainNode, engine:GainNode, wind:GainNode, horn:GainNode
+  const pistons:OscillatorNode[]=[]
+  let enabled=false
+  function start() {
+    ctx=new AudioContext()
+    master=ctx.createGain()
+    master.gain.value=0
+    master.connect(ctx.destination)
+    const gain=()=>{
+      const node=ctx.createGain()
+      node.gain.value=0
+      node.connect(master)
+      return node
+    }
+    engine=gain(); wind=gain(); horn=gain()
+    const filter=ctx.createBiquadFilter()
+    filter.type='lowpass'
+    filter.frequency.value=370
+    filter.connect(engine)
+    for(const f of [345,429]){
+      const h=ctx.createOscillator()
+      h.frequency.value=f
+      h.type='triangle'
+      h.connect(horn)
+      h.start()
+    }
+    for(const detune of [0,-12,9]){
+      const osc=ctx.createOscillator()
+      osc.type=detune===0?'triangle':'sawtooth'
+      osc.detune.value=detune
+      osc.connect(filter)
+      osc.start()
+      pistons.push(osc)
+    }
+    const noise=ctx.createBufferSource()
+    const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+    const data=buf.getChannelData(0)
+    for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
+    noise.buffer=buf
+    noise.loop=true
+    const low=ctx.createBiquadFilter()
+    low.frequency.value=680
+    noise.connect(low).connect(wind)
+    noise.start()
+  }
+  function toggle(){
+    if(!ctx) start()
+    enabled=!enabled
+    if(enabled) void ctx.resume()
+    master.gain.setTargetAtTime(enabled?.54:0,ctx.currentTime,.02)
+    return enabled
+  }
+  function update(mode:string,speed:number,drive:number,beep:boolean,paused:boolean,slide:boolean) {
+    if(!enabled) return
+    const now=ctx.currentTime
+    const car=mode==='drive'
+    const rpm=32+speed*1.8+(speed%14)*4+Math.abs(drive)*16
+    pistons.forEach((p,i)=>p.frequency.setTargetAtTime(rpm*(i+1)*.82,now,.105))
+    engine.gain.setTargetAtTime(paused||!car?0:.055+Math.abs(drive)*.065,now,.1)
+    wind.gain.setTargetAtTime(paused?0:.018+speed*.002+(slide?.19:0),now,.09)
+    horn.gain.setTargetAtTime(!paused&&beep&&car?.194:0,now,.016)
+  }
+  return {toggle,update}
+}

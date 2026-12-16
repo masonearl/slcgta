@@ -1,0 +1,302 @@
+import {
+  createIcons, createElement, Sun, Sunrise, Sunset, Moon, VolumeX, Volume2,
+  Maximize, Menu, Map as MapIcon, MapPin, Plane, LogOut, LogIn, RotateCcw, Camera, X, ArrowDown, CarFront,
+} from 'lucide'
+import type {createGame, GameInput} from './game'
+import {times} from './lighting'
+import {places,area,type mapView} from './map'
+import {audio} from './sound'
+
+const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+const button=(id:string)=>el<HTMLButtonElement>(id)
+const select=(id:string)=>el<HTMLSelectElement>(id)
+const frame=el<HTMLCanvasElement>('world')
+const heading=el<HTMLCanvasElement>('compass').getContext('2d')!
+const letters=['N','NE','E','SE','S','SW','W','NW']
+const gps=(n:number)=>n.toFixed(5)
+const distance=(n:number)=>n>1000?(n/1000).toFixed(2)+' km':Math.round(n)+' m'
+
+function compass(yaw:number,pin:number|undefined) {
+  const g=heading
+  const deg=yaw*180/Math.PI
+  g.clearRect(0,0,620,90)
+  g.textAlign='center';g.textBaseline='middle'
+  for(let i=Math.floor(deg/5)-14;i<deg/5+15;i++) {
+    const x=310+(5*i-deg)*4.65
+    const a=i%9===0
+    g.globalAlpha=Math.min(1,Math.max(0,1.6-Math.abs(x-310)/188))
+    g.fillStyle=i%72===0?'#ffda56':'white'
+    if(a) {
+      g.font='700 29px Barlow'
+      g.fillText(letters[(i/9%8+8)%8],x,23)
+    }
+    g.fillRect(x-(a?2:1),46,a?4:2,a?18:i%3===0?12:7)
+  }
+  g.globalAlpha=1
+  g.fillStyle='white'
+  g.beginPath();g.moveTo(302,86);g.lineTo(318,86);g.lineTo(310,74);g.fill()
+  if(pin!==undefined) {
+    const angle=Math.atan2(Math.sin(pin-yaw),Math.cos(pin-yaw))
+    const x=310+Math.min(290,Math.max(-290,angle*266.4))
+    g.fillStyle='#ffda56';g.beginPath();g.arc(x,52,10,0,Math.PI*2);g.fill()
+  }
+}
+
+type Game=ReturnType<typeof createGame>
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void){
+  createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
+  const sound=audio()
+  const state=game.state
+  const keys=new Set<string>()
+  const menu=el<HTMLDialogElement>('settings')
+  const atlas=el<HTMLDialogElement>('cityMap')
+  const hud=el('hud')
+  const pad=el('pad')
+  const paused=()=>menu.open||atlas.open||document.hidden
+  let currentTime=0, mode='',soundOn=false
+  let toastTimer=0,previousRoad=-1
+  let pointer=-1,stick=-1,stickX=0,stickY=0,lookX=0,lookY=0,zoom=0,startX=0,startY=0
+  let photo=false
+  const bars=Array.from({length:20},()=>el('rpm').appendChild(document.createElement('i')))
+  const say=(text:string)=>{
+    el('notice').textContent=text
+    clearTimeout(toastTimer)
+    toastTimer=window.setTimeout(()=>{el('notice').textContent=''},2100)
+  }
+  const releaseStick=()=>{
+    stick=-1;stickX=stickY=0
+    pad.firstElementChild!.removeAttribute('style')
+  }
+  function clear() {
+    keys.clear();pointer=-1;lookX=lookY=zoom=0;releaseStick()
+    sound.update(state.mode,0,0,false,true,false)
+  }
+  function resume(){
+    if(menu.open)menu.close()
+    if(atlas.open)atlas.close()
+    frame.focus({preventScroll:true})
+    clear()
+  }
+  function renderMap() {
+    const dest=map.waypoint()
+    el('clearPin').hidden=!dest
+    el('pinText').textContent=dest?
+      'Waypoint · '+distance(Math.hypot(dest.x-state.position.x,dest.z-state.position.z))+' away · '+gps(40.77743235-dest.z/111049.61)+'° N, '+gps(111.88821725-dest.x/84417.566)+'° W':
+      'Select a spot on the map to set a waypoint.'
+    map.drawLarge(state.position,state.yaw)
+  }
+  function openMap() {
+    if(atlas.open){resume();return}
+    resume();atlas.showModal();renderMap()
+  }
+  function openMenu(){
+    if(paused()){resume();return}
+    clear();menu.showModal()
+  }
+  function time(i:number){
+    currentTime=i
+    select('sunlight').value=String(i)
+    setTime(i)
+    const b=button('time')
+    b.replaceChildren(createElement([Sun,Sunset,Moon,Sunrise][i]),document.createElement('span'))
+    b.lastElementChild!.textContent=times[i].clock
+    b.title=times[i].name+' · Change time of day (T)'
+    if(!paused())say(times[i].name)
+  }
+  function toggleAudio(){
+    soundOn=sound.toggle()
+    const b=button('sound')
+    b.replaceChildren(createElement(soundOn?Volume2:VolumeX))
+    b.setAttribute('aria-pressed',String(soundOn))
+    b.title=(soundOn?'Mute':'Enable')+' sound (N)'
+  }
+  function reset(){
+    game.reset()
+    resume();say('Vehicle respawned')
+  }
+  function headlights(){
+    const active=game.toggleLights()
+    button('lights').setAttribute('aria-pressed',String(active))
+    button('lights').textContent=active?'On':'Off'
+    if(!paused()) say('Headlights '+(active?'on':'off'))
+  }
+  function capture(){
+    photo=!photo
+    hud.hidden=photo
+    resume()
+  }
+  const use=()=>{
+    if(state.mode==='drone')game.toggleDrone()
+    else if(!game.interact())say(state.mode==='walk'?'Move closer to your car':'No room to exit')
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=resume)
+  for(const popup of [menu,atlas]){
+    popup.addEventListener('cancel',e=>{e.preventDefault();resume()})
+    popup.onclick=e=>{
+      const r=popup.getBoundingClientRect()
+      if(e.target===popup&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))resume()
+    }
+  }
+  button('openMenu').onclick=openMenu
+  button('time').onclick=()=>time((currentTime+1)%times.length)
+  button('sound').onclick=toggleAudio
+  button('lights').onclick=headlights
+  button('view').onclick=capture
+  button('map').onclick=button('travel').onclick=openMap
+  button('return').onclick=reset
+  button('layer').onclick=()=>{
+    button('layer').textContent=map.toggle()?'Streets':'Aerial'
+    renderMap()
+  }
+  el('atlas').onclick=e=>{map.placePin(e);renderMap()}
+  button('clearPin').onclick=()=>{map.clear();renderMap()}
+  if(!document.fullscreenEnabled)button('expand').hidden=true
+  button('expand').onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }catch{say('Fullscreen unavailable')}
+  }
+  places.forEach(place=>{
+    const b=document.createElement('button')
+    b.append(createElement(MapPin),place.title)
+    b.onclick=()=>{
+      map.clear();game.reset(place);resume()
+      say(place.title)
+    }
+    el('stops').append(b)
+  })
+  for(const [i,t] of times.entries()) select('sunlight').add(new Option(t.name,String(i)))
+  select('sunlight').onchange=()=>time(+select('sunlight').value)
+  select('detail').onchange=()=>quality(select('detail').value)
+  const paints={Vermilion:'#ef411a',Graphite:'#34333a',Alpine:'#e8e9ec',Lagoon:'#1373a3',Honey:'#ebaa1a',Sage:'#92b6a1'}
+  for(const [name,color] of Object.entries(paints)){
+    const b=document.createElement('button')
+    b.title=name
+    b.setAttribute('aria-label',name)
+    b.setAttribute('aria-pressed',String(name==='Vermilion'))
+    b.style.backgroundColor=color
+    b.onclick=()=>{
+      for(const item of el('paints').children)item.setAttribute('aria-pressed',String(item===b))
+      game.setColor(color)
+    }
+    el('paints').append(b)
+  }
+  const commands:Record<string,()=>void>={
+    KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
+    KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='Escape'){
+      if(photo)capture()
+      else if(!paused()){e.preventDefault();openMenu()}
+      return
+    }
+    if(e.code==='KeyM'&&!e.repeat&&!photo){openMap();return}
+    if(paused())return
+    if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+    if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+    if(e.repeat)return
+    if(e.code==='KeyH'&&!soundOn)toggleAudio()
+    keys.add(e.code)
+    commands[e.code]?.()
+  })
+  window.addEventListener('keyup',e=>keys.delete(e.code))
+  window.addEventListener('blur',clear)
+  document.addEventListener('visibilitychange',clear)
+  frame.onpointerdown=e=>{
+    if(pointer!==-1)return
+    pointer=e.pointerId;startX=e.clientX;startY=e.clientY
+    frame.setPointerCapture(pointer)
+  }
+  frame.onpointermove=e=>{
+    if(e.pointerId!==pointer)return
+    lookX+=e.clientX-startX;lookY+=e.clientY-startY
+    startX=e.clientX;startY=e.clientY
+  }
+  frame.onlostpointercapture=()=>{pointer=-1}
+  frame.ondblclick=()=>{if(photo)capture();else game.recenter()}
+  frame.onwheel=e=>{e.preventDefault();zoom+=e.deltaY*(e.deltaMode===1?16:1)}
+  pad.onpointerdown=e=>{
+    stick=e.pointerId
+    pad.setPointerCapture(stick)
+    moveStick(e)
+  }
+  function moveStick(e:PointerEvent) {
+    if(e.pointerId!==stick)return
+    const r=pad.getBoundingClientRect()
+    const x=e.clientX-(r.left+r.width*.5),y=e.clientY-(r.top+r.height*.5)
+    const n=Math.max(Math.hypot(x,y),35)
+    stickX=x/n;stickY=y/n
+    ;(pad.firstElementChild as HTMLElement).style.transform='translate('+stickX*35+'px,'+stickY*35+'px)'
+  }
+  pad.onpointermove=moveStick
+  pad.onlostpointercapture=releaseStick
+  button('fly').onclick=game.toggleDrone
+  button('use').onclick=use
+  for(const id of ['boost','step']){
+    const b=button(id)
+    b.onpointerdown=e=>{keys.add(id);b.setPointerCapture(e.pointerId)}
+    b.onlostpointercapture=()=>keys.delete(id)
+  }
+  function modes(){
+    const car=state.mode==='drive', drone=state.mode==='drone'
+    const b=button('use')
+    b.setAttribute('aria-label',car?'Exit car':drone?'Descend':'Enter car')
+    b.replaceChildren(createElement(car?LogOut:drone?ArrowDown:LogIn))
+    b.onclick=drone?null:use
+    b.onpointerdown=drone?e=>{keys.add('down');b.setPointerCapture(e.pointerId)}:null
+    b.onlostpointercapture=()=>keys.delete('down')
+    button('fly').replaceChildren(createElement(drone?CarFront:Plane))
+    button('boost').textContent=car?'Brake':drone?'Rise':'Jump'
+    button('step').hidden=car
+    button('step').textContent=drone?'Fast':'Run'
+    const hints=car?[['WASD','Drive'],['F','Exit'],['V','Fly'],['M','Map'],['Esc','Menu']]:
+      drone?[['WASD','Fly'],['E/Q','Altitude'],['V','Return'],['M','Map'],['Esc','Menu']]:
+      [['WASD','Walk'],['Shift','Run'],['F','Enter'],['V','Fly'],['Esc','Menu']]
+    el('hints').replaceChildren(...hints.map(([key,label])=>{
+      const item=document.createElement('span'),kbd=document.createElement('kbd')
+      kbd.textContent=key;item.append(kbd,label)
+      return item
+    }))
+    el('speedo').hidden=!car
+    if(mode) say(drone?'Drone · Drag to look around':car?'Driving':'On foot')
+    mode=state.mode
+  }
+  const down=(...codes:string[])=>Number(codes.some(key=>keys.has(key)))
+  function input():GameInput {
+    const pressed=down('Space','boost')>0
+    const result={
+      forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY,
+      right:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX,
+      up:down('KeyE','Space','boost')-down('KeyQ','down'),
+      sprint:!!down('ShiftLeft','ShiftRight','step'),brake:pressed,jump:pressed,lookX,lookY,zoom
+    }
+    lookX=lookY=zoom=0
+    sound.update(state.mode,state.speed,result.forward,!!down('KeyH'),paused(),state.sliding)
+    return result
+  }
+  function refresh(now:number) {
+    if(mode!==state.mode)modes()
+    if(photo)return
+    const {position:p,speed,yaw,cameraYaw}=state
+    const pin=map.waypoint()
+    const d=pin?Math.hypot(pin.x-p.x,pin.z-p.z):0
+    if(pin&&d<10){say('Waypoint reached');map.clear()}
+    if(now>previousRoad+300||previousRoad<0){
+      el('district').textContent=area(p)
+      el('road').textContent=map.street(p)
+      el('waypoint').textContent=pin?'◆ '+distance(d):''
+      previousRoad=now
+    }
+    const displaySpeed=Math.round(speed*2.23694)
+    el('speed').textContent=String(displaySpeed)
+    el('gear').textContent=state.reverse?'R':'D'
+    const level=displaySpeed?2+18*(speed%14)/14:2
+    bars.forEach((item,i)=>item.classList.toggle('on',i<level))
+    map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'?undefined:state.carPosition)
+    compass(cameraYaw,pin?Math.atan2(pin.x-p.x,p.z-pin.z):undefined)
+  }
+  return {input,refresh,paused}
+}
