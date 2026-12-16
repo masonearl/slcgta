@@ -100,3 +100,5 @@ independent and unaffiliated with the teams or leagues.
 - The [University of Utah model notes](src/city/utah/README.md) describe Rice-Eccles Stadium and campus landmarks. See the city’s [Liberty Park guide](https://www.slc.gov/parks/parks-division/liberty-park/) for the park. The [Sugar House monument](https://publicart.slc.gov/art/sugarhouse-pioneer-monument-61/) sits about 1.9 m south of the mapped point for clearance.
 - [Tulie Bakery](https://tuliebakery.com/) is the reference for the 863 East 700 South menu sample. Prices were checked on December 16, 2026. The interior and counters are illustrative. Business signs use plain text with inferred styles and positions. Actual storefronts and menus may differ.
 - The additional district data, Liberty Park paths, building coordinates, storefront fits and street signs are derived from © OpenStreetMap contributors under ODbL 1.0. See the [geographic notes](public/geo/README.md).
+
+See the [street block register](docs/blocks/README.md) for the Social Hall source list, original in-game views and open modeling questions.

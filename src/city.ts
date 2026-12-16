@@ -64,6 +64,8 @@ export async function createCity(photo:Promise<Ortho>) {
   // including its trunk collider. Mapped trees remain in place.
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
+    // The first surveyed downtown block has explicit OSM planting.
+    if(x>60&&x<2370&&z>9010&&z<11310){map.streetTrees.splice(i,2);continue}
     if(x===110&&z===8749 || x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
   }
   if(district.key==='sugar'){

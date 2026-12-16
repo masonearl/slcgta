@@ -1,3 +1,4 @@
+import {streetView} from './city/blocks/views'
 import {shopFloor} from './city/tulie'
 import {central,limits,district,dataPath} from './regions'
 import * as T from 'three'
@@ -120,7 +121,7 @@ async function boot() {
   let walkers:ReturnType<typeof import('./game/pedestrians').pedestrians>|undefined
   const sidewalk=new T.Group()
   scene.add(sidewalk)
-  const game=createGame(scene,camera,world,places[0],(source,clips)=>{
+  const game=createGame(scene,camera,world,(central&&streetView())||places[0],(source,clips)=>{
     void import('./game/pedestrians').then(({pedestrians})=>{
       walkers=pedestrians(game,world,source,clips)
       sidewalk.add(walkers.group)
@@ -220,7 +221,22 @@ async function boot() {
   }
   // Warm up the skinned character on the loading screen when cached.
   // Slow downloads still get the procedural player without blocking play.
-  await Promise.race([game.driverReady, new Promise<void>(done=>setTimeout(done,700))])
+  // The spawn camera faces north. Compile the materials behind the driver
+  // too, so starting the southbound sprint doesn't stall on shader linking.
+  // Allow the optional character download to overlap this work.
+  await Promise.all([
+    renderer.compileAsync(scene,camera),
+    Promise.race([game.driverReady, new Promise<void>(done=>setTimeout(done,700))])
+  ])
+  // Link the downhill programs and upload their geometry before the clock
+  // starts. A one-pixel scissor keeps the warm-up from shading a full frame.
+  if(central&&game.state.position.z<220) {
+    const downhill=camera.clone()
+    downhill.lookAt(0,game.state.position.y-45,900)
+    renderer.setScissor(0,0,1,1)
+    renderer.setScissorTest(true)
+    try{renderer.render(scene,downhill)}finally{renderer.setScissorTest(false)}
+  }
   lastTime=performance.now()
   draw(lastTime)
   renderer.setAnimationLoop(draw)

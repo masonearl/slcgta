@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/mark.svg">
+<title>Block atlas · Salt Lake City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11161a;color:#eff3f5;font:14px/1.4 system-ui,sans-serif}
+header,.tools,.row,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding:12px 18px;border-bottom:1px solid #30383f}
+h1,h2,p{margin:0}h1{font-size:17px;letter-spacing:-.4px}h2{font-size:23px;letter-spacing:-.6px}
+a{color:#ffd097;text-decoration:none}a:hover{text-decoration:underline}
+button,select,input,.link{font:inherit;color:inherit;background:#20282e;border:1px solid #424d54;border-radius:5px;min-height:34px;padding:6px 10px;max-width:100%}
+button,select,.link{cursor:pointer}button:hover,.link:hover{background:#35424a;text-decoration:none}
+:focus-visible{outline:2px solid #fbc087;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.grow{flex:1}main{display:grid;grid-template-columns:minmax(0,1fr) 338px;height:calc(100dvh - 60px);min-height:460px}
+section{position:relative;background:#151d22;overflow:hidden}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+#context{position:absolute;bottom:13px;left:14px;right:14px;display:flex;align-items:center;gap:6px;pointer-events:none}
+#context>*{pointer-events:auto}#context span{padding:6px 10px;border-radius:5px;background:#0e141be8;font-size:12px;color:#e8e5d6}
+aside{overflow:auto;padding:15px;background:#151b20;border-left:1px solid #30383f}
+.row{justify-content:space-between}.tools>*{flex:1;min-width:0}
+small,.note,footer{color:#afbbc5;font-size:12px}small{letter-spacing:1.4px;font-weight:700}
+#count{font-size:12px;color:#b8c8d2}#blocks{width:100%;margin:7px 0 10px}
+#tag{color:#ffc987}#name{margin-top:8px}
+#roads{margin:3px 0 12px;color:#d5dce1}#stats,.note{margin:8px 0}
+#views{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.link{font-size:13px;color:#ffd097;background:#282828;min-height:32px}
+hr{border:0;border-top:1px solid #30383f;margin:14px 0}
+#items button{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-bottom:1px solid #2b343a;border-radius:0;background:transparent;padding:5px 2px;text-align:left;gap:7px;font-size:13px}
+#items button span{color:#a7b8c1;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#items button[aria-pressed=true],#items button:hover{background:#27343a;color:#ffd097}
+footer{padding-top:14px}header a:last-child{font-weight:600}
+@media(max-width:760px){main{display:block;height:auto}section{height:45dvh;min-height:300px}aside{border:0;padding:12px}header{padding:10px 12px}#count{display:none}#context{left:7px;bottom:7px}#context span{display:none}#area{max-width:42vw}}
+</style>
+</head>
+<body>
+<header><h1>Block atlas</h1><select id="area" aria-label="District"><option value="central">Salt Lake City</option><option value="sugar">Sugar House</option><option value="millcreek">Millcreek</option><option value="holladay">Holladay</option></select><span id="count"></span><div class="grow"></div><a href="/">Play ↗</a></header>
+<main>
+<section>
+<canvas id="map" aria-label="Street map of the selected block. Use the block picker and outline list for keyboard navigation."></canvas>
+<div id="context"><button id="zoom">District view</button><button id="layer">Aerial</button><div class="grow"></div><span>North ↑ &nbsp;·&nbsp; Select a block or outline</span></div>
+</section>
+<aside>
+<div class="tools"><input id="find" type="search" placeholder="Street or landmark" aria-label="Find block by street or modeled landmark"></div>
+<select id="blocks" aria-label="Block queue"></select>
+<div class="tools"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+<hr>
+<div class="row"><small id="pos">LOADING MAP</small><small id="tag"></small></div>
+<h2 id="name"></h2>
+<p id="roads"></p>
+<p id="stats"></p><p class="note" id="notes"></p>
+<div id="views"></div>
+<hr>
+<div class="row"><small>OUTLINES &amp; PARTS</small><small>HEIGHT</small></div>
+<div id="items"></div>
+<p class="note" id="gap"></p>
+<footer><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · USGS · USDA NAIP<br><a href="https://github.com/masonearl/slcgta/tree/main/docs/blocks">Sources and review notes ↗</a></footer>
+</aside>
+</main>
+<script type="module" src="/blocks/atlas.js"></script>
+</body>
+</html>

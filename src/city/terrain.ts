@@ -131,6 +131,17 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         vec3 walk = vec3(.302,.277,.245)*(1.+.29*fleck+.15*patches);
         float seams = .75 * min(1.,paint(e+2.25,.02,aa)+paint(e+.27,.025,aa));
         walk *= 1.-seams-.43*paint(e-.05,.06,aa);
+        // Paved setbacks on the four surveyed Social Hall frontages.
+        // Keep the inner lots and the NE garden on the NAIP layer.
+        if(p.x>7. && p.x<240. && p.y>900. && p.y<1134.){
+          bool court=p.x<35. || (p.y<925. && p.x<118.) || p.x>212.
+                     || p.y>1110. || (p.y>1006. && p.y<1043.);
+          if(court){
+            vec2 slab=abs(fract(p/vec2(1.76,2.12))-.5);
+            float joint=1.-smoothstep(.002,.009+aa*.42,min(slab.x,slab.y));
+            base=walk*(1.-.34*joint*(1.-smoothstep(.07,.32,aa)));
+          }
+        }
         vec3 street = mix(walk,asphalt,smoothstep(-aa,aa,e));
         float contact = texture2D(shadeMap,roadUV).r;
         base *= mix(1.,contact,inMap*aerial);

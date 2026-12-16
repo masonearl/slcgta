@@ -236,6 +236,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       else await document.documentElement.requestFullscreen()
     }catch{say('Fullscreen unavailable')}
   }
+  el<HTMLAnchorElement>('blockAtlas').href='/blocks/#'+(district.key||'central')
   el('map-title').textContent=district.name
   el('openCity').querySelector('span')!.textContent=district.name
   if(!central){

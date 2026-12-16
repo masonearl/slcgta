@@ -1,3 +1,4 @@
+import canopy from './blocks/canopy.json'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
 
@@ -57,6 +58,7 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
     if(!tiles.has(k)) tiles.set(k,[])
     tiles.get(k)!.push(x,z)
   }
+  const measured:Record<string,number>=canopy
   const tmp = new T.Object3D()
   const color = new T.Color()
   for (const tile of tiles.values()) {
@@ -66,7 +68,11 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
       tmp.position.set(x,heightAt(x,z)-.17,z)
       const boulevard=x> -250 && x< -237 && z>910 && z<1120
       const plaza=x> -1100 && x< -980 && z>908 && z<1000
-      const h = boulevard ? 3.4+random()*1.5 : plaza ? 3.65+random()*2.32 : 6.5+random()*7.4
+      const estimate = boulevard ? 3.4+random()*1.5 : plaza ? 3.65+random()*2.32 : 6.5+random()*7.4
+      // Preserve the random sequence for adjacent districts. Tree positions
+      // come from OSM. Heights are first-return estimates above local grade.
+      const h=x>0&&x<240&&z>895&&z<1134
+        ? measured[Math.round(x*10)+','+Math.round(z*10)]??estimate*.68 : estimate
       tmp.scale.set(h*(.71+.37*random()),h,1)
       color.setHSL(.172+random()*.095, .27+random()*.21, .268+random()*.17)
       const azimuth = random()*Math.PI

@@ -1,0 +1,18 @@
+{
+  "id": "central-123-1016",
+  "buildings": [
+    {"name":"Alta Club","way":595951146,"parts":[["200,9164,706,9442","alta"]]},
+    {"name":"O.C. Tanner","way":595951391,"parts":[["264,9460,478,9720","tanner"]]},
+    {"name":"The Belvedere","way":595951404,"parts":[["174,9785,680,10108","belvedere"]]},
+    {"name":"Social Hall Museum","way":172543268,"parts":[["204,10149,508,10304","museum"]]},
+    {"name":"95 State at City Creek","way":172543251,"parts":[["184,10536,526,11194","state"],["182,10407,529,10980","meeting"]]},
+    {"name":"Harmons","way":172543260,"parts":[["524,10407,1406,11177","market"]]},
+    {"name":"50 South 200 East","way":595951190,"parts":[["1403,10293,2200,10689","bank"]]},
+    {"name":"179 Social Hall Avenue","way":595951317,"parts":[["1801,9684,2192,10102","office"]]},
+    {"name":"178 East South Temple","way":595951395,"parts":[["2032,9192,2213,9463","tires"]]},
+    {"name":"174 East South Temple","way":595952101,"parts":[["1917,9213,2027,9436","shop"]]},
+    {"name":"Alta Club Parking","way":1182077551,"parts":[["1553,9178,1867,9585","deck"]]},
+    {"name":"Seraph","way":595951732,"parts":[["706,9318,1175,9588","seraph"],["706,9586,1175,9670","plinth"],["705,9191,1175,9319","plinth"],["841,9370,1043,9521","plant"]]},
+    {"name":"Eagle Gate Terrace","way":595951185,"parts":[["706,9699,1802,10107","terrace"]]}
+  ]
+}

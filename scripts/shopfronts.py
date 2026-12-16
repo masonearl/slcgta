@@ -30,6 +30,7 @@ for base in (root,root/'sugar',root/'millcreek',root/'holladay'):
         if (pt.x>-90 and pt.x<10 and 1295<pt.y<1375) or (1850<pt.x<1876 and 2540<pt.y<2570):continue
         if (230<pt.x<492 and 1870<pt.y<2100) or (2900<pt.x<4600 and pt.y<2250):continue
         if ('Tulie' in p['name'] or 'Delta Center' in p['name']):continue
+        if 10<pt.x<235 and 907<pt.y<1126:continue  # Social Hall custom façades
         nearest=boxes.geometries[boxes.nearest(pt)]
         if nearest.distance(pt)>1.5:continue
         options=[]

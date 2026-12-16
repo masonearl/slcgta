@@ -17,6 +17,7 @@ export const places = central ? [
   {title:'Astra Tower',x:-42,z:1381,yaw:0},
   {title:'Liberty Park',x:1196.9,z:3149,yaw:Math.PI},
   {title:'University of Utah',x:3144,z:1940,yaw:Math.PI/2},
+  {title:'Social Hall',x:-8.8,z:1011,yaw:Math.PI,cameraYaw:2.22},
   {title:'Eagle Gate',x:2.1,z:916,yaw:0},
   {title:'Memory Grove',x:220,z:343,yaw:0},
   {title:'Tulie Bakery',x:1871.71,z:2585,yaw:0},

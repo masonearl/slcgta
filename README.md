@@ -1,6 +1,6 @@
 # SLC GTA
 
-[Play on slcgta.dev](https://slcgta.dev) · [Contribute](CONTRIBUTING.md) · [Data and credits](SOURCES.md)
+[Play on slcgta.dev](https://slcgta.dev) · [Block atlas](https://slcgta.dev/blocks/) · [Block survey](docs/blocks/README.md) · [Contribute](CONTRIBUTING.md) · [Data and credits](SOURCES.md)
 
 [![State Street facing the Utah State Capitol](public/capitol.jpg)](https://slcgta.dev)
 
