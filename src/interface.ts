@@ -238,7 +238,9 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   el<HTMLAnchorElement>('blockAtlas').href='/blocks/#'+(district.key||'central')
   el('map-title').textContent=district.name
-  el('openCity').querySelector('span')!.textContent=district.name
+  const cityButton=button('openCity')
+  cityButton.querySelector('span')!.textContent=district.name
+  cityButton.setAttribute('aria-label',`Open ${district.name} map`)
   if(!central){
     button('gameNight').hidden=button('startSprint').hidden=true
     for(const option of select('filter').options)if(['TRAX','City Creek'].includes(option.value))option.hidden=true

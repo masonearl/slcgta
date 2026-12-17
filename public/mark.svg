@@ -1,5 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#11151b"/>
-  <path fill="#ffda56" d="M4 47 30 12 43 31 48 24 61 47H49L38 34 32 41 24 33 14 47z"/>
-  <path fill="#fff" d="m21 47 8-10 8 10z"/>
+  <title>Salt Lake City — Wasatch drive</title>
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#ffca81"/>
+      <stop offset="1" stop-color="#ef8750"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="64" height="64" rx="13"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#dusk)" d="M0 0h64v64H0z"/>
+    <circle cx="45" cy="19" r="9" fill="#fff3d4"/>
+    <path fill="#ad5039" d="M0 36 13 23l11 9 12-6 6 3 13-11 9 6v24H0z"/>
+    <path fill="#1a2935" d="M0 37 9 32 26 12 43 33 51 26 64 36V64H0z"/>
+    <path fill="#fff7e6" d="m13 29 13-17 12 15-11-6-3 7-3-4z"/>
+    <path fill="#0c151e" d="M0 39 14 33l20 8 18-5 12 2v26H0z"/>
+    <path fill="#ffd191" d="M33 35c-16 5 16 6 9 14-3 4-13 8-16 15H7c5-9 23-13 29-17 7-4-19-7-3-12Z"/>
+  </g>
 </svg>
