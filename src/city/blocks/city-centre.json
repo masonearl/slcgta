@@ -1,0 +1,12 @@
+{
+  "id": "central-123-1742",
+  "buildings": [
+    {"name":"Brighton Bank Building","way":595951889,"parts":[["185,16432,430,16620","brighton"],["183,16618,428,16802","drive"]]},
+    {"name":"Olene S. Walker Building","way":595952138,"parts":[["695,16423,1168,17120","walker"]]},
+    {"name":"Heber M. Wells Building","way":595952140,"parts":[["1295,16498,2036,17062","heber"]]},
+    {"name":"Metro Condominiums","way":224505513,"parts":[["1270,17243,2189,17944","metro"]]},
+    {"name":"City Centre I","way":595951861,"parts":[["1289,17717,1579,18407","westEdge"],["1307,17577,1579,18384","westWing"],["1837,18065,2173,18406","eastEdge"],["1836,18065,2151,18386","eastWing"],["1441,17965,1837,18406","tower"]]},
+    {"name":"Mountain America Credit Union","way":172456538,"parts":[["195,16973,503,17302","macu"]]},
+    {"name":"Questar Center · Enbridge","way":172456540,"parts":[["220,17159,1053,17522","gas"]]}
+  ]
+}

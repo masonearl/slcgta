@@ -1,3 +1,5 @@
+import {stalls} from './centre-parking'
+import centre from './city-centre-street.json'
 import gallivan from './gallivan-street.json'
 import edison from './edison-street.json'
 import regent from './regent-street.json'
@@ -11,7 +13,7 @@ import inventory from './social-street.json'
 // Equal parts of green and blue identify the new concrete sidewalk.
 export function socialPaving(trees:number[]){
   const sheet=document.createElement('canvas')
-  sheet.width=2048;sheet.height=2944
+  sheet.width=2048;sheet.height=3904
   const c=sheet.getContext('2d')!
   c.fillStyle='#000';c.fillRect(0,0,sheet.width,sheet.height)
   c.scale(4,4)
@@ -154,9 +156,39 @@ export function socialPaving(trees:number[]){
     c.rotate(Math.PI/6)
   }
   c.restore()
+  // Broadway plazas and the mapped public walk through to 400 South.
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[13,1633,216,10],[14,1641,6,201],[65,1640,83,64],[185,1686,44,29],
+      [217,1643,13,199],[125,1839,96,9],[19,1727,15,30],[21,1751,84,6],[115,1700,13,56]])
+    c.fillRect(x,z,w,h)
+  c.fillStyle='#ff00ff'
+  for(const area of centre.grass){path(area);c.fill()}
+  c.strokeStyle='#008080';c.lineWidth=3.25
+  for(const line of centre.walks){path(line);c.stroke()}
+  for(const [a,b] of centre.stairs){
+    const dx=b[0]-a[0],dz=b[1]-a[1],run=Math.hypot(dx,dz)
+    c.save();c.translate(a[0],a[1]);c.rotate(Math.atan2(dz,dx))
+    c.fillStyle='#008080';c.fillRect(0,-1.38,run,2.76)
+    c.fillStyle='#003939'
+    for(let k=0;k<run;k+=.43)c.fillRect(k,-1.38,.16,2.76)
+    c.restore()
+  }
+  c.fillStyle='#ff0000';c.strokeStyle='#ff0000'
+  // Apron behind the covered service lane on 200 East.
+  c.fillRect(154,1780,42,16.57)
+  c.fillRect(180,1795,38,11.4)
+  for(const area of centre.lots){path(area);c.fill()}
+  for(const [i,line] of centre.drives.entries()){
+    c.lineWidth=i>=13&&i<=15?5.42:5.82
+    path(line);c.stroke()
+  }
+  c.fillStyle='#ffff00'
+  for(const z of stalls.rows){
+    for(let j=0;j<=stalls.count;j++)c.fillRect(stalls.first+j*stalls.width,z,.17,stalls.depth)
+  }
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(!((x>6&&x<236||x> -236&&x< -8)&&z>1381&&z<1615)&&
+    if(!(x>6&&x<236&&z>1630&&z<1853)&&!((x>6&&x<236||x> -236&&x< -8)&&z>1381&&z<1615)&&
        (x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151)))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)

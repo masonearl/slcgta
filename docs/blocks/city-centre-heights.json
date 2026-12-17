@@ -1,0 +1,14 @@
+{
+  "brighton":{"way":595951889,"curb":[16,1654],"index":11452,"groundCells":94,"samples":[{"box":null,"cells":418,"rise":16.0}]},
+  "drive":{"way":595951852,"curb":[16,1654],"index":11413,"groundCells":94,"samples":[{"box":null,"cells":426,"rise":16.0}]},
+  "walker":{"way":595952138,"curb":[92,1638],"index":11607,"groundCells":93,"samples":[{"box":null,"cells":2803,"rise":27.0},{"box":[85,1664,100,1681],"cells":255,"rise":31.1}]},
+  "heber":{"way":595952140,"curb":[167,1638],"index":11608,"groundCells":88,"samples":[{"box":null,"cells":3109,"rise":28.6},{"box":[151,1652,183,1662],"cells":320,"rise":28.6},{"box":[151,1669,182,1689],"cells":620,"rise":34.1}]},
+  "metro":{"way":224505513,"curb":[224,1750],"index":318,"deck":{"box":null,"cells":734,"rise":6.2},"annex":{"box":[177.38,1747,194.55,1781.05],"cells":561,"rise":7.8},"groundCells":25,"samples":[{"box":null,"cells":3119,"rise":24.1},{"box":[154,1726,184,1742],"cells":480,"rise":24.0},{"box":[196,1765,215,1786],"cells":398,"rise":24.0}]},
+  "westEdge":{"way":1528300336,"curb":[166,1845],"index":11420,"groundCells":76,"samples":[{"box":null,"cells":145,"rise":10.4}]},
+  "westWing":{"way":1528300337,"curb":[166,1845],"index":11421,"groundCells":76,"samples":[{"box":null,"cells":1195,"rise":13.5},{"box":[136,1798,143,1811],"cells":91,"rise":20.6}]},
+  "eastEdge":{"way":1528300339,"curb":[166,1845],"index":11422,"groundCells":76,"samples":[{"box":null,"cells":130,"rise":14.1}]},
+  "eastWing":{"way":1528300340,"curb":[166,1845],"index":11423,"groundCells":76,"samples":[{"box":null,"cells":913,"rise":13.4}]},
+  "tower":{"way":1528300341,"curb":[166,1845],"index":11424,"groundCells":76,"samples":[{"box":null,"cells":1634,"rise":40.0},{"box":[161,1809,173,1817],"cells":96,"rise":44.1},{"box":[161,1824,163,1830],"cells":12,"rise":46.3}]},
+  "macu":{"way":172456538,"curb":[17,1710],"index":244,"groundCells":63,"samples":[{"box":null,"cells":718,"rise":12.7},{"box":[23,1702,39,1714],"cells":192,"rise":12.7},{"box":[22,1717,30,1729],"cells":96,"rise":12.9}]},
+  "gas":{"way":172456540,"curb":[19,1741],"index":245,"storefront":{"box":[20.6,1730.2,30.8,1745],"cells":126,"rise":4.6},"groundCells":86,"samples":[{"box":null,"cells":2692,"rise":26.4},{"box":[39,1723,89,1747],"cells":1200,"rise":31.0},{"box":[22,1746,30,1751],"cells":39,"rise":30.5}]}
+}

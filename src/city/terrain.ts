@@ -201,8 +201,8 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           float line=paint((fract((p.y+.21*offset)/2.94)-.5)*2.94,.055,aa);
           result=mix(result,mix(asphalt,vec3(.68,.66,.59),line),bays);
         }
-        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1616. && aerial>.5){
-          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,736.)).rgb;
+        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1853. && aerial>.5){
+          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,976.)).rgb;
           vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;
           float access=1.-smoothstep(-aa,aa,e);
           result=mix(result,drive,detail.r*access);
@@ -213,7 +213,7 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           float seam=1.-smoothstep(.005,.024+aa,min(joint.x,joint.y));
           vec3 slab=vec3(.43,.41,.37)*(.92+.32*fleck-.24*seam)*contact;
           result=mix(result,slab,clamp(2.*min(detail.g,detail.b),0.,1.)*access);
-          if(p.x< -8. && p.y>1380.){
+          if((p.x< -8. && p.y>1380.) || (p.x>6. && p.y>1630.)){
             // Gallivan's lawn (magenta) and winter ice (white) share the
             // downtown mask. Access rejects any overlap with asphalt.
             float lawn=max(0.,min(detail.r,detail.b)-detail.g);

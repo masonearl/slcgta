@@ -145,5 +145,30 @@
       "rink": "Ice rink · walk",
       "hall": "Hall · walk"
     }
+  },
+  "central-123-1742": {
+    "model": "city-centre",
+    "title": "City Centre · Downtown Complex",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "12 outlines in seven groups. Both the Brighton and Metro lanes are open. Follow the covered path through City Centre on foot. Parking deck edges, sign positions, rear entrances and underground approaches are estimates.",
+    "views": {
+      "brighton": "Brighton Bank",
+      "banklane": "Bank drive",
+      "workforce": "Workforce Services",
+      "heber": "Heber M. Wells",
+      "wellsentry": "Plaza · walk",
+      "downtowncomplex": "200 East",
+      "metro": "The Metro",
+      "metrolane": "Metro drive",
+      "citycentre": "City Centre",
+      "fitness": "Planet Fitness",
+      "centrewest": "400 South",
+      "questar": "Questar Center",
+      "lotus": "Red Lotus",
+      "creditunion": "325 State",
+      "centrewalk": "Covered walk",
+      "gasplaza": "South entrance"
+    }
   }
 }

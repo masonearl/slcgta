@@ -3,6 +3,22 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road and pedestrian positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  brighton:{x:6,z:1690,yaw:0,cameraYaw:.46,cameraTilt:-.11},
+  banklane:{x:53,z:1674.75,yaw:-Math.PI/2},
+  workforce:{x:143,z:1617.2,yaw:-Math.PI/2,cameraYaw:-2.45,cameraTilt:-.22},
+  heber:{x:109,z:1629.35,yaw:Math.PI/2,cameraYaw:2.29,cameraTilt:-.23},
+  wellsentry:{x:127,z:1629.35,yaw:Math.PI/2,onFoot:{x:130,z:1650,yaw:2.63}},
+  downtowncomplex:{x:236.7,z:1640,yaw:Math.PI,cameraYaw:-2.32,cameraTilt:-.12},
+  metro:{x:245,z:1784,yaw:0,cameraYaw:-.72,cameraTilt:-.18},
+  metrolane:{x:235,z:1787.87,yaw:-Math.PI/2},
+  citycentre:{x:237,z:1874,yaw:Math.PI/2,cameraYaw:-1.01,cameraTilt:-.286},
+  fitness:{x:224,z:1854,yaw:-Math.PI/2,cameraYaw:-1.02,cameraTilt:-.15},
+  centrewest:{x:95,z:1874.6,yaw:Math.PI/2,cameraYaw:1.02,cameraTilt:-.24},
+  questar:{x:6.6,z:1791,yaw:0,cameraYaw:.59,cameraTilt:-.29},
+  lotus:{x:6.1,z:1755,yaw:0,cameraYaw:.83,cameraTilt:-.06},
+  creditunion:{x:6.6,z:1739,yaw:0,cameraYaw:.55,cameraTilt:-.12},
+  centrewalk:{x:145.85,z:1854,yaw:-Math.PI/2,onFoot:{x:146,z:1845,yaw:0}},
+  gasplaza:{x:90,z:1779.8,yaw:-Math.PI/2,cameraYaw:-.93,cameraTilt:-.28},
   oneutah:{x:-236.7,z:1502,yaw:0,cameraYaw:.448,cameraTilt:-.414},
   plazaentry:{x:-235.9,z:1495,yaw:0,cameraYaw:1.07},
   wellscenter:{x:-236.7,z:1566,yaw:0,cameraYaw:1.06,cameraTilt:-.06},

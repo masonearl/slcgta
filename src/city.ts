@@ -2,6 +2,7 @@ import {landmark} from './game/breakables'
 import creekStreet from './city/blocks/city-creek-street.json'
 import {trailhead} from './city/olympus'
 import {arenaStreet} from './city/blocks/arena-street'
+import centreStreet from './city/blocks/city-centre-street.json'
 import gallivanStreet from './city/blocks/gallivan-street.json'
 import edisonStreet from './city/blocks/edison-street.json'
 import regentStreet from './city/blocks/regent-street.json'
@@ -65,6 +66,7 @@ export async function createCity(photo:Promise<Ortho>) {
   valley.colorSpace=T.SRGBColorSpace
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
+  if(central)map.trees.push(...centreStreet.extraTrees)
   const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
   const {group:buildings,obstacles,dusk,temple} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
   if(central){
@@ -74,6 +76,7 @@ export async function createCity(photo:Promise<Ortho>) {
     buildings.add(arena)
   }
   buildings.add(shopfronts(fronts.filter(([name,x,z])=>
+    !(central&&x>6&&x<236&&z>1630&&z<1853)&&
     !(central&&x> -237&&x< -8&&z>1145&&z<1372)&&
     !(central&&(x>7&&x<236||x> -235&&x< -9)&&z>1384&&z<1613)&&
     name!=='Fisher Brewing Company'&&(name!=='STK Steakhouse'||x> -900)&&!((name==='Bar-X'||name==='Beer Bar')&&x>155&&x<180&&Math.abs(z-1360)<2)),heightAt,obstacles))
@@ -82,13 +85,14 @@ export async function createCity(photo:Promise<Ortho>) {
     // mapped posts along this block, so keep the procedural lights there.
     for(let i=map.lamps.length-4;i>=0;i-=4){
       const x=map.lamps[i],z=map.lamps[i+1]
-      if(x> -2330&&x< -90&&z>13800&&z<16140&&(x> -225||z<14020||z>16020||z>15210&&z<15410)||
+      if(x>60&&x<2360&&z>16300&&z<18530||
+          x> -2330&&x< -90&&z>13800&&z<16140&&(x> -225||z<14020||z>16020||z>15210&&z<15410)||
           x>60&&x<2320&&z>13810&&z<16140&&(x<180||z<14010||z>16010)||
           x> -2360&&x< -195&&z>9040&&z<11310||
           x> -2360&&x< -2230&&z>11450&&z<13780||
           x>50&&x<2350&&z>13500&&z<13780||x> -2360&&x< -80&&z>13610&&z<13780)map.lamps.splice(i,4)
     }
-    map.lamps.push(...bennettStreet.lamps,...regentStreet.lamps,...edisonStreet.lamps,...gallivanStreet.lamps)
+    map.lamps.push(...bennettStreet.lamps,...regentStreet.lamps,...edisonStreet.lamps,...gallivanStreet.lamps,...centreStreet.lamps)
     for(let i=0;i<creekStreet.lamps.length;i+=4){
       const [x,z,dx,dz]=creekStreet.lamps.slice(i,i+4)
       map.lamps.push(x,z+(x===-254?5:0),dx,dz)
@@ -99,6 +103,7 @@ export async function createCity(photo:Promise<Ortho>) {
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
     // The surveyed downtown blocks have explicit OSM planting.
+    if(central&&x>60&&x<2360&&z>16300&&z<18530){map.streetTrees.splice(i,2);continue}
     if(central&&(x>60&&x<2360||x> -2350&&x< -80)&&z>13810&&z<16140){map.streetTrees.splice(i,2);continue}
     if(central&&(x>50&&x<2360||x> -2370&&x< -80)&&z>11460&&z<13780){map.streetTrees.splice(i,2);continue}
     if(central&&z>9010&&z<11310&&((x>60&&x<2370)||(x> -2360&&x< -90))){map.streetTrees.splice(i,2);continue}

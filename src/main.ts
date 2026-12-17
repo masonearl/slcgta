@@ -1,5 +1,6 @@
 import {destruction,streetObstacles} from './game/destruction'
 import type {Breakable} from './game/breakables'
+import {parked} from './city/blocks/centre-parking'
 import {streetView} from './city/blocks/views'
 import {shopFloor} from './city/tulie'
 import {central,limits,district,dataPath,olympusDrive,olympusLot,wasatch,olympusDestination,foothills} from './regions'
@@ -141,7 +142,7 @@ async function boot() {
   if(central)scene.add(rail.group)
   const effects=roadEffects(game,world)
   scene.add(effects.group)
-  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals)
+  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals,central?parked:[])
   traffic.setBarrierSolver(game.pushOut)
   if(central)traffic.setTrains(rail.occupied)
   const reflections=carReflections(renderer,scene,game)

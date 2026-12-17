@@ -26,12 +26,15 @@ for block_id,filename in [('central-123-1016','canopy.json'),('central--122-1018
                           ('central-123-1262','bennett-trees.json'),
                           ('central--123-1260','regent-trees.json'),
                           ('central-123-1498','edison-trees.json'),
-                          ('central--122-1497','gallivan-trees.json')]:
+                          ('central--122-1497','gallivan-trees.json'),
+                          ('central-123-1742','city-centre-trees.json')]:
     block=next(b for b in index['central']['blocks'] if b['id']==block_id)
     border=Polygon(block['ring'])
     walls=union_all([footprint(i) for i in block['buildings']])
     canopy={}
     trees=data['trees']
+    if block_id=='central-123-1742':
+        trees=trees+json.loads((base/'src/city/blocks/city-centre-street.json').read_text())['extraTrees']
     count=0
     for x,z in zip(trees[::2],trees[1::2]):
         if not border.contains(Point(x/10,z/10)):continue

@@ -80,7 +80,8 @@ export class Panels {
         // makes the window grid shimmer as the camera moves at twilight.
         vec3 n=normalize(panelNormal);
         vec2 uv=vec2(dot(world,vec3(n.z,0.,-n.x)),world.y);
-        if(finish>.5&&finish<1.5){
+        // Finish 6 is low-transmission bronze glass on City Centre.
+        if((finish>.5&&finish<1.5)||finish>5.5){
           vec3 eye=normalize(world-cameraPosition);
           vec3 r=reflect(eye,n);
           vec2 cell=uv/vec2(2.84,3.65);
@@ -92,6 +93,7 @@ export class Panels {
           vec3 sky=mix(vec3(.10,.17,.22),vec3(.26,.49,.73),smoothstep(.0,.75,r.y));
           sky*=1.-.52*towers;
           float rim=pow(1.-abs(dot(n,eye)),3.);
+          if(finish>5.5)sky*=vec3(.54,.335,.212);
           totalEmissiveRadiance+=sky*(.36+.47*rim)*(1.-.91*dusk);
           totalEmissiveRadiance+=dusk*light*step(.73,seed)*vec3(.65,.38,.16);
           diffuseColor.rgb*=.8+.22*seed;

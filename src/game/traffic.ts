@@ -140,7 +140,7 @@ const capacity = 168
  * Struck cars coast to a stop, then ease back onto the network when clear.
  */
 export function createTraffic(scene: T.Scene, world: World, roads: number[][][], names: string[], radii: number[] = [],
-  signals?: Signals) {
+  signals?: Signals, parking: {x:number,z:number,yaw:number}[] = []) {
   let seed = 38137
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const lanes = network(roads, names, radii, signals)
@@ -177,6 +177,15 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         if (Math.hypot(car.x, car.z - 167) > 64) cars.push(car)
       }
     }
+  }
+
+  // Off-street stalls have a fixed pose and no connection to moving lanes.
+  // Keep them in the traffic pool so their bodywork and collision agree.
+  for(const [i,{x,z,yaw}] of parking.entries()){
+    const dx=Math.sin(yaw),dz=-Math.cos(yaw)
+    const lane:Lane={x,z,dx,dz,name:'',from:'',to:'',length:0,speed:0,offset:0,curb:0,exits:[]}
+    cars.push({lane,previous:lane,next:lane,progress:0,travel:0,cruise:0,speed:0,
+      x,z,dx,dz,nextInCell:-1,style:i%3,color:palette[(7*i+1)%palette.length]})
   }
 
   const group = new T.Group()
