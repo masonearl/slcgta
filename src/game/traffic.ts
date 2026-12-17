@@ -5,6 +5,7 @@ import {contact,impulse,type Hull} from './impact'
 import type { createGame, World } from '../game'
 import { contactShadow } from './geometry'
 import { bodywork } from './bodywork'
+import { incidentDirector } from './incidents'
 
 type State = ReturnType<typeof createGame>['state']
 type Lane = {
@@ -35,7 +36,9 @@ type Vehicle = {
   dz: number
   nextInCell: number
   brakingForLight?: boolean
-  drift?: {vx:number; vz:number; spin:number; wait:number; resting:boolean}
+  blocked?: number
+  alerted?: boolean
+  drift?: {vx:number; vz:number; spin:number; wait:number; resting:boolean; returning?:boolean}
   color: T.Color
   style: number
 }
@@ -178,12 +181,15 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   const group = new T.Group()
   group.name = 'Ambient road traffic'
   scene.add(group)
+  const batches: T.InstancedMesh[] = []
+  const incidents = incidentDirector(group, world.heightAt)
   function batch(mesh: T.Mesh, size: number) {
     const instances = new T.InstancedMesh(mesh.geometry, mesh.material, size)
     instances.castShadow = instances.receiveShadow = true
     instances.frustumCulled = false
     instances.instanceMatrix.setUsage(T.DynamicDrawUsage)
     instances.count = 0
+    batches.push(instances)
     group.add(instances)
     return instances
   }
@@ -220,19 +226,26 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     const remaining = lane.length - car.progress
     const corner = clamp(1 - dx * next.dx - dz * next.dz, 0, 1)
     let target = lane.speed * car.cruise * (1 - .66 * corner * (1 - smoothstep(remaining, 4, 26)))
+    let playerGap = Infinity, queueGap = Infinity
     for(const tram of trains){
       const ahead=(tram.x-x)*dx+(tram.z-z)*dz
       if(ahead<0||ahead>45)continue
       const side=Math.abs((tram.x-x)*dz-(tram.z-z)*dx)
       const across=Math.abs(tram.fx*dz-tram.fz*dx)
-      if(side<2.43+across*4.45)target=Math.min(target,Math.max(0,(ahead-9)*.95))
+      if(side<2.43+across*4.45){
+        queueGap=Math.min(queueGap,ahead)
+        target=Math.min(target,Math.max(0,(ahead-9)*.95))
+      }
     }
     // A clear line of sight to the Capitol when waiting at the roundabout.
     if (protectView) target *= smoothstep(Math.hypot(x, z - 167), 54, 75)
-    for (const p of [state.carPosition, state.position]) {
+    for (const p of state.mode === 'walk' ? [state.carPosition, state.walkerPosition] : [state.carPosition]) {
       const ahead = (p.x - x) * dx + (p.z - z) * dz
       const side = Math.abs((p.x - x) * dz - (p.z - z) * dx)
-      if (ahead > 0 && side < 2.96) target = Math.min(target, Math.max(0, (ahead - 9.5) * .71))
+      if (ahead > 0 && side < 2.96) {
+        target = Math.min(target, Math.max(0, (ahead - 9.5) * .71))
+        if (side < 2.33 && ahead < 11.4 && state.mode !== 'drone') playerGap = Math.min(playerGap, ahead)
+      }
     }
 
     const ix = Math.floor(x / cellSize), iz = Math.floor(z / cellSize)
@@ -246,13 +259,23 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         if (gap <= 0 || gap > 34) continue
         const parallel = dx * other.dx + dz * other.dz
         const lateral = rx * dz - rz * dx
-        if (parallel > .5 && Math.abs(lateral) < 2) {
+        if (other.drift) {
+          // A wreck can be sideways across a lane, or facing oncoming traffic.
+          // Reserve its projected width even if it was originally curbside.
+          const across = Math.abs(dx * other.dz - dz * other.dx)
+          if (Math.abs(lateral) < 2.07 + across * 1.79) {
+            queueGap = Math.min(queueGap, gap)
+            target = Math.min(target, Math.max(0, (gap - 7.18) * .79))
+          }
+        } else if (parallel > .5 && Math.abs(lateral) < 2) {
+          queueGap = Math.min(queueGap, gap)
           target = Math.min(target, Math.max(0, (gap - 6.42) * .78))
         } else if (Math.abs(parallel) < .5 && gap > 4.5 && !other.brakingForLight) {
           // At crossings yield to vehicles already in the junction or
           // arriving from the right at approximately the same time.
           const crossing = -rx * other.dx - rz * other.dz
           if (crossing > -3 && crossing < gap + (lateral < 0 ? 6 : -6)) {
+            queueGap = Math.min(queueGap, gap)
             target = Math.min(target, Math.max(0, (gap - 7) * .64))
           }
         }
@@ -260,7 +283,14 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     const limit = signals ? signalSpeed(lane, next, car.progress, car.speed, dt) : Infinity
     car.brakingForLight = limit < lane.speed * car.cruise
-    car.speed = Math.min(limit, clamp(target, car.speed - 8.9 * dt, car.speed + 3.26 * dt))
+    if (incidents.active()) target = incidents.safePace(car, target)
+    // Normal braking handles the approach. Also bound this step so a newly
+    // revealed stationary vehicle cannot be crossed on a slow frame.
+    const queueLimit = queueGap < 6 && dt > 0 ? Math.max(0, (queueGap - 5.22) / dt) : Infinity
+    car.speed = Math.min(limit, queueLimit, clamp(target, car.speed - 8.9 * dt, car.speed + 3.26 * dt))
+    if (car.blocked || playerGap < Infinity) {
+      incidents.blocked(car, dt, playerGap < queueGap && !car.brakingForLight && !protectView)
+    }
     car.progress += dt * car.speed
     while (car.progress >= car.lane.length) {
       car.progress -= car.lane.length
@@ -310,6 +340,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     m.spin+=turn
     b.drift={vx:vx-dv.x*ratio,vz:vz-dv.z*ratio,spin:(b.drift?.spin??0)+turn*ratio,wait:2.8,resting:false}
     b.speed=0
+    incidents.bump(b,dv.closing)
     confine(a);confine(b)
   }
 
@@ -324,19 +355,31 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     const speed=Math.hypot(motion.vx,motion.vz)
     const friction=Math.max(0,1-(car.cruise?5.8:8.5)*dt/Math.max(.01,speed))
     motion.vx*=friction;motion.vz*=friction;motion.spin*=Math.exp(-2.45*dt)
-    if(motion.wait>0||speed>.15)return
+    if(speed>.15)return
+    motion.vx=motion.vz=0
+    if(motion.wait>0||incidents.occupied(car))return
     if(!car.cruise){motion.resting=true;return}
-    if(Math.hypot(car.x-state.carPosition.x,car.z-state.carPosition.z)<11)return
+    if(Math.hypot(car.x-state.carPosition.x,car.z-state.carPosition.z)<6.4)return
+    if(state.mode==='walk'&&Math.hypot(car.x-state.walkerPosition.x,car.z-state.walkerPosition.z)<3.5)return
     const {x,z,dx,dz}=car
+    if(!motion.returning){
+      // Rejoin at the nearest point on this segment. Pulling a car all the
+      // way back to the original collision point makes a long crash rewind.
+      const lane=car.lane
+      car.progress=clamp((x-lane.x)*lane.dx+(z-lane.z)*lane.dz,0,lane.length-.001)
+      motion.returning=true
+    }
     locate(car)
-    const f=1-Math.exp(-1.35*dt)
+    const distance=Math.hypot(x-car.x,z-car.z)
+    const f=Math.min(1-Math.exp(-1.35*dt),2.78*dt/Math.max(.001,distance))
     const turn=Math.atan2(dx*car.dz-dz*car.dx,dx*car.dx+dz*car.dz)
-    if(Math.hypot(x-car.x,z-car.z)<.06&&Math.abs(turn)<.025){
+    if(distance<.06&&Math.abs(turn)<.025){
       car.drift=undefined
       return
     }
     car.x=x+f*(car.x-x);car.z=z+f*(car.z-z)
-    car.dx=Math.sin(angle+turn*f);car.dz=-Math.cos(angle+turn*f)
+    const heading=angle+clamp(turn*(1-Math.exp(-1.83*dt)),-1.36*dt,1.36*dt)
+    car.dx=Math.sin(heading);car.dz=-Math.cos(heading)
   }
 
   function collide(car:Vehicle,state:State) {
@@ -346,7 +389,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     if(Math.abs(p.x-car.x)>5.7||Math.abs(p.z-car.z)>5.7||p.y-height(car.x,car.z)>1.85)return
     const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw)
     const hit=contact(
-      {x:p.x,z:p.z,fx,fz,halfWidth:walking?.27:.999,halfLength:walking?.27:2.32},
+      {x:p.x,z:p.z,fx,fz,halfWidth:walking?.27:state.halfWidth??.999,halfLength:walking?.27:state.halfLength??2.32},
       hull(car)
     )
     if(!hit)return
@@ -372,6 +415,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       spin:turn*.8,wait:2.8,resting:false
     }
     car.speed=0
+    incidents.bump(car,change.closing)
     return {strength:change.closing,spin:turn,nx,nz}
   }
 
@@ -391,7 +435,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     bins.clear()
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i]
-      if (car.cruise === 0) continue
+      if (car.cruise === 0 && !car.drift) continue
       if(!distantStep&&!firstFrame&&(car.x-camera.x)**2+(car.z-camera.z)**2>600**2)continue
       if (firstFrame && car.lane.lights) {
         car.progress = startingProgress(car.lane, car.progress)
@@ -402,7 +446,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       bins.set(id, i)
     }
     firstFrame = false
-    for (const child of group.children) (child as T.InstancedMesh).count = 0
+    for (const batch of batches) batch.count = 0
     visible.length=0
     for (const car of cars) {
       const distance = (car.x - camera.x) ** 2 + (car.z - camera.z) ** 2
@@ -435,14 +479,15 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         chain(a,b)
       }
     }
+    incidents.update(dt,state,visible,trains,pushOut,render)
     if(!render)return contacted?{strength,spin,nx,nz}:undefined
     for(const car of visible)display(car)
-    for (const child of group.children) {
-      const batch = child as T.InstancedMesh
+    for (const batch of batches) {
       batch.instanceMatrix.needsUpdate = true
       if (batch.instanceColor) batch.instanceColor.needsUpdate = true
     }
     if(contacted)return {strength,spin,nx,nz}
   }
-  return { group, update, setTrains(hulls:Hull[]){trains=hulls}, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
+  return { group, update, onIncident:incidents.onIncident, setDriver:incidents.setDriver,
+    setTrains(hulls:Hull[]){trains=hulls}, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

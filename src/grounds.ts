@@ -1,7 +1,8 @@
 import * as T from 'three'
 
 type Point = [number, number]
-type Obstacle = {minX:number, maxX:number, minZ:number, maxZ:number, maxY?:number}
+import type {Obstacle} from './game/collision'
+import type {Breakable} from './game/breakables'
 type Batch = {
   geom: T.BufferGeometry
   mat: T.Material
@@ -242,7 +243,21 @@ export function createGrounds() {
   put(branch,0x65594a,107,3.1,103,.63,3.4,.63)
   block(107,103,6,6)
 
+  // Capitol trees are made of many independent branch and leaf instances.
+  // Bind all of a tree's ranges to one trunk before starting the next tree.
+  const spans:{batch:Batch,target:Breakable,first:number,end:number}[]=[]
+  function fixture(kind:Breakable['kind']){
+    const start=batches.map(b=>b.matrices.length)
+    return ()=>{
+      const target:Breakable={kind}
+      obstacles.at(-1)!.target=target
+      batches.forEach((batch,i)=>{
+        if(start[i]<batch.matrices.length)spans.push({batch,target,first:start[i],end:batch.matrices.length})
+      })
+    }
+  }
   function lamp(x:number,z:number) {
+    const finish=fixture('lamp')
     block(x,z,.34,.34)
     put(cylinder,dark,x,.23,z,.245,.46,.245)
     put(branch,dark,x,.78,z,.168,.75,.168)
@@ -251,8 +266,10 @@ export function createGrounds() {
     put(cylinder,dark,x,3.74,z,.24,.12,.24)
     put(bulbs,0xfff1d1,x,4.05,z,.273,.34,.273)
     put(cylinder,dark,x,4.37,z,.122,.06,.122)
+    finish()
   }
   function bench(x:number,z:number,s:number) {
+    const finish=fixture('fixture')
     obstacles.push({minX:x-.28,maxX:x+.28,minZ:z-1.17,maxZ:z+1.17,maxY:1})
     for(const dz of [-.9,.9]) {
       put(box,dark,x,.26,z+dz,.47,.48,.075)
@@ -260,6 +277,7 @@ export function createGrounds() {
     }
     for(let i=-2;i<=2;i++) put(box,0x694b32,x+i*.109,.53,z,.098,.06,2.34)
     for(let i=0;i<3;i++) put(box,0x73563e,x+(.245+i*.015)*s,.7+i*.12,z,.055,.099,2.34)
+    finish()
   }
   for(const s of [-1,1]) {
     for(const z of [50,71,93,113,135,150]) lamp((z===50?23:z===150?21:14)*s,z)
@@ -285,6 +303,7 @@ export function createGrounds() {
     branch.colors.push(new T.Color(0x4b3b30).multiplyScalar(.64+random()*.6))
   }
   function tree(x:number,z:number,h:number,bloom:boolean) {
+    const finish=fixture('tree')
     const base=new T.Vector3(x,0,z)
     const top=new T.Vector3(x+(random()-.5)*h*.095,h*.33,z+(random()-.5)*.65)
     limb(base,top,.032*h)
@@ -309,6 +328,7 @@ export function createGrounds() {
       }
     }
     block(x,z,h*.053,h*.053)
+    finish()
   }
   for(const side of [-1,1]) {
     // Two rows of Yoshino cherries along Memorial Walkway, keeping the
@@ -325,6 +345,11 @@ export function createGrounds() {
   }
   for(const b of batches){
     const mesh = new T.InstancedMesh(b.geom,b.mat,b.matrices.length)
+    for(const {batch,target,first,end} of spans){
+      if(batch!==b)continue
+      const pieces=target.pieces??=[]
+      pieces.push({mesh,first,end})
+    }
     b.matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,b.colors[i])})
     mesh.castShadow=b.cast
     mesh.receiveShadow=true

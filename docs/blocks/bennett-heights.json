@@ -1,0 +1,17 @@
+{
+  "bennett":{"way":595951312,"curb":[39,1181],"groundCells":101,"samples":[{"box":[55,1167,134,1174],"cells":541,"rise":32.7},{"box":[62,1176,77,1197],"cells":315,"rise":39.7},{"box":[125,1191,132,1199],"cells":56,"rise":36.2},{"box":[43,1172,45,1186],"cells":18,"rise":4.9}]},
+  "tower":{"way":595951268,"curb":[197,1155],"groundCells":97,"samples":[{"box":[160,1161,172,1166],"cells":60,"rise":37.6},{"box":[160,1180,178,1197],"cells":306,"rise":39.3},{"box":[193,1166,201,1177],"cells":88,"rise":39.0},{"box":[195,1205,199,1210],"cells":20,"rise":5.0}]},
+  "northGarage":{"way":595951309,"curb":[119,1235],"groundCells":105,"samples":[{"box":[83,1240,152,1257],"cells":1173,"rise":16.2},{"box":[156,1240,159,1247],"cells":21,"rise":20.9},{"box":[96,1262,128,1275],"cells":416,"rise":14.3}]},
+  "crest":{"way":1509648864,"curb":[224,1287],"groundCells":80,"samples":[{"box":[164,1246,211,1262],"cells":752,"rise":23.9},{"box":[201,1277,215,1293],"cells":224,"rise":25.3}]},
+  "courtN":{"way":1509648865,"curb":[224,1287],"groundCells":80,"samples":[{"box":null,"cells":333,"rise":7.9}]},
+  "courtS":{"way":1509648866,"curb":[224,1287],"groundCells":80,"samples":[{"box":null,"cells":376,"rise":7.8}]},
+  "sky":{"way":835836211,"curb":[15,1291],"groundCells":82,"samples":[{"box":[21,1283,30,1299],"cells":144,"rise":69.1},{"box":[37,1281,42,1298],"cells":85,"rise":79.4},{"box":[46,1284,64,1297],"cells":234,"rise":74.9},{"box":[65,1281,69,1297],"cells":64,"rise":76.5}]},
+  "skyGarage":{"way":1319342081,"curb":[122,1311],"groundCells":45,"samples":[{"box":null,"cells":2385,"rise":14.1}]},
+  "maverik":{"way":595951347,"curb":[15,1344],"groundCells":80,"samples":[{"box":[21,1328,27,1354],"cells":156,"rise":45.9},{"box":[31,1332,42,1352],"cells":220,"rise":50.6}]},
+  "la":{"way":595951831,"curb":[79,1365],"groundCells":100,"samples":[{"box":null,"cells":154,"rise":5.5}]},
+  "southGarage":{"way":595951280,"curb":[117,1365],"groundCells":71,"samples":[{"box":[94,1343,139,1352],"cells":405,"rise":14.0},{"box":[92,1354,96,1359],"cells":20,"rise":17.9},{"box":[139,1353,141,1359],"cells":12,"rise":17.9},{"box":[94,1317,112,1331],"cells":252,"rise":12.1}]},
+  "barX":{"way":595952121,"curb":[154,1365],"groundCells":105,"samples":[{"box":[143,1345,166,1359],"cells":322,"rise":3.8}]},
+  "beer":{"way":595951897,"curb":[175,1365],"groundCells":84,"samples":[{"box":null,"cells":261,"rise":4.0}]},
+  "johnny":{"way":595951998,"curb":[188,1365],"groundCells":86,"samples":[{"box":null,"cells":319,"rise":4.5}]},
+  "stratford":{"way":595951866,"curb":[206,1365],"groundCells":93,"samples":[{"box":null,"cells":659,"rise":13.9}]}
+}

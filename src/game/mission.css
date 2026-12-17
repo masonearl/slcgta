@@ -1,0 +1,27 @@
+#cargoPrompt.cargo-task,.cargo-item.cargo-task>svg{color:#77f1d5}
+#cargoPrompt.cargo-task kbd{background:#77f1d5}
+#startMission{flex:1.68;min-width:max-content;padding:0 6px;font-size:14px;color:#8df1da;border-color:#8eead64a;background:#8eead60d}
+#startMission:hover{background:#8eead621}
+#mission{
+  position:absolute;top:max(13%,76px);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:4px;background:#0f1821eb;color:white;
+  border:1px solid #ffffff25;border-left:3px solid #77f1d5;border-radius:7px;
+  box-shadow:0 7px 20px #0002;max-width:94vw
+}
+#mission button{border:none;background:transparent;line-height:1.25}
+#mission button:hover{background:#ffffff14}
+#mission button:first-child{display:grid;grid-template-columns:1fr auto;gap:3px 20px;text-align:left;padding:8px 11px;font-size:14px}
+#mission button:last-child{font-size:21px;padding:0 9px;min-width:35px}
+#mission b{color:#77f1d5}
+#mission small{font:500 12px var(--mono);text-align:right}
+#mission span{grid-column:1/-1;font-weight:500}
+#mission:not([hidden])~#notice{top:max(25%,146px)}
+@media(pointer:coarse) and (orientation:portrait){
+  #mission{top:164px;width:max-content}
+  #mission:not([hidden])~#notice{top:234px}
+}
+@media(max-height:550px){
+  #mission{top:auto;bottom:74px;width:max-content}
+  #mission button:first-child{font-size:12px;gap:2px 16px;padding:5px 9px}
+  #mission:not([hidden])~#notice{top:70px}
+}

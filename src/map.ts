@@ -21,6 +21,8 @@ export const places = central ? [
   {title:'Social Hall',x:-8.8,z:1011,yaw:Math.PI,cameraYaw:2.22},
   {title:'Eagle Gate',x:2.1,z:916,yaw:0},
   {title:'Memory Grove',x:220,z:343,yaw:0},
+  {title:'Beer Bar',x:188,z:1375,yaw:-Math.PI/2,cameraYaw:-.99},
+  {title:'Fisher Brewing Co.',x:-1019,z:2825,yaw:-Math.PI/2,cameraYaw:-.817},
   {title:'Tulie Bakery',x:1871.71,z:2585,yaw:0},
   {title:'The Avenues',x:520,z:257,yaw:Math.PI*.5}
 ] : district.stops
@@ -37,6 +39,7 @@ export function area({x,z}:Position) {
   if(z<505&&x>170) return x<400?'Memory Grove':'The Avenues'
   if(z<520&&x>-825) return z<-750?'Ensign Peak':'Capitol Hill'
   if(z<610) return 'Marmalade'
+  if(x< -610&&x> -1510&&z>2260&&z<3240)return 'Granary District'
   if(z>2160) return 'Central City'
   if(x<-1330) return 'The Gateway'
   if(x<-890&&z>1590) return 'Pioneer Park'

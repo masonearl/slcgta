@@ -3,6 +3,23 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  templeeast:{x:-238,z:867,yaw:0,cameraYaw:-.688},
+  templedoor:{x:-272.5,z:787.2,yaw:-1.57,cameraYaw:-1.33},
+  templewest:{x:-412,z:697,yaw:Math.PI/2,cameraYaw:2.246},
+  templesouth:{x:-329,z:879,yaw:0,cameraYaw:.165},
+  templenorth:{x:-323,z:670,yaw:Math.PI,cameraYaw:3.039},
+  fisher:{x:-1019,z:2825,yaw:-Math.PI/2,cameraYaw:-.817},
+  bennett:{x:4.9,z:1217,yaw:0,cameraYaw:1.02},
+  plaza:{x:4.6,z:1152,yaw:Math.PI,cameraYaw:2.31},
+  federal:{x:45,z:1146,yaw:Math.PI/2,cameraYaw:2.28},
+  tower102:{x:236,z:1133,yaw:-Math.PI/2,cameraYaw:-2.31},
+  crest:{x:244,z:1231,yaw:Math.PI,cameraYaw:-2.55},
+  stratford:{x:230,z:1384,yaw:-Math.PI/2,cameraYaw:-.67},
+  beerbar:{x:188,z:1375,yaw:-Math.PI/2,cameraYaw:-.99},
+  southdeck:{x:151,z:1375,yaw:-Math.PI/2,cameraYaw:-.86},
+  maverik:{x:-7.5,z:1380,yaw:0,cameraYaw:.74},
+  sky:{x:-8,z:1236,yaw:Math.PI,cameraYaw:2.56},
+  liberty:{x:5,z:1322,yaw:0,cameraYaw:.59},
   delta:{x:-991.5,z:920.7,yaw:-2.355},
   depot:{x:-1167,z:902.8,yaw:-1.57,cameraYaw:-1.63},
   parking:{x:-1106,z:1141.5,yaw:-1.57,cameraYaw:-.87},

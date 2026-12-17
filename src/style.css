@@ -33,8 +33,9 @@ svg.lucide{width:19px;height:19px;stroke-width:2}
 #hud button{pointer-events:auto}
 header{position:absolute;top:max(env(safe-area-inset-top),var(--edge));left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right));display:flex;align-items:center;gap:17px}
 #openCity,nav{border:1px solid #ffffff35;border-radius:6px;background:#101114f2;box-shadow:0 2px 8px #09152242;backdrop-filter:blur(8px);overflow:hidden}
-#openCity{font:700 17px/1 Barlow,sans-serif;letter-spacing:-.35px;white-space:nowrap;height:42px;padding:0 9px 0 5px;gap:9px}
+#openCity{font:700 17px/1 Barlow,sans-serif;letter-spacing:-.35px;white-space:nowrap;height:42px;padding:0 9px;gap:10px}
 #openCity img{display:block;flex:none}
+#openCity span{padding:3px 0 3px 10px;border-left:1px solid #ffffff35;font:700 15px/1 Barlow,sans-serif;letter-spacing:-.15px}
 #openCity kbd{font:500 11px var(--mono);padding:0;min-width:21px;height:21px;border-radius:4px;background:#ffffff09;color:#d6d7da;border:1px solid #ffffff38;margin-left:4px}
 #openCity:hover,#openCity:focus-visible{background:#202124;border-color:#efb170}
 #openCity:hover kbd,#openCity:focus-visible kbd{color:#ffcb85;border-color:#e8ab6480}
@@ -72,8 +73,8 @@ kbd{font:500 12px var(--mono);text-transform:uppercase;display:inline-flex;align
 #notice{position:absolute;top:15%;left:50%;transform:translateX(-50%);padding:9px 15px;border-radius:7px;letter-spacing:.4px;font-weight:600;font-size:14px;text-align:center;background:#10131cbd;transition:opacity .25s}
 #notice:empty{opacity:0}
 #start{display:grid;grid-auto-rows:min-content;align-content:center;justify-items:center;gap:16px;background:radial-gradient(ellipse at 50% 36%,#233341,#10151d 72%)}
-#start img{width:clamp(65px,10vh,84px);height:auto;box-shadow:0 10px 28px #050b1666;border-radius:21%}
-#start h1{font:700 clamp(36px,5vw,60px)/1.1 Barlow,sans-serif;letter-spacing:-.04em;text-transform:none}
+#start img{width:clamp(148px,31vh,264px);height:auto;filter:drop-shadow(0 7px 19px #050b1670)}
+#start h1{font:700 clamp(13px,2.4vh,18px)/1.2 Barlow,sans-serif;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase}
 #start p{color:#c8d1d8;text-align:center;font:500 12px/1.5 var(--mono);max-width:min(86%,430px)}
 .loader{height:3px;width:min(260px,65%);margin-top:8px;background:#ffffff20;overflow:hidden;border-radius:2px}
 .loader span{display:block;width:42%;height:100%;background:#ffbc73;animation:load 1.2s ease-in-out infinite alternate}
@@ -99,7 +100,9 @@ h3{font-size:12px;text-transform:uppercase;color:var(--gold);letter-spacing:1.8p
 select,#lights{min-height:32px;font-size:14px;border-radius:6px}
 select option{background:#202832}
 #lights[aria-pressed=true]{color:var(--gold)}
-#paints{display:flex;gap:7px}
+#vehicle{max-width:74%}
+#paints{display:flex;flex-wrap:wrap;gap:7px;justify-content:end}
+@media(max-width:370px){#paints{gap:5px}#vehicle{padding:0 5px}}
 #paints button{width:24px;height:24px;min-height:0;border-radius:50%;border:1px solid #fff4;padding:0}
 #paints button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
 footer{color:#b4bdc7;font-size:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;padding:15px 0}
@@ -145,7 +148,7 @@ footer a{text-decoration:underline;text-underline-offset:2px}
   #hints span:nth-child(n+4),#expand{display:none}
   #time{padding:0 8px;min-width:89px;font-size:12px}
   #openCity{font-size:15px;gap:7px;padding:0 9px 0 5px;height:40px}
-  #openCity img{width:28px;height:28px}
+  #openCity img{width:48px;height:30px}
   nav button{width:39px;height:38px;min-height:38px}
   header{gap:8px}
   #location{gap:10px}
@@ -265,7 +268,7 @@ footer a{text-decoration:underline;text-underline-offset:2px}
 #quick{min-height:25px;font-size:12px;padding:0 6px}
 @media(max-width:620px){#turn:not(:empty){max-width:152px;font-size:12px}}
 
-@media(max-width:360px){#openCity span{display:none}#openCity{width:40px;padding:0}}
+@media(max-width:405px){#openCity span{display:none}#openCity{width:68px;padding:0}}
 @media(max-width:620px){#stops{max-height:145px}#mapPane{width:min(100%,50vh)}#atlas{width:100%}}
 #areas{display:flex;gap:4px;flex-wrap:wrap}
 #areas button{font-size:12px;color:#f5c690;min-height:28px;padding:0 6px;border-radius:3px}

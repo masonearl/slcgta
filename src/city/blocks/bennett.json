@@ -1,0 +1,18 @@
+{
+  "id": "central-123-1262",
+  "buildings": [
+    {"name":"Wallace F. Bennett Federal Building","way":595951312,"parts":[["421,11625,1428,12083","bennett"]]},
+    {"name":"102 Tower","way":595951268,"parts":[["1543,11590,2207,12118","tower"]]},
+    {"name":"Federal block parking","way":595951309,"parts":[["764,12388,1596,12769","northGarage"]]},
+    {"name":"Liberty Crest","way":595951948,"parts":[["1609,12438,2207,13264","crest"],["1728,12648,2136,12748","courtN"],["1705,12955,2196,13056","courtS"]]},
+    {"name":"Liberty Sky","way":835836211,"parts":[["194,12752,806,13022","sky"]]},
+    {"name":"Liberty Sky parking","way":1319342081,"parts":[["806,12765,1581,13103","skyGarage"]]},
+    {"name":"Maverik Base Camp","way":595951347,"parts":[["185,13234,494,13607","maverik"]]},
+    {"name":"123 East 200 South","way":595951831,"parts":[["767,13380,853,13609","la"]]},
+    {"name":"200 South parking","way":595951280,"parts":[["901,13127,1419,13604","southGarage"]]},
+    {"name":"149 East 200 South","way":595952121,"parts":[["1418,13394,1674,13607","barX"]]},
+    {"name":"Beer Bar","way":595951897,"parts":[["1672,13394,1818,13608","beer"]]},
+    {"name":"165 East 200 South","way":595951998,"parts":[["1816,13310,1940,13608","johnny"]]},
+    {"name":"Stratford Apartments","way":595951866,"parts":[["1939,13332,2204,13607","stratford"]]}
+  ]
+}

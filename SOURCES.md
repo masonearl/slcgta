@@ -107,4 +107,6 @@ independent and unaffiliated with the teams or leagues.
 - [Tulie Bakery](https://tuliebakery.com/) is the reference for the 863 East 700 South menu sample. Prices were checked on December 16, 2026. The interior and counters are illustrative. Business signs use plain text with inferred styles and positions. Actual storefronts and menus may differ.
 - The additional district data, Liberty Park paths, building coordinates, storefront fits and street signs are derived from © OpenStreetMap contributors under ODbL 1.0. See the [geographic notes](public/geo/README.md).
 
-See the [street block register](docs/blocks/README.md) for the Social Hall source list, original in-game views and open modeling questions.
+- [Fisher Brewing's expansion drawings](https://www.slcdocs.com/Planning/AdminHearings/2021/Final%20Staff%20Report_%20Fisher%20Brewery%20Expansion.pdf) and the [city redevelopment report](https://rda.slc.gov/wp-content/uploads/2023/12/SLC-RDA-Digital-Annual-Report-Site.pdf#page=13) inform the 800 South frontage. The east bays follow the proposed elevations. Tables, lighting and equipment are estimates.
+- The [Bennett survey](docs/blocks/bennett/survey.md) covers Beer Bar, Bar-X and the rest of that perimeter. See the [street block register](docs/blocks/README.md) for source lists, driving views and open questions.
+- The [Salt Lake Temple model notes](src/city/temple/README.md) document the tower geometry, staircases and exterior references.

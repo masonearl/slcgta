@@ -1,5 +1,6 @@
 import * as T from 'three'
 import park from './liberty.json'
+import {streetObstacles} from '../game/destruction'
 import { createTrees } from './trees'
 import type { GroundHeight } from './terrain'
 import type { BuildingBounds } from './buildings'
@@ -134,8 +135,9 @@ export function libertyPark(heightAt:GroundHeight, obstacles:BuildingBounds[]) {
     [1291,3854],[1297,3848],[1301,3839],[1303,3857],[1311,3860],[1317,3853],[1314,3842],
     [1322,3759],[1326,3771],[1325,3787],[1332,3789],[1340,3789],[1357,3787],[1353,3770],
     [1356,3762],[1347,3753],[1338,3746],[1331,3746]]
-  group.add(createTrees(grove.flatMap(([x,z])=>[x*10,z*10]),heightAt))
-  for(const p of grove)post(p,.17,5)
+  const islandTrees=createTrees(grove.flatMap(([x,z])=>[x*10,z*10]),heightAt)
+  group.add(islandTrees)
+  for(const b of streetObstacles(islandTrees,new T.Group(),heightAt))obstacles.push({...b,maxY:b.maxY!})
   const finishes:Record<string,number>={walk:0xc0b8a7,trail:0x987957,cycleway:0x686863,
     bridge:0xd2c2aa,service:0x858582}
   for(const {material,width,points} of park.paths){

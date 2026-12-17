@@ -11,6 +11,12 @@ export async function fetchDirectory(){
   const r=await fetch(dataPath+'places.json')
   if(!r.ok)throw Error('Place data unavailable')
   const {places}=await r.json() as SearchData
+  // Route to the street entrances instead of a point inside each bar.
+  if(central)for(const place of places){
+    if(place.name==='Beer Bar'){place.x=180.4;place.z=1362}
+    if(place.name==='Fisher Brewing Company'){place.x=-1038.72;place.z=2813.25}
+    if(place.name==='Bar-X'){place.x=161;place.z=1362}
+  }
   if(central)for(const [name,[x,z]] of Object.entries(rail.stations)){
     const lines=[...new Set(rail.services.filter(s=>s.stops.includes(name)).map(s=>s.line))].sort()
     places.push({name:name+' Station',x,z,category:'TRAX',address:'TRAX · '+lines.join(' / ')})
@@ -24,7 +30,7 @@ export function searchPanel(data:Destination[],getPosition:()=>Location,onChoice
   const list=document.querySelector<HTMLElement>('#matches')!
   const stops=document.querySelector<HTMLElement>('#stops')!
   const heading=document.querySelector<HTMLElement>('#resultTitle')!
-  const entries=data.map(place=>({place,text:clean([place.name,place.address,place.mall?'City Creek':'',place.name==='Delta Center'?'Utah Jazz Utah Mammoth basketball hockey':''].join(' '))}))
+  const entries=data.map(place=>({place,text:clean([place.name,place.address,place.mall?'City Creek':'',place.name==='Fisher Brewing Company'?'Fisher Brewery':'',place.name==='Delta Center'?'Utah Jazz Utah Mammoth basketball hockey':''].join(' '))}))
   function results(){
     const terms=search.value.split(/\s+/).map(clean).filter(Boolean)
     const group=category.value

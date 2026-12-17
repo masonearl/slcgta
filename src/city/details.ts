@@ -73,45 +73,4 @@ export function streetLamps(points:number[],heightAt:GroundHeight) {
   }}
 }
 
-// Coarse architectural cues for the downtown skyline. The building shells
-// and lower sections come from OSM, the six spires are visual approximations.
-export function templeSpires(heightAt:GroundHeight) {
-  const group = new T.Group()
-  const stone:T.BufferGeometry[] = []
-  const roof:T.BufferGeometry[] = []
-  const ornaments:T.BufferGeometry[] = []
-  for(const side of [-1,1]) {
-    for(const i of [-1,0,1]) {
-      const x=-312+side*23.1, z=777+i*13.4
-      const top=64-(side<0 ? 2.8 : 0)-Math.abs(i)*8
-      const podium=top-17
-      stone.push(new T.BoxGeometry(8.65,podium-26,8.65).translate(x,(26+podium)/2,z))
-      for(const h of [32,podium-4,podium]) {
-        stone.push(new T.BoxGeometry(9.45,.72,9.45).translate(x,h,z))
-      }
-      for(const u of [-3.94,3.94]) for(const v of [-3.94,3.94]) {
-        stone.push(new T.CylinderGeometry(.74,.83,podium-25,8).translate(x+u,(podium+27)/2,z+v))
-        roof.push(new T.ConeGeometry(.86,3.8,8).translate(x+u,podium+2.82,z+v))
-      }
-      roof.push(new T.CylinderGeometry(3.55,4.05,3.45,8).translate(x,podium+1.85,z))
-      roof.push(new T.ConeGeometry(3.72,13.75,8).translate(x,top-6.875,z))
-      ornaments.push(new T.SphereGeometry(.52,8,6).translate(x,top,z))
-    }
-  }
-  for(const side of [-1,1]) for(let i=-2;i<=2;i++) {
-    const x=-312+i*7.55, z=777+side*14.9
-    stone.push(new T.BoxGeometry(1.6,33,1.8).translate(x,16.5,z))
-    roof.push(new T.ConeGeometry(1.06,3.34,4).translate(x,34.67,z))
-  }
-  const add = (pieces:T.BufferGeometry[], color:number) => {
-    const mesh=new T.Mesh(mergeGeometries(pieces),new T.MeshLambertMaterial({color}))
-    mesh.castShadow=mesh.receiveShadow=true
-    group.add(mesh)
-  }
-  add(stone,0xcfc9bf)
-  add(roof,0xbfbfb9)
-  add(ornaments,0xe8b245)
-  group.name='Salt Lake Temple · spires'
-  group.position.y=heightAt(-312,777)
-  return group
-}
+export {templeSpires,templeWalk} from './temple'

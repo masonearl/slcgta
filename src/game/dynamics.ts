@@ -4,11 +4,11 @@ export const gravity = 9.80665
 export const curbMass = 1550
 export const gripLimit = 1.16 * gravity
 const brakeLimit = 1.04 * gravity
-export function drivetrain(v:number, throttle:number, handbrake:boolean, grade:number, dt:number) {
+export function drivetrain(v:number, throttle:number, handbrake:boolean, grade:number, dt:number, powerScale=1) {
   const speed = Math.abs(v)
   const braking = throttle * v < 0
-  const power = throttle >= 0 ? 225000 : 70000
-  const engine = Math.min(throttle >= 0 ? 7.7 : 4.8, power / (curbMass * Math.max(.1, speed)))
+  const power = throttle >= 0 ? 225000*powerScale : 70000
+  const engine = Math.min(throttle >= 0 ? 7.7*powerScale : 4.8, power / (curbMass * Math.max(.1, speed)))
   const thrust = handbrake ? 0 : throttle * (braking ? brakeLimit : engine)
   const incline = gravity * grade / Math.hypot(1, grade)
   const aero = .5 * 1.2 * .69 / curbMass * speed * speed
@@ -44,8 +44,8 @@ export function cornerThrottle(v:number, throttle:number, turn:number) {
 
 // Limit steering to what the contact patches can deliver. Reserve some
 // lateral force to catch existing slip as the throttle or wheel changes.
-export function steeringRate(angle:number,v:number,acceleration:number,handbrake:boolean){
-  const desired=Math.tan(angle)*v/wheelbase
+export function steeringRate(angle:number,v:number,acceleration:number,handbrake:boolean,base=wheelbase){
+  const desired=Math.tan(angle)*v/base
   const available=Math.sqrt(Math.max(1,gripLimit**2-acceleration**2))
   const limit=handbrake?1.65:Math.min(1.62,.90*available/Math.max(1,Math.abs(v)))
   return Math.min(limit,Math.max(-limit,desired))
@@ -58,4 +58,17 @@ export function tireSlip(v:number, acceleration:number, loose:boolean, dt:number
   const limit = (loose ? 5.7 : available) * dt
   const correction = Math.min(limit, Math.abs(v) * (1 - Math.exp(-(loose ? 4.5 : 24) * dt)))
   return v - Math.sign(v) * correction
+}
+
+// With power and steering held, feed torque through the rear wheels instead
+// of applying the parking brake. Track heading and motion separately so the
+// tail steps out without accelerating the car sideways on every tick.
+export function driftArc(speed:number,slip:number,steer:number,throttle:number,grade:number,dt:number) {
+  const load=Math.min(1,speed/6)
+  const yawRate=steer*load*Math.min(1.68,16/Math.max(1,speed))
+  const target=-steer*load*.61
+  const angle=slip+(target-slip)*(1-Math.exp(-4.1*dt))
+  const thrust=throttle*Math.min(7.4,145/Math.max(1,speed))
+  const acceleration=thrust-.21-.018*speed**2-.11*speed*Math.abs(steer)-gravity*grade
+  return {speed:Math.max(0,speed+Math.max(-6,acceleration)*dt),angle,yawRate,acceleration:Math.max(-6,acceleration)}
 }

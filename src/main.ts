@@ -1,3 +1,5 @@
+import {destruction,streetObstacles} from './game/destruction'
+import type {Breakable} from './game/breakables'
 import {streetView} from './city/blocks/views'
 import {shopFloor} from './city/tulie'
 import {central,limits,district,dataPath,olympusDrive,olympusLot,wasatch,olympusDestination,foothills} from './regions'
@@ -96,22 +98,18 @@ async function boot() {
     if(door){p.x=door.x;p.z=door.z}
   }
   const labels=placeLabels(camera,points,city.heightAt,city.obstacles)
-  const fixtures=[]
-  for(const [list,step] of [[city.furniture.trees,2],[city.furniture.streetTrees,2],[city.furniture.lamps,4]] as const){
-    for(let i=0;i<list.length;i+=step){
-      const x=list[i]*.1,z=list[i+1]*.1
-      fixtures.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,maxY:city.heightAt(x,z)+5})
-    }
-  }
+  const fixtures=streetObstacles(city.trees,city.lamps,city.heightAt)
+  const capitolTarget:Breakable={kind:'building',object:capitol}
   const lobbyLevel=city.heightAt(east(0,-85),south(0,-85))
   const world:World={
     bounds:limits,
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):atriumFloor(x,z,city.heightAt(x,z)+plazaLift(x,z),lobbyLevel),
-    walkHeightAt:(x,z,previousY)=>z>800&&x>-500?shopFloor(x,z,city.walkHeightAt(x,z,previousY),city.heightAt):world.heightAt(x,z)+campus.terrace(x,z),
+    walkHeightAt:(x,z,previousY)=>z>740&&x>-500?shopFloor(x,z,city.walkHeightAt(x,z,previousY),city.heightAt):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
       {minX:-247.23,maxX:-242.17,minZ:1021.75,maxZ:1109.25,vehiclesOnly:true,maxY:city.heightAt(-245,1065)+4},
       ...[1058,1093].map(z=>({minX:-245.12,maxX:-244.28,minZ:z-2.1,maxZ:z+2.1,maxY:city.heightAt(-245,z)+1})),
-      ...city.obstacles,...campus.obstacles,...street.obstacles,...fixtures,
+      ...city.obstacles,...street.obstacles,...fixtures,...(central?campus.obstacles:[]),
+      ...(central?[
       ...[-7,0,7].map(x=>({minX:x-1.1,maxX:x+1.1,minZ:59,maxZ:61,maxY:x===0?25:3.39})),
       {minX:-62.1,maxX:62.1,minZ:-27.1,maxZ:27.1,maxY:25},
       {minX:-18,maxX:18,minZ:-37,maxZ:-27,maxY:21},
@@ -120,8 +118,10 @@ async function boot() {
         const x=(i-3.5)*4.2672
         return {minX:x-.7,maxX:x+.7,minZ:29.84,maxZ:31.2,maxY:21}
       }),
+      ].map(box=>({...box,target:capitolTarget})):[])
     ]
   }
+  capitolTarget.members=world.obstacles.filter(b=>b.target===capitolTarget)
   let walkers:ReturnType<typeof import('./game/pedestrians').pedestrians>|undefined
   const sidewalk=new T.Group()
   scene.add(sidewalk)
@@ -129,6 +129,7 @@ async function boot() {
   const startPoint=central?streetView():district.key==='holladay'?
     (view==='olympus'?olympusDrive:view==='foothills'?foothills:view==='wasatch'?wasatch:view==='trailhead'?olympusLot:undefined):undefined
   const game=createGame(scene,camera,world,startPoint??places[0],(source,clips)=>{
+    traffic.setDriver(source,clips)
     void import('./game/pedestrians').then(({pedestrians})=>{
       walkers=pedestrians(game,world,source,clips)
       sidewalk.add(walkers.group)
@@ -151,7 +152,11 @@ async function boot() {
     city.night(i===2)
     reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
-  },quality,points,labels.toggle,run,grid)
+  },quality,points,labels.toggle,run,grid,world.heightAt)
+  traffic.onIncident(ui.incident)
+  const damage=destruction(world,city.lamps,city.details,ui.cargo.drop)
+  world.strike=damage.strike
+  effects.group.add(ui.cargo.group,damage.group)
   let shock=0
   const shake=!matchMedia("(prefers-reduced-motion: reduce)").matches
   let lastTime=0,hudUpdate=-100,pausedFrame=0,lastShadow=-100,cacheX=Infinity,cacheZ=Infinity
@@ -201,7 +206,10 @@ async function boot() {
       }
       if(sidewalk.visible)walkers?.update(dt)
       effects.update(dt)
+      damage.update(dt)
       run.tick(dt)
+      ui.mission.update(dt)
+      ui.cargo.update(dt)
       light.update(camera)
       if(now-hudUpdate>40) {
         hudUpdate=now

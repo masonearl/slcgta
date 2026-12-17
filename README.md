@@ -20,6 +20,27 @@ interiors and the rest of the valley remain future work.
 
 ## Things to try
 
+- Press **Escape → Start mission · Opening Night** on Capitol Hill. Get out
+  with **F**, walk to the mint marker and press **X** for the film reel.
+  Use **X** by your car to load it. Drive to the Delta Center, park near
+  the plaza and walk to the delivery ring. Press **X** to finish.
+  Beat your best time on a replay. Your first delivery unlocks Wasatch Violet.
+- Open **Escape → Vehicle** to switch between a sport coupe, an electric
+  sedan, a pickup and a 4×4. Pick a paint swatch to change the finish.
+  This browser saves the selection and keeps one shared trunk across cars.
+- Look for gold diamonds on foot. **X** collects souvenirs and salvage.
+  **I** opens the 12 kg backpack and 60 kg trunk. Transfer items beside
+  your vehicle or while seated. Discovered souvenirs and stored items save
+  locally. Loose salvage disappears when you leave the area.
+- Visit [Beer Bar and Bar-X](https://slcgta.dev/?view=beerbar) on 200 South,
+  [Fisher Brewing](https://slcgta.dev/?view=fisher) on 800 South and
+  [Salt Lake Temple](https://slcgta.dev/?view=templeeast). These are
+  exterior models. Try **T** twice for a view of the evening lights.
+
+| 200 South | 800 South |
+| --- | --- |
+| ![Beer Bar and Bar-X at dusk](docs/blocks/views/beerbar-night.jpg) | ![Fisher Brewing Company](docs/gallery/fisher.jpg) |
+
 - Choose **M → Mount Olympus** or [start on 4500 South](https://slcgta.dev/?area=holladay&view=olympus).
   Follow the 6.5 km route east along 4500 and 4430 South. Turn south on
   Wasatch Boulevard and enter the one-way lot from its south end. Compare
@@ -84,6 +105,9 @@ interiors and the rest of the valley remain future work.
 | Look around, zoom, recenter | Drag, scroll, C |
 | Leave or enter the car | F near the car |
 | Handbrake or jump | Space |
+| Powered drift | Hold W + Space + A or D |
+| Collect, load cargo or deliver | X |
+| Inventory | I |
 | Run on foot | Shift |
 | Nearby restaurant menu on foot | E |
 | Fly, return | V |
@@ -107,7 +131,8 @@ Press a button to connect. Use RT/R2 for gas, LT/L2 for brake or reverse,
 the left stick to steer, the right stick to look, Y/triangle to enter or
 leave, A/cross to run, X/square to jump and RB/R1 to brake. Use the D-pad
 up for the drone, down to reset, Menu/Options to pause and View/Create for
-the map. Press D-pad right at the arena entrance or inside to switch seats.
+the map. Hold gas, RB/R1 and steer for a drift. D-pad right interacts
+with nearby cargo, opens the arena doors or switches seats inside.
 Choose with A/cross and return with B/circle. The browser and OS must recognize the controller.
 
 Touch devices have a virtual stick and context-sensitive buttons. Double-tap
@@ -125,12 +150,19 @@ on the current device. All graphics modes use the same physics and routes.
 
 The coupe uses a 2.77 m wheelbase, a nominal 1,550 kg mass, speed-dependent
 steering, power-limited acceleration, grade, drag and combined tire grip.
-The driver can slide under heavy steering and the handbrake. Fixed obstacles
+Power plus handbrake and steering initiates a drift. Release the handbrake to regain grip. Fixed obstacles
 use a spatial index, a three-circle chassis and mapped wall edges where
 available. Cars use oriented rectangles, mass-dependent momentum transfer,
 friction and yaw impulses. A struck vehicle can hit another car or a wall.
 Traffic queues at modeled signals on a shared simulation clock.
-Stronger impacts deform the corresponding panel on the coupe. Respawn
+A blocked driver can honk. After a serious crash an occupied car can stop
+and its driver can get out and report it, or stay inside if both doors
+are blocked. The call and dispatch messages are simulated in the game.
+Strong impacts can knock down lamps, trees and signs. Hard hits can bring
+down buildings and scatter salvage. Buildings collapse as sections. Roads,
+terrain, moving trains and some decorative props remain intact. Reloading
+the area restores damaged scenery.
+Stronger impacts deform the corresponding panel on the player vehicle. Respawn
 with **R** to repair it. Dents are cosmetic. Walkers follow selected paths
 near the Capitol, City Creek and the arena and step aside around vehicles.
 

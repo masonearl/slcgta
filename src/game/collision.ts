@@ -1,6 +1,11 @@
 import * as T from 'three'
 
+import type {Breakable} from './breakables'
+
+export type Strike=(box:Obstacle,speed:number,x:number,z:number,nx:number,nz:number)=>number
 export type Obstacle = {
+  removed?:boolean
+  target?:Breakable
   minX: number
   minZ: number
   maxX: number
@@ -33,28 +38,33 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
   const nearby = (p: T.Vector3) => grid.get(key(Math.floor(p.x / cell), Math.floor(p.z / cell))) ?? empty
   const clamp = T.MathUtils.clamp
 
-  let rebound = 0, impact = 0
-  function contact(p: T.Vector3, velocity: T.Vector3, nx: number, nz: number, depth: number) {
-    p.x += nx * depth
-    p.z += nz * depth
-    const inward = Math.min(0, velocity.x * nx + velocity.z * nz)
-    impact = Math.max(impact, -inward)
-    const impulse = inward * (inward < -2 ? 1 + rebound : 1)
-    velocity.x -= nx * impulse
-    velocity.z -= nz * impulse
-  }
-
-  function pushOut(p: T.Vector3, velocity: T.Vector3, r: number, dx = 0, dz = 0, restitution = 0) {
-    rebound = restitution
-    impact = 0
+  function pushOut(p: T.Vector3, velocity: T.Vector3, r: number, dx = 0, dz = 0, restitution = 0, strike?:Strike) {
+    // Keep the accumulator local. Creating a pickup inside a contact can
+    // re-enter pushOut to check for a clear spot on the sidewalk.
+    let impact = 0
+    let current:Obstacle|undefined
+    function contact(nx:number,nz:number,depth:number) {
+      const inward = Math.min(0, velocity.x * nx + velocity.z * nz)
+      impact = Math.max(impact, -inward)
+      const keep = current && strike && inward < -4 ?
+        strike(current,-inward,p.x+dx-nx*(r-depth),p.z+dz-nz*(r-depth),nx,nz) : 0
+      if (!keep) {
+        p.x += nx * depth
+        p.z += nz * depth
+      }
+      const impulse = inward * (keep ? 1-keep : inward < -2 ? 1 + restitution : 1)
+      velocity.x -= nx * impulse
+      velocity.z -= nz * impulse
+    }
     for (const b of nearby(p)) {
-      if (b.vehiclesOnly && r < .8) continue
+      if (b.removed || (b.vehiclesOnly && r < .8)) continue
       if (b.maxY !== undefined && b.maxY < p.y) continue
       const x = p.x + dx, z = p.z + dz
       const rx = x - clamp(x, b.minX, b.maxX)
       const rz = z - clamp(z, b.minZ, b.maxZ)
       const d2 = rx * rx + rz * rz
       if (d2 >= r * r) continue
+      current=b
       if (b.footprint) {
         // The box above is only the broad phase. Resolve against the closest
         // point on the actual wall, including angled lots and recessed doors.
@@ -72,27 +82,28 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
         if (!inside && nearest >= r * r) continue
         const dist = Math.sqrt(nearest) * (inside ? -1 : 1)
         if (Math.abs(dist) > 1e-7) {
-          contact(p, velocity, ax / dist, az / dist, r - dist)
+          contact(ax / dist, az / dist, r - dist)
           continue
         }
       }
       if (d2 > 1e-9) {
         const d = Math.sqrt(d2)
-        contact(p, velocity, rx / d, rz / d, r - d)
+        contact(rx / d, rz / d, r - d)
       } else {
         // A teleport or a very thin wall can put the center inside the box.
         const d = Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z)
-        if (d === x - b.minX) contact(p, velocity, -1, 0, r + d)
-        else if (d === b.maxX - x) contact(p, velocity, 1, 0, r + d)
-        else if (d === z - b.minZ) contact(p, velocity, 0, -1, r + d)
-        else contact(p, velocity, 0, 1, r + d)
+        if (d === x - b.minX) contact(-1, 0, r + d)
+        else if (d === b.maxX - x) contact(1, 0, r + d)
+        else if (d === z - b.minZ) contact(0, -1, r + d)
+        else contact(0, 1, r + d)
       }
     }
+    current=undefined
     const x = p.x + dx, z = p.z + dz
-    if (x < bounds.minX + r) contact(p, velocity, 1, 0, bounds.minX + r - x)
-    if (x > bounds.maxX - r) contact(p, velocity, -1, 0, x - bounds.maxX + r)
-    if (z < bounds.minZ + r) contact(p, velocity, 0, 1, bounds.minZ + r - z)
-    if (z > bounds.maxZ - r) contact(p, velocity, 0, -1, z - bounds.maxZ + r)
+    if (x < bounds.minX + r) contact(1, 0, bounds.minX + r - x)
+    if (x > bounds.maxX - r) contact(-1, 0, x - bounds.maxX + r)
+    if (z < bounds.minZ + r) contact(0, 1, bounds.minZ + r - z)
+    if (z > bounds.maxZ - r) contact(0, -1, z - bounds.maxZ + r)
     return impact
   }
 
@@ -100,7 +111,7 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
   function cameraDistance(p: T.Vector3, dx: number, dz: number, desired: number, height: number) {
     let length = desired
     for (const b of nearby(p)) {
-      if (b.vehiclesOnly || (b.maxY !== undefined && b.maxY < p.y + height - .2)) continue
+      if (b.removed || b.vehiclesOnly || (b.maxY !== undefined && b.maxY < p.y + height - .2)) continue
       const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9)
       const x1 = (b.minX - .14 - p.x) * ix, x2 = (b.maxX + .14 - p.x) * ix
       const z1 = (b.minZ - .14 - p.z) * iz, z2 = (b.maxZ + .14 - p.z) * iz

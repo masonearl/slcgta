@@ -104,6 +104,28 @@ On the local Chrome build, two 5.8-second acceleration runs from Main and State 
 
 Run `uv run scripts/city_creek_east.py`, `uv run scripts/canopy.py` and `uv run scripts/blocks.py` in sequence with the same `SLC_CACHE` as the city bake. The first command fetches a small OSM extract if absent. It requires the two existing reduced lidar tiles 12TVL2413 and 12TVL2513. Recheck the doors, cutouts, stop codes and roof samples if the map or feed changes.
 
-**Next in the queue** is [State Street to 200 East, 100 South to 200 South](https://slcgta.dev/blocks/#central/central-123-1262). Its index contains 15 outlines and parts.
+## Bennett block · exterior reviewed December 16, 2026
+
+The [15 outlines and parts](https://slcgta.dev/blocks/#central/central-123-1262)
+between State, 200 East, 100 South and 200 South form 13 groups. The
+[perimeter inventory](bennett/survey.md) records the façade references,
+lidar sampling, mapped fixtures and remaining approximations.
+
+| Approach | In-game views |
+| --- | --- |
+| State and 100 South | [Federal Building](views/bennett.jpg) · [Plaza](views/plaza.jpg) · [North entrance](views/federal.jpg) |
+| 200 East | [102 Tower](views/tower102.jpg) · [Liberty Crest](views/crest.jpg) |
+| 200 South | [Stratford](views/stratford.jpg) · [Beer Bar](views/beerbar.jpg) · [Bar-X at night](views/beerbar-night.jpg) · [Parking deck](views/southdeck.jpg) |
+| State | [Maverik](views/maverik.jpg) · [Liberty Sky](views/sky.jpg) · [South entrance](views/liberty.jpg) |
+
+All 11 approaches were checked in Chrome with labels off by day and at
+twilight. Each check also accelerated, left the vehicle and walked. The
+200 South review led to a paved apron and brighter lettering above Beer Bar.
+A short local acceleration run from [Beer Bar](https://slcgta.dev/?view=beerbar)
+averaged 60.0 animation frames per second with a 19 ms 95th percentile.
+The walk averaged 60.2 with a 21 ms 95th percentile. Both ran at 1728 × 1117
+and 2× scale with adaptive resolution. Performance varies by device.
+
+**Next in the queue** is [Main Street to State Street, 100 South to 200 South](https://slcgta.dev/blocks/#central/central--123-1260). Its index contains 28 outlines and parts.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

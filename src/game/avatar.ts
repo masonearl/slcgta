@@ -3,12 +3,12 @@ import { Parts, contactShadow, material, type Point } from './geometry'
 import { gaitClock, limb, posture } from './gait'
 
 const fabric = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .81 })
-const jacket = material(0x25373f)
-const rib = material(0x18242a)
-const jeans = material(0x344561)
-const denim = material(0x2e3950)
+const jacket = material(0x202531)
+const rib = material(0x10151d)
+const jeans = material(0x263041)
+const denim = material(0x1e2836)
 const tee = material(0xd8d1bc)
-const accent = material(0xed652e)
+const accent = material(0xe43817)
 const skin = material(0xb77450)
 const hair = material(0x2a1c1a)
 const dark = material(0x121a22)
@@ -59,6 +59,9 @@ function makeTorso() {
     [.561, .233, .135], [.615, .124, .098], [.632, .07, .071],
   ])
   tailor(p, rib, [[.066, .182, .14], [.112, .198, .159]])
+  tailor(p, accent, [[.081, .192, .152], [.091, .197, .157]])
+  tailor(p, accent, [[.501,.24,.153], [.54,.249,.149], [.567,.231,.137], [.616,.126,.099]])
+  tailor(p, tee, [[.469,.235,.154], [.483,.238,.153]])
   p.oval(rib, .174, .113, .106, 0, .542, .107)
   p.oval(jacket, .174, .09, .11, 0, .557, .113)
   p.line(rib, .021, [[-.099, .577, -.084], [-.135, .615, .013], [0, .62, .164],
@@ -67,7 +70,8 @@ function makeTorso() {
   for (const s of [-1, 1]) {
     p.line(tee, .004, [[s * .103, .595, -.09], [s * .057, .528, -.144], [s * .036, .419, -.157]])
     p.line(rib, .009, [[s * .114, .18, -.131], [s * .164, .234, -.077], [s * .181, .291, -.044]])
-    p.line(tee, .005, [[s * .072, .313, .138], [s * .029, .371, .149], [0, .329, .144]], 4)
+    p.line(tee, .008, [[s * .136, .306, .106], [s * .074, .385, .149], [0, .317, .145]], 4)
+    p.line(accent, .007, [[s * .118,.246,.121],[0,.216,.154]])
   }
   return p.fabric(fabric)
 }
@@ -106,13 +110,17 @@ function makeLeg(s: number) {
 
 function makeArm(s: number) {
   const p = new Parts()
-  p.oval(jacket, .083, .083, .09, 0, 0, 0)
+  p.oval(accent, .083, .083, .09, 0, 0, 0)
+  tailor(p, accent, [[0,.083,.09],[-.125,.081,.085]])
+  tailor(p, tee, [[-.125,.081,.085],[-.162,.079,.083]])
+  tailor(p, accent, [[-.162,.079,.083],[-.177,.076,.081]])
   tailor(p, jacket, [
     [0, .082, .088], [-.107, .08, .085], [-.209, .066, .072], [-.24, .077, .08],
     [-.259, .066, .069], [-.303, .067, .071],
   ])
   p.oval(jacket, .068, .069, .072, 0, -.301, 0)
-  if (s === -1) p.box(accent, .01, .05, .079, -.078, -.103, 0, .005)
+  p.box(rib, .01, .038, .089, s*.079, -.076, 0, .005)
+  for(const z of [-.025,0,.025]) p.box(tee,.009,.022,.012,s*.081,-.076,z)
   const arm = p.fabric(fabric)
   arm.position.set(s * .233, .521, 0)
   arm.rotation.z = s * .127
@@ -121,6 +129,7 @@ function makeArm(s: number) {
     [-.205, .061, .065], [-.232, .053, .056],
   ])
   tailor(p, rib, [[-.226, .053, .056], [-.267, .044, .049], [-.268, .027, .031]])
+  p.line(accent,.017,[[s*.059, 0, 0], [s*.057,-.08,0], [s*.042,-.217,0]])
   p.oval(skin, .034, .081, .047, 0, -.303, 0)
   p.oval(skin, .02, .046, .019, -s * .021, -.309, -.04)
   for (let i = 0; i < 4; i++) p.oval(skin, .015, .046, .013, -s * .014, -.361 + i * .005, -.026 + i * .019)

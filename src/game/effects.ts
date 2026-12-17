@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {createGame,World} from '../game'
+import {models} from './garage'
 import {gravity} from './dynamics'
 
 // Two reusable batches for marks from the rear tires and short-lived pieces
@@ -24,7 +25,7 @@ export function roadEffects(game:ReturnType<typeof createGame>,world:World) {
     const forward=-Math.sin(yaw)*nx+Math.cos(yaw)*nz
     game.damage.strike(right,forward,strength)
     if(strength<7)return
-    const reach=1/Math.max(Math.abs(right),Math.abs(forward)/2.3,.43)
+    const reach=1/Math.max(Math.abs(right),Math.abs(forward)/state.halfLength,.43)
     const n=Math.min(32,Math.ceil(strength*.94))
     for(let i=0;i<n;i++){
       if(debris.length>=48)debris.shift()
@@ -63,8 +64,8 @@ export function roadEffects(game:ReturnType<typeof createGame>,world:World) {
     if(!state.sliding||state.mode!=='drive'){drawing=false;return}
     const c=Math.cos(state.yaw),s=Math.sin(state.yaw),p=state.carPosition
     for(let i=0;i<2;i++){
-      const a=last[i], lateral=i===0?-.804:.804
-      const x=p.x+lateral*c-1.39*s,z=p.z+lateral*s+1.39*c
+      const a=last[i], lateral=(i===0?-1:1)*(state.halfWidth-.186)
+      const x=p.x+lateral*c-models[state.model].axle*s,z=p.z+lateral*s+models[state.model].axle*c
       const y=world.heightAt(x,z)+.032
       const gap=Math.hypot(x-a.x,y-a.y,z-a.z)
       if(drawing&&gap<.24)continue

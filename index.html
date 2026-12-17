@@ -9,7 +9,7 @@
     <meta property="og:image" content="https://slcgta.dev/capitol.jpg"/>
     <meta property="og:url" content="https://slcgta.dev/"/>
     <meta property="og:description" content="Drive Capitol Hill, walk through City Creek, and catch a simulated game at the Delta Center."/>
-    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=2"/>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg?v=3"/>
     <link rel="preload" href="/sky.webp" as="image" crossorigin="anonymous"/>
     <link rel="preload" href="/game/driver.glb" as="fetch" crossorigin="anonymous"/>
     <title>SLC GTA — Salt Lake City Free Roam</title>
@@ -22,7 +22,7 @@
         <canvas id="labels" aria-hidden="true"></canvas>
         <header>
           <button id="openCity" aria-haspopup="dialog" aria-keyshortcuts="M" title="Map and fast travel (M)" aria-label="Open Salt Lake City map">
-            <img src="/mark.svg?v=2" width="30" height="30" alt="" draggable="false">
+            <img src="/mark.svg?v=3" width="54" height="34" alt="" draggable="false">
             <span>Salt Lake City</span><kbd aria-hidden="true">M</kbd>
           </button>
           <canvas id="compass" width="620" height="90" aria-label="Camera compass"></canvas>
@@ -67,7 +67,7 @@
         </div>
       </div>
       <div id="start" role="status">
-        <img src="/mark.svg?v=2" alt="" width="84" height="84">
+        <img src="/mark.svg?v=3" alt="" width="224" height="140">
         <h1>Salt Lake City</h1>
         <div class="loader"><span></span></div>
         <p id="loading">Loading Capitol Hill</p>
@@ -86,12 +86,16 @@
           <button id="startSprint" title="Start a timed run (J)">Capitol Sprint</button>
           <button id="gameNight">Game night</button><button id="survey" title="Explore empty grid (G)">City grid</button>
         </div>
+        <div class="row"><label for="vehicle">Vehicle</label><select id="vehicle"></select></div>
+        <div class="row"><span>Paint</span><div id="paints" role="group" aria-label="Paint"></div></div>
         <h3>Controls</h3>
         <div class="guide">
           <div><span>Move</span><kbd>W A S D</kbd></div>
           <div><span>Look around</span><kbd>Drag</kbd></div>
           <div><span>Enter / exit</span><kbd>F</kbd></div>
           <div><span>Handbrake / jump</span><kbd>Space</kbd></div>
+          <div>Collect / trunk <kbd>X</kbd></div><div>Inventory <kbd>I</kbd></div>
+          <div><span>Drift</span><kbd>W + Space + A/D</kbd></div>
           <div><span>Fly / return</span><kbd>V</kbd></div>
           <div><span>Rise / descend</span><kbd>E / Q</kbd></div>
           <div><span>Sprint / fly fast</span><kbd>Shift</kbd></div>
@@ -114,12 +118,11 @@
             <div>Jump <kbd>X / □</kbd></div><div>Handbrake <kbd>RB / R1</kbd></div>
             <div>Drone <kbd>↑</kbd></div><div>Respawn <kbd>↓</kbd></div>
             <div>Horn <kbd>LS press</kbd></div><div>Center <kbd>RS press</kbd></div>
-          </div><p>View / Create opens the map. Menu / Options pauses. Use the D-pad, A / × to choose and B / ○ to go back. D-pad right opens the arena doors and changes seats.</p>
+          </div><p>View / Create opens the map. Menu / Options pauses. Use the D-pad, A / × to choose and B / ○ to go back. D-pad right collects items, opens a nearby trunk or door, and changes arena seats.</p>
         </details>
         <h3>Customize</h3>
         <div class="row"><span>Place names · B</span><button id="names" aria-pressed="true">On</button></div>
         <div class="row"><label for="sunlight">Time of day</label><select id="sunlight"></select></div>
-        <div class="row"><span>Paint</span><div id="paints"></div></div>
         <div class="row"><label for="detail">Graphics · K</label><select id="detail"><option value="auto">Adaptive</option><option value="high">High</option><option value="low">Performance</option></select></div>
         <div class="row"><span>Headlights</span><button id="lights" aria-pressed="false">Off</button></div>
         <footer><a href="https://github.com/masonearl/slcgta" target="_blank" rel="noopener">GitHub ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span>USGS · USDA</span></footer>

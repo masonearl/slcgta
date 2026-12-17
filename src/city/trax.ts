@@ -190,7 +190,7 @@ export function createRail(world:World){
     for(const train of trains)for(const {hull,car} of train.sections){
       if(Math.abs(p.x-hull.x)>8||Math.abs(p.z-hull.z)>8||p.y>car.position.y+3.66)continue
       const hit=contact({x:p.x,z:p.z,fx:Math.sin(state.yaw),fz:-Math.cos(state.yaw),
-        halfLength:foot?.3:2.32,halfWidth:foot?.3:.999},hull)
+        halfLength:foot?.3:state.halfLength??2.32,halfWidth:foot?.3:state.halfWidth??.999},hull)
       if(!hit)continue
       const {nx,nz,depth}=hit
       p.x+=nx*(depth+.01);p.z+=nz*(depth+.01)

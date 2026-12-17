@@ -1,0 +1,59 @@
+@import "./mission.css";
+#cargoPrompt{
+  position:absolute;left:50%;bottom:max(70px,10%);transform:translateX(-50%);
+  white-space:nowrap;background:#101720eb;border-color:#ffffff38;
+  min-height:40px;box-shadow:var(--shadow);font-size:14px;gap:8px
+}
+#cargoPrompt kbd{background:var(--gold);color:#171c23}
+#cargoPrompt small{color:var(--gold);font:500 12px var(--mono)}
+#cargoPrompt small:empty{display:none}
+#doors:not([hidden])~#cargoPrompt,#shopPrompt:not([hidden])~#cargoPrompt{bottom:calc(max(70px,11%) + 50px)}
+.journeys+.cargo-actions{border-top:0}
+#openInventory{flex:1;min-width:0;padding:0 6px;font-size:14px}
+#openInventory svg,#inventory svg{width:18px;height:18px}
+#openInventory kbd{height:21px;font-size:11px}
+#inventory[open]{width:min(94vw,728px);display:flex;flex-direction:column}
+#inventory .panel-title{padding:10px 15px}
+#inventory .panel-title button{width:38px;padding:0}
+.cargo-content{overflow:auto;padding:15px 16px 0;overscroll-behavior:contain}
+.cargo-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.cargo-columns section{min-width:0}
+.cargo-header,.cargo-item,#inventory li{display:flex;align-items:center;gap:7px}
+.cargo-header,.cargo-header h3{color:var(--gold);margin:0}
+#inventory small,.cargo-empty,.cargo-status{color:#bfccd8;font-size:13px}
+#inventory small{margin-left:auto;white-space:nowrap;font:500 11px var(--mono)}
+.cargo-meter{overflow:hidden;margin:8px 0 4px;background:#ffffff26;border-radius:5px}
+.cargo-meter div{height:4px;background:var(--gold)}
+.cargo-empty{padding:9px 0}
+.cargo-item{min-height:51px;gap:5px;padding:5px 1px;font-size:14px}
+.cargo-item+.cargo-item{border-top:1px solid #ffffff14}
+.cargo-item span{margin-right:auto}
+.cargo-item b{font-weight:600}
+.cargo-item small{display:block;margin-top:2px}
+.cargo-item button{padding:0 8px;font-size:13px;min-width:36px;min-height:34px;border-radius:5px}
+.cargo-item button:first-of-type{color:var(--gold)}
+.cargo-item button:disabled{opacity:.48;cursor:default}
+#inventory details{margin-top:12px;border-top:1px solid #ffffff26}
+#inventory summary{padding:12px 0;font-weight:600;font-size:14px;cursor:pointer}
+#inventory ul{padding:0;margin:0 0 12px}
+#inventory li{font-size:14px;padding:4px 0}
+.cargo-status{padding:10px 16px;background:#0002;border-top:1px solid #ffffff14}
+@media(max-width:715px){
+  .cargo-content{padding:12px 12px 0}
+  .cargo-columns{grid-template-columns:1fr;gap:14px}
+  .cargo-item button{min-width:32px;padding:0 6px}
+}
+@media(max-width:460px){
+  .cargo-actions{flex-wrap:wrap;padding-top:5px}
+  #openInventory{flex-basis:100%}
+}
+@media(pointer:coarse){
+  #cargoPrompt{bottom:max(155px,21%)}
+  #cargoPrompt kbd,#openInventory kbd{display:none}
+  #doors:not([hidden])~#cargoPrompt,#shopPrompt:not([hidden])~#cargoPrompt{bottom:calc(30% + 46px)}
+  .cargo-item button{min-height:39px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+  #cargoPrompt{bottom:22px}
+  #doors:not([hidden])~#cargoPrompt,#shopPrompt:not([hidden])~#cargoPrompt{bottom:22px}
+}

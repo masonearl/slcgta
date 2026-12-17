@@ -105,3 +105,38 @@ test('walk camera follows without feeding a held direction back into the next fr
   game.update(1/60,{forward:1})
   assert.equal(cam.fov,lens,'acceleration must not zoom out the mountains')
 })
+
+test('throttle plus handbrake holds a powered slide, then the tires hook up again',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-slide',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const g=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles:[]},{x:0,z:0,yaw:0})
+  const s=g.state
+  const slip=()=>Math.cos(s.yaw)*s.carVelocity.x+Math.sin(s.yaw)*s.carVelocity.z
+  for(const hz of [10,30,60,120])for(const right of [-1,1])for(const initial of [0,22]){
+    g.reset()
+    s.carVelocity.z=-initial
+    for(let i=0;i<3*hz;i++)g.update(1/hz,{forward:1,brake:true,right})
+    assert.ok(s.drifting&&s.sliding&&s.speed>11&&s.yaw*right>1.6)
+    assert.ok(slip()*right< -5)
+    for(let i=0;i<2*hz;i++)g.update(1/hz,{forward:1})
+    assert.ok(!s.drifting&&!s.sliding&&Math.abs(slip())<.2)
+    for(let i=0;i<5*hz;i++)g.update(1/hz,{brake:true})
+    assert.ok(s.speed<.05)
+  }
+})
+
+test('reverse clears a pinned bumper at walls, corners and posts',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-reverse',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const obstacles=[{minX:-50,maxX:50,minZ:-1,maxZ:0},{minX:-.15,maxX:.15,minZ:19.7,maxZ:20},{minX:33,maxX:36,minZ:0,maxZ:12}]
+  const g=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles},{x:0,z:4,yaw:0})
+  for(const hz of [10,30,60,120])for(const [x,z,yaw] of [[0,4,0],[0,24,0],[12,4,.14],[32,4,.09]]){
+    g.reset({x,z,yaw})
+    for(let i=0;i<2*hz;i++)g.update(1/hz,{forward:1})
+    const contact=g.state.position.clone()
+    for(let i=0;i<hz;i++)g.update(1/hz,{forward:-1})
+    assert.ok(g.state.reverse&&g.state.position.z-contact.z>1.7,'stuck at '+[x,z,hz])
+  }
+})

@@ -1,3 +1,5 @@
+import type {Obstacle} from '../game/collision'
+import {gap} from '../game/breakables'
 import * as T from 'three'
 import type {GroundHeight} from './terrain'
 
@@ -5,15 +7,17 @@ import type {GroundHeight} from './terrain'
 // offline to the corresponding OSM building. Names are drawn as plain text.
 export type Front=[string,number,number,number,number,number]
 const colors=['#234c45','#752e25','#1d2229','#214259','#255561','#7e4932','#39383c','#46364e']
-export function shopfronts(fronts:Front[],ground:GroundHeight){
+export function shopfronts(fronts:Front[],ground:GroundHeight,buildings:Obstacle[]=[]){
   const board=document.createElement('canvas')
   const cols=8,rows=Math.ceil(fronts.length/cols),width=256,rowHeight=32
   board.width=cols*width;board.height=rows*rowHeight
   const c=board.getContext('2d')!
   c.textAlign='center';c.textBaseline='middle'
   const signs:number[]=[],uv:number[]=[],position:number[]=[],color:number[]=[]
+  const ranges:number[]=[]
   const tint=new T.Color()
   for(const [i,[name,x,z,nx,nz,w]] of fronts.entries()){
+    ranges.push(position.length/3)
     const seed=(Math.abs(Math.round(x*101+z*19))+name.length)%colors.length
     const b=colors[seed]
     const col=i%cols,row=Math.floor(i/cols)
@@ -69,6 +73,30 @@ export function shopfronts(fronts:Front[],ground:GroundHeight){
   shop.receiveShadow=true
   const group=new T.Group()
   group.name='Mapped shop and restaurant fronts'
-  group.add(shop,new T.Mesh(letters,new T.MeshBasicMaterial({map:atlas,toneMapped:false})))
+  const text=new T.Mesh(letters,new T.MeshBasicMaterial({map:atlas,toneMapped:false}))
+  group.add(shop,text)
+  // Associate the whole shop (including the projected awning) with its
+  // nearest wall. Index by cell to avoid scanning every building per sign.
+  const cells=new Map<number,Obstacle[]>()
+  for(const b of buildings){
+    if(!b.target)continue
+    for(let i=Math.floor((b.minX-2)/128);i<=Math.floor((b.maxX+2)/128);i++)
+      for(let j=Math.floor((b.minZ-2)/128);j<=Math.floor((b.maxZ+2)/128);j++){
+        const key=i*4096+j
+        if(!cells.has(key))cells.set(key,[])
+        cells.get(key)!.push(b)
+      }
+  }
+  for(const [i,[,x,z]] of fronts.entries()){
+    let best=2,wall:Obstacle|undefined
+    for(const b of cells.get(Math.floor(x/128)*4096+Math.floor(z/128))??[]){
+      const d=gap(b,x,z)
+      if(d<best){wall=b;best=d}
+    }
+    if(!wall?.target)continue
+    const pieces=wall.target.pieces??=[]
+    pieces.push({mesh:shop,first:ranges[i],end:ranges[i+1]??position.length/3},
+      {mesh:text,first:i*6,end:i*6+6})
+  }
   return group
 }

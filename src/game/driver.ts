@@ -2,14 +2,16 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { Parts, material, shoeShadows } from './geometry'
+import { Parts, material, shoeShadows, type Point } from './geometry'
 import { gaitClock, groundGaits } from './gait'
+import { dressPlayer } from './apparel'
 
 function sunglasses() {
   const p = new Parts()
-  const frame = material(0x18191c, .38, .39)
-  const tint = material(0x324656, .12, .38)
-  const hinge = material(0xc4b89e, .3, .78)
+  const frame = material(0x18191c, .34, .19)
+  const tint = new T.MeshStandardMaterial({vertexColors: true, roughness: .128, metalness: .46, envMapIntensity: 1.54})
+  const hinge = material(0xf2c69a, .28, .69)
+  const amber = new T.Color(0xab6742), ink = new T.Color(0x1e2029), shade = new T.Color()
   for (const s of [-1, 1]) {
     const x = s * .0355
     const lens = new T.Shape()
@@ -17,19 +19,74 @@ function sunglasses() {
     lens.quadraticCurveTo(-.005, .024, .028, .016)
     lens.bezierCurveTo(.032, .005, .027, -.02, .011, -.019)
     lens.bezierCurveTo(-.003, -.022, -.026, -.014, -.028, .014)
-    for (const [mat, size, z] of [[frame, 1, .115], [tint, .883, .1177]] as const) {
+    for (const [mat, size, z] of [[frame, 1.059, .114], [tint, .883, .1167]] as const) {
       const geo = new T.ExtrudeGeometry(lens, { depth: .002, bevelThickness: .0006, bevelSize: .0008, bevelSegments: 2, curveSegments: 9 })
       geo.scale(size, size, 1)
+      if (mat === tint) {
+        const p = geo.getAttribute('position'), colors = new Float32Array(p.count * 3)
+        for (let i = 0; i < p.count; i++) {
+          const f = T.MathUtils.smoothstep(p.getY(i), -.022, .012)
+          shade.lerpColors(amber,ink,f).toArray(colors, i * 3)
+        }
+        geo.setAttribute('color', new T.BufferAttribute(colors, 3))
+      }
       if (s < 0) geo.rotateY(Math.PI)
-      geo.rotateY(s * .213)
+      geo.rotateY(s * .286)
       p.add(geo, mat, x, .038, z + (s < 0 ? .002 : 0))
     }
-    p.line(frame, .003, [[s * .061, .054, .118], [s * .069, .051, .101],
-      [s * .081, .04, .051], [s * .077, .023, .002], [s * .076, .009, -.008]])
-    p.box(hinge, .006, .002, .002, s * .06, .054, .114)
+    p.line(frame, .0034, [[s * .061, .053, .109], [s * .069, .051, .101],
+      [s * .081, .04, .051], [s * .079, .024, .009], [s * .077, .01, -.004]])
+    p.line(frame, .0027, [[s * .063,.05,.108],[s * .071,.046,.087],[s * .077,.043,.063]])
+    p.line(hinge,.0012,[[s * .07,.05,.105],[s * .075,.048,.091],[s * .078,.046,.08]],4)
+    p.box(hinge, .005, .002, .002, s * .061, .053, .111)
   }
   p.line(frame, .003, [[-.012, .051, .117], [0, .054, .12], [.012, .051, .117]], 5)
   return p.build()
+}
+
+// Fit a short stand collar to the upper spine. The open front tucks under
+// the existing lapels. Piping, lining and panels share one draw call.
+function collar() {
+  const p = new Parts()
+  const leather = material(0x1b2027), facing = material(0x313941)
+  const lining = material(0x10131b), edge = material(0xd63514)
+  function rim(f: number, s = 1) {
+    return Array.from({length: 37}, (_,i): Point => {
+      const a = .368 + (Math.PI - .368) * i / 18, c = Math.cos(a)
+      return [.129 * s * Math.sin(a), .280 + .032 * (1 - c) + f * .062, .013 + .102 * s * c]
+    })
+  }
+  p.surface(leather, [rim(0,1.109), rim(.69,1.048), rim(.86,1.029)])
+  p.surface(edge, [rim(.86,1.029),rim(.934,1.019)])
+  p.surface(facing, [rim(.934,1.019),rim(1),rim(1,.964)])
+  p.surface(lining, [rim(1,.964),rim(.91,.913),rim(.17,.97)])
+  for (const i of [0,36]) p.line(leather,.004,[rim(0,1.109)[i],rim(.7,1.038)[i],rim(1)[i]])
+  return p.fabric(new T.MeshStandardMaterial({vertexColors: true, roughness: .658, side: T.DoubleSide}))
+}
+
+function wristwatch() {
+  const p = new Parts()
+  const black = material(0x15191d), steel = material(0xb6b7b1)
+  const orange = material(0xfe4a1e), dial = material(0x293349)
+  function drum(m: T.Material, x: number, r: number, depth: number) {
+    const ring = new T.CylinderGeometry(r,r,depth,32)
+    ring.rotateZ(Math.PI/2)
+    p.add(ring,m,x,0,0)
+  }
+  p.add(new T.CylinderGeometry(.051,.054,.031,26).scale(1,1,1.173),black,0,0,0)
+  drum(black,-.051,.027,.013)
+  drum(steel,-.058,.025,.004)
+  drum(dial,-.061,.021,.003)
+  for (let j=0;j<12;j++) {
+    const a = Math.PI * j / 6
+    p.box(j ? steel : orange,.001,.003,.003,-.0627,.018*Math.cos(a),.018*Math.sin(a))
+  }
+  p.line(steel,.0013,[[-.063,.009,-.006],[-.063,0,0],[-.063,.007,.013]],5)
+  p.line(orange,.0008,[[-.064,.004,-.003],[-.064,-.015,.009]],1)
+  p.box(steel,.007,.008,.006,-.055,0,.026)
+  const watch = p.fabric(new T.MeshStandardMaterial({vertexColors:true, roughness:.35, metalness:.46}))
+  watch.position.set(0,-.004,-.007)
+  return watch
 }
 
 // One skeleton on foot and in the car. See public/game/CREDITS.md for the
@@ -39,18 +96,17 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
   const { scene, animations } = await loader.loadAsync('/game/driver.glb')
   groundGaits(scene, animations)
   onLoaded?.(clone(scene) as T.Group,animations)
+  dressPlayer(scene)
   scene.name = 'Driver'
   scene.rotation.y = Math.PI
   scene.getObjectByName('Head')?.add(sunglasses())
+  scene.getObjectByName('Spine2')?.add(collar())
+  scene.getObjectByName('LeftHand')?.add(wristwatch())
   scene.traverse(object => {
     if (!(object instanceof T.Mesh)) return
     object.castShadow = object.receiveShadow = true
     // A cached standing bounding sphere can omit the seated hair or shoes.
     if (object instanceof T.SkinnedMesh) object.frustumCulled = false
-    const mat = object.material as T.MeshStandardMaterial
-    if (mat.map) mat.map.anisotropy = 4
-    if (mat.name === 'Eyebrows' || mat.name === 'Eyelashes') mat.alphaTest = .1
-    if (mat.name === 'Outfit') mat.color.multiplyScalar(.77)
   })
   const mixer = new T.AnimationMixer(scene)
   function action(name: string) {

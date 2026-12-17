@@ -1,3 +1,4 @@
+import {coachwork,models,type Model} from './garage'
 import * as T from 'three'
 import { Parts, contactShadow, material, type Point } from './geometry'
 
@@ -161,7 +162,7 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
   }
 }
 
-function fascias(p: Parts, paint: T.Material, trim: T.Material, lamp: T.Material, tails: T.Material, reverse: T.Material) {
+function fascias(p: Parts, paint: T.Material, trim: T.Material, lamp: T.Material, tails: T.Material, reverse: T.Material,tag:T.Material) {
   const chrome = material(0xc2c8ce, .21, .92)
   const voids = material(0x08090b, .93)
   // Rear diffuser, exhausts, spoiler and wraparound LED strips.
@@ -180,7 +181,7 @@ function fascias(p: Parts, paint: T.Material, trim: T.Material, lamp: T.Material
   p.box(trim, 1.773, .051, .176, 0, .941, 2.216, .024)
   p.box(paint, 1.821, .026, .178, 0, .962, 2.225, .012)
   p.box(trim, .553, .243, .09, 0, .511, 2.244, .035)
-  p.box(plate(), .389, .193, .016, 0, .504, 2.292, .008)
+  p.box(tag, .389, .193, .016, 0, .504, 2.292, .008)
   p.box(trim, 1.746, .095, .329, 0, .142, -2.156, .028)
   p.box(trim, 1.081, .267, .11, 0, .311, -2.221, .056)
   for (let i = 0; i < 4; i++) p.box(voids, .984, .022, .04, 0, .245 + i * .046, -2.266, .007)
@@ -225,15 +226,24 @@ export function createCar() {
   const lamp = new T.MeshStandardMaterial({ color: 0xbfd0de, emissive: 0xfff2dc, emissiveIntensity: 0 })
   const tails = new T.MeshStandardMaterial({ color: 0x600602, emissive: 0xff0701, emissiveIntensity: .98 })
   const reverse = new T.MeshStandardMaterial({ color: 0x67666b, emissive: 0xfff6e1, emissiveIntensity: 0 })
-  const p = new Parts()
-  bodyShell(p, paint, glass, trim)
-  fascias(p, paint, trim, lamp, tails, reverse)
-  const steering = cabin(p, trim)
-  const body = p.build()
-  for (const mesh of body.children) {
-    if (mesh instanceof T.Mesh && mesh.material === glass) mesh.castShadow = false
-  }
+  const body=new T.Group()
+  const interior=new Parts()
+  const steering=cabin(interior,trim)
+  interior.build(body)
   body.add(steering)
+  const tag=plate()
+  const shells=new Map<Model,T.Object3D[]>()
+  function build(model:Model){
+    const p=new Parts()
+    if(model==='sport'){
+      bodyShell(p, paint, glass, trim)
+      fascias(p, paint, trim, lamp, tails, reverse,tag)
+    }else coachwork(p,model,paint,glass,trim,lamp,tails,reverse,tag)
+    const shell=[...p.build().children]
+    for(const mesh of shell)if(mesh instanceof T.Mesh&&mesh.material===glass)mesh.castShadow=false
+    shells.set(model,shell)
+    return shell
+  }
   const wheels = wheelHubs()
   root.add(wheels.hubs)
   const shadow = contactShadow(2.92, 5.882, 5, .81)
@@ -243,8 +253,23 @@ export function createCar() {
   beam.target.position.set(0, -.46, -14.3)
   beam.visible = false
   root.add(beam, beam.target)
+  let current:Model='sport'
+  let panels:T.Object3D[]=[]
+  function select(model:Model){
+    if(panels.length)body.remove(...panels)
+    panels=shells.get(model)??build(model)
+    body.add(...panels)
+    current=model
+    const spec=models[current]
+    body.position.y=spec.lift
+    wheels.fit(spec.tire,spec.axle,spec.width-.163)
+    shadow.scale.set(spec.width/.99,1,spec.length/2.325)
+    beam.position.set(0,.584+spec.lift,-spec.length-.035)
+  }
+  select('sport')
   return {
-    root, body, wheels, paint, beam, shadow,
+    root, body, wheels, paint, beam, shadow, select,
+    get spec(){return models[current]},
     update(distance: number, steer: number, braking: boolean, reversing: boolean) {
       wheels.update(distance, steer)
       steering.rotation.z = -steer * 2.7

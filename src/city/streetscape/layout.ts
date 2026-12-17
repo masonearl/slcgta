@@ -1,3 +1,4 @@
+import bennett from '../blocks/bennett-street.json'
 import east from '../blocks/city-creek-street.json'
 import social from '../blocks/social-street.json'
 import controls from './controls.json'
@@ -8,7 +9,7 @@ export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
   type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade' |
-        'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker' | 'fountain' | 'dock' | 'directory' | 'sculpture' | 'shelter',
+        'basin' | 'mailbox' | 'charger' | 'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker' | 'fountain' | 'dock' | 'directory' | 'sculpture' | 'shelter',
   source?: number, capacity?: number,
   upper?: boolean,
   label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
@@ -186,8 +187,25 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   // Surveyed curb furniture takes precedence over inferred placements.
   // Keep the GTFS boarding point separate from the physical shelter centre.
   const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
-  const surveyed=(x:number,z:number)=>hasSocial&&z>901&&z<1129&&
-    ((x>7&&x<236)||(x> -236&&x< -9))
+  const onBennett=(x:number,z:number)=>x>7&&x<236&&z>1146&&z<1374
+  const surveyed=(x:number,z:number)=>hasSocial&&(onBennett(x,z)||
+    (z>901&&z<1129&&((x>7&&x<236)||(x> -236&&x< -9))))
+  if(hasSocial)for(const item of bennett.fixtures){
+    let {x,z}=item
+    const shelter=item.type==='bus'&&item.code==='126631'
+    if(shelter){
+      const [a,,b]=bennett.shelter
+      x=(a[0]+b[0])/2
+      z=(a[1]+b[1])/2
+    }
+    // The game's northbound State Street is wider north of the plaza.
+    // Nudge only fixtures which would be on the asphalt or curb lip.
+    if(x<15)x=Math.max(x,z<1198?13.48:z>1300?12.47:12.25)
+    if(item.type==='bin')z-=1.49
+    const yaw=z<1156&&x>=16?Math.PI:z>1362?0:x<40?-halfPi:halfPi
+    add({x,z,yaw,source:item.id,type:item.type as Fixture['type'],
+      shelter,seat:shelter,capacity:item.capacity},.65)
+  }
   if(hasSocial)for(const item of east.fixtures){
     let {x,z}=item
     const yaw=z<921?Math.PI:z>1120?0:x< -222?-halfPi:x> -25?halfPi:0
@@ -306,9 +324,12 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
             setback(x - dx * 2.45, z - dz * 2.45) < 0.09) continue
         // Clear the State Street parking ramps, 200 East driveways and loading aprons.
         if(x> -22&&x< -10&&(Math.abs(z-952.7)<5.6||Math.abs(z-1038.2)<5.6))continue
-        if (surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
+        if (z<1134 && surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
           (z>1123 && (Math.abs(x-58.3)<5 || Math.abs(x-136)<5)) ||
           (z>1023 && z<1030 && [89.8,123.8,139.3].some(u=>Math.abs(x-u)<5)))) continue
+        if(onBennett(x,z)&&((z>1365&&[71.6,99.1].some(u=>Math.abs(x-u)<5.96))||
+          (x>227&&[1233.2,1265,1296.4].some(v=>Math.abs(z-v)<5.56))||
+          (x<15&&Math.abs(z-1227)<5.54)||(z<1156&&Math.abs(x-150.4)<5.42)))continue
         fixtures.push({ type: 'curb', x, z, yaw, span: 4.97 })
         if (z > 830 && z < 2100 && x > -960 && x < 540 && (t - 34) % 65 === 0) {
           const px = x - dz, pz = z + dx

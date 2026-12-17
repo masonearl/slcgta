@@ -1,14 +1,16 @@
+import bennett from './bennett-street.json'
 import east from './city-creek-street.json'
 import * as T from 'three'
 import inventory from './social-street.json'
 
 // A local decal in the terrain shader follows the same triangles as the car.
-// R marks access pavement, G marks white stripes and B is a planting bed.
+// R marks access pavement, G marks white stripes, B is a planting bed.
+// Equal parts of green and blue identify the new concrete sidewalk.
 export function socialPaving(trees:number[]){
   const sheet=document.createElement('canvas')
-  sheet.width=2048;sheet.height=1024
+  sheet.width=2048;sheet.height=2048
   const c=sheet.getContext('2d')!
-  c.fillStyle='#000';c.fillRect(0,0,2048,1024)
+  c.fillStyle='#000';c.fillRect(0,0,2048,2048)
   c.scale(4,4)
   c.translate(256,-890)
   c.lineCap='round';c.lineJoin='round'
@@ -36,9 +38,40 @@ export function socialPaving(trees:number[]){
     c.lineWidth=6.1
     c.strokeStyle='#ff0000';c.stroke()
   }
+  // Concrete aprons up to the storefronts and across the front plazas.
+  // The asphalt coverage and tree pits below clip the estimated curb return.
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[10.5,1150,7.99,219],[220,1150,10.7,219],
+      [11,1149.5,213,7.27],[15,1360.46,209,9.83],[17,1356.9,6,4.18],
+      [16,1175,27,9.22],[151,1150,71,10.21],[16,1274.4,4.1,25.48]])
+    c.fillRect(x,z,w,h)
+  // South of 100 South, OSM maps parking courts, service approaches
+  // and the two aprons at Liberty Crest. Only their stall lines are inferred.
+  c.fillStyle='#ff0000'
+  for(const lot of bennett.lots){
+    c.beginPath()
+    for(const [x,z] of lot)c.lineTo(x,z)
+    c.fill()
+  }
+  for(const way of bennett.access){
+    c.beginPath()
+    for(const [x,z] of way)c.lineTo(x,z)
+    c.lineWidth=5.85
+    c.strokeStyle='#ff0000';c.stroke()
+  }
+  c.fillRect(95.55,1359.9,7.25,11.5)
+  c.fillStyle='#ffff00'
+  for(const [u,v,count] of [[51,1210,17],[97,1210,25],[20,1234.5,16],[20,1249.3,16]]){
+    for(let i=0;i<count;i++)c.fillRect(u+i*2.72,v,.16,4.71)
+  }
+  for(let i=0;i<=13;i++)c.fillRect(52.2,1323.1+i*2.61,4.63,.16)
+  // The civic plaza has a gridded paver pattern around the public fountain.
+  c.fillStyle='#008600'
+  for(let i=0;i<=5;i++)c.fillRect(17+i*4.1,1158,.31,39)
+  for(let i=0;i<=9;i++)c.fillRect(16.9,1158+i*4.26,21,.31)
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(x< -235||x>233||(x> -10&&x<8)||z<904||z>1127)continue
+    if(x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&(x<8||z<1151)))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)
   }

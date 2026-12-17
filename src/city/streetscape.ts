@@ -3,10 +3,13 @@ import { layout, type Avoid, type Fixture } from './streetscape/layout'
 import { createSignals } from './streetscape/signals'
 import { signAtlas, bus, signal, parking, stop, width, type Rect } from './streetscape/signs'
 
-type Obstacle = {minX: number, minZ: number, maxX: number, maxZ: number, maxY?: number}
+import type {Obstacle} from '../game/collision'
+import type {Breakable} from '../game/breakables'
+type Span={target:Breakable,first:number,end:number,kind:'boxes'|'rods'|'faces'}
 type MatrixColor = { matrix: T.Matrix4, tint: number }
 type Cell = {
   x: number, z: number, boxes: MatrixColor[], rods: MatrixColor[],
+  spans:Span[]
   positions: number[], uv: number[], phase: number[], index: number[], paint: number[],
 }
 const cellSize = 360
@@ -32,15 +35,23 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
   const stripe = new T.MeshLambertMaterial({ color: 0xd1cfc3, polygonOffset: true,
     polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 
+  const posts=new Map<string,Breakable>()
   function place(f: Fixture) {
     const { x, z, yaw } = f
     const ix = Math.floor(x / cellSize), iz = Math.floor(z / cellSize)
     const id = ix * 100 + iz
     if (!cells.has(id)) cells.set(id, {
       x: (ix + 0.5) * cellSize, z: (iz + 0.5) * cellSize,
-      boxes: [], rods: [], positions: [], uv: [], phase: [], index: [], paint: [],
+      spans:[], boxes: [], rods: [], positions: [], uv: [], phase: [], index: [], paint: [],
     })
     const cell = cells.get(id)!
+    const firstBox=cell.boxes.length,firstRod=cell.rods.length,firstFace=cell.positions.length/3
+    const key=x+','+z
+    let target:Breakable|undefined
+    if(f.type==='blade'){
+      target=posts.get(key)??{kind:'fixture'}
+      posts.set(key,target)
+    }
     const cx = x - cell.x, cz = z - cell.z
     const base = heightAt(x, z)
     const c = Math.cos(yaw), s = Math.sin(yaw)
@@ -74,7 +85,8 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
     function block(w: number, h: number, d = w) {
       const halfX = (Math.abs(w * c) + Math.abs(d * s)) / 2
       const halfZ = (Math.abs(w * s) + Math.abs(d * c)) / 2
-      obstacles.push({minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
+      target??={kind:'fixture'}
+      obstacles.push({target,minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
     }
     switch (f.type) {
       case 'blade': {
@@ -228,6 +240,48 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(2.66,2.03,.34)
         break
       }
+      case 'mailbox': {
+        for(const u of [-.26,.26])box(u,.26,0,.086,.65,.49,0x193e62)
+        box(0,.72,0,.65,.76,.54,0x224c73)
+        box(0,1.09,0,.565,.66,.565,0x224c73,Math.PI/2,true)
+        box(0,1.06,.287,.5,.065,.072,black)
+        box(0,.85,.278,.32,.193,.022,0xdadcd5)
+        block(.65,1.39,.57)
+        break
+      }
+      case 'charger': {
+        box(0,.82,0,.45,1.87,.36,metal)
+        box(0,1.31,.182,.33,.49,.04,black)
+        box(0,1.39,.214,.24,.17,.03,0x739bae)
+        for(const side of [-1,1]){
+          box(side*.246,1,0,.09,.33,.14,0x356746)
+          rod(side*.279,.6,0,.047,.49,black)
+          rod(side*.227,.34,0,.04,.155,black,.76*side)
+        }
+        block(.57,1.79,.39)
+        break
+      }
+      case 'basin': {
+        // Historic Bennett Plaza fountain, simplified low jets across
+        // a shallow dark pool. The centre follows the OSM fountain node.
+        box(0,.11,0,3.8,.46,6.9,0xb7aea0)
+        box(0,.35,0,3.46,.024,6.55,0x3d7575)
+        for(const side of [-1,1]){
+          box(0,.35,side*3.34,3.78,.15,.21,0xc7beac)
+          box(side*1.79,.35,0,.21,.15,6.6,0xc7beac)
+        }
+        for(let i=0;i<8;i++){
+          const v=i*.72-2.52
+          for(let j=0;j<8;j++){
+            const t=(j+.5)/8
+            const slope=.85*(1-2*t)
+            rod(-1.41+2.82*t,.365+2.39*t*(1-t),v,.036,.37*Math.hypot(1,slope),
+              0x9bc7c8,Math.atan(slope)-Math.PI/2)
+          }
+        }
+        block(3.78,.38,6.89)
+        break
+      }
       case 'fountain': {
         rod(0,.47,0,.25,1.03,dark)
         rod(0,.95,0,.49,.12,metal)
@@ -315,6 +369,10 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(0.46, 2.56, 0.38)
         break
     }
+    if(!target)return
+    if(cell.boxes.length>firstBox)cell.spans.push({target,kind:'boxes',first:firstBox,end:cell.boxes.length})
+    if(cell.rods.length>firstRod)cell.spans.push({target,kind:'rods',first:firstRod,end:cell.rods.length})
+    if(cell.positions.length>firstFace*3)cell.spans.push({target,kind:'faces',first:firstFace,end:cell.positions.length/3})
   }
 
   objects.forEach(place)
@@ -331,9 +389,11 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       mesh.castShadow = mesh.receiveShadow = true
       mesh.computeBoundingSphere()
       patch.add(mesh)
+      return mesh
     }
-    add(cell.boxes, cuboid)
-    add(cell.rods, shaft)
+    const batches:{boxes?:T.Mesh,rods?:T.Mesh,faces?:T.Mesh}={
+      boxes:add(cell.boxes,cuboid),rods:add(cell.rods,shaft)
+    }
     if (cell.paint.length) {
       const markings = new T.BufferGeometry()
       markings.setAttribute('position', new T.Float32BufferAttribute(cell.paint, 3))
@@ -348,7 +408,12 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       faces.setAttribute('uv', new T.Float32BufferAttribute(cell.uv, 2))
       faces.setAttribute('phase', new T.Float32BufferAttribute(cell.phase, 1))
       faces.setIndex(cell.index)
-      patch.add(new T.Mesh(faces, atlas.material))
+      batches.faces=new T.Mesh(faces, atlas.material)
+      patch.add(batches.faces)
+    }
+    for(const {target,kind,first,end} of cell.spans){
+      const pieces=target.pieces??=[]
+      pieces.push({mesh:batches[kind]!,first,end})
     }
     const lod = new T.LOD()
     lod.position.set(cell.x, 0, cell.z)

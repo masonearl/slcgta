@@ -1,3 +1,8 @@
+import {templeSpires} from './details'
+import {fisherBrewing} from './fisher'
+import {landmark,gap} from '../game/breakables'
+import type {Obstacle} from '../game/collision'
+import {bennettBlock} from './blocks/bennett'
 import {cityCreekEast} from './blocks/city-creek-east'
 import {socialHallBlock} from './blocks/social-hall'
 import {tulie} from './tulie'
@@ -15,11 +20,9 @@ type District = {
   face:number[]
   color:number[]
   index:number[]
+  spans:{first:number,end:number,box:BuildingBounds,raised:boolean}[]
 }
-export type BuildingBounds = {
-  minX:number, maxX:number, minZ:number, maxZ:number, maxY:number, vehiclesOnly?:boolean, footprint?:T.Vector2[]
-}
-
+export type BuildingBounds = Obstacle & {maxY:number}
 const palettes = [
   // Residential masonry, clapboard, garages, stone, glazed high-rises and mixed use
   [0xc6b8a3,0xb79579,0x945e48,0xd2c6ae,0xb9ad97,0xa36248,0xaab4b3,0xdbc4a2],
@@ -239,31 +242,6 @@ function gable(batch:District,pts:T.Vector2[],eaves:number,rise:number,wall:T.Co
   }
 }
 
-// Approximate concave storefronts with narrow horizontal sections. A single
-// bounding box would close Richards Street and both sides of Regent Court.
-function shopBounds(pts:T.Vector2[],minZ:number,maxZ:number,maxY:number,result:BuildingBounds[]) {
-  const steps=Math.ceil(maxZ-minZ)
-  const dz=(maxZ-minZ)/steps
-  for(let i=0;i<steps;i++) {
-    const z=minZ+(i+.5)*dz
-    const xs:number[]=[]
-    for(let j=0;j<pts.length;j++) {
-      const p=pts[j],q=pts[(j+1)%pts.length]
-      if((p.y>z)!==(q.y>z)) xs.push(p.x+(z-p.y)*(q.x-p.x)/(q.y-p.y))
-    }
-    xs.sort((a,b)=>a-b)
-    for(let k=1;k<xs.length;k+=2) {
-      const prev=result.at(-1)
-      if(prev && prev.maxY===maxY && Math.abs(prev.maxZ-z+dz/2)<.001 &&
-          Math.abs(prev.minX-xs[k-1])<.1 && Math.abs(prev.maxX-xs[k])<.1) {
-        prev.maxZ=z+dz/2
-      } else {
-        result.push({minX:xs[k-1],maxX:xs[k],minZ:z-dz/2,maxZ:z+dz/2,maxY})
-      }
-    }
-  }
-}
-
 export function createBuildings(features:number[][], heightAt:GroundHeight,
   wallColors:Record<number,string>={}, partBases:Record<number,number>={}) {
   const group = new T.Group()
@@ -278,9 +256,13 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const bennett=central?bennettBlock(heightAt):undefined
   const east=central?cityCreekEast(heightAt):undefined
   const block=central?socialHallBlock(heightAt):undefined
-  if(central)group.add(tulie(heightAt,obstacles),astraTower(heightAt),libertyPark(heightAt,obstacles),mainLibrary(heightAt,obstacles,dusk),countyBuilding(heightAt,obstacles,dusk))
+  let temple:BuildingBounds|undefined
+  const astra=central?astraTower(heightAt):undefined
+  if(astra)group.add(landmark(obstacles,()=>fisherBrewing(heightAt,obstacles,dusk)),landmark(obstacles,()=>tulie(heightAt,obstacles)),astra,libertyPark(heightAt,obstacles),
+    landmark(obstacles,()=>mainLibrary(heightAt,obstacles,dusk)),landmark(obstacles,()=>countyBuilding(heightAt,obstacles,dusk)))
   for(const [offset,feature] of features.entries()) {
     const [decimeters,stories,kind] = feature
     const pts:T.Vector2[] = []
@@ -295,9 +277,19 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     if (pts.length<3) continue
     if (!T.ShapeUtils.isClockWise(pts)) pts.reverse()
     const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2
+    if(central&&Math.abs(minX+340)<.2&&Math.abs(maxX+284)<.2&&Math.abs(minZ-759.1)<.2&&Math.abs(maxZ-795.5)<.2){
+      const object=templeSpires(heightAt,dusk)
+      group.add(object)
+      temple={minX,maxX,minZ,maxZ,maxY:heightAt(-312,777)+68.2,footprint:pts,target:{kind:'building',object}}
+      obstacles.push(temple)
+      continue
+    }
+    // Replace both Fisher volumes without depending on feature ordering.
+    if(central&&((Math.abs(minX+1046.8)<.2&&Math.abs(maxX+1022.2)<.2&&Math.abs(minZ-2788.2)<.2&&Math.abs(maxZ-2809.9)<.2)||
+      (Math.abs(minX+1018.2)<.2&&Math.abs(maxX+988.6)<.2&&Math.abs(minZ-2797.9)<.2&&Math.abs(maxZ-2809.8)<.2)))continue
     if(Math.abs(cx-1334)<1 && Math.abs(cz-3202.15)<1)continue
     if(minX>=-72.6 && maxX<=-22.5 && minZ>=1305.3 && maxZ<=1360.7 && decimeters>=280){
-      if(decimeters===280)obstacles.push({minX,maxX,minZ,maxZ,maxY:high+137.5,footprint:pts})
+      if(decimeters===280)obstacles.push({minX,maxX,minZ,maxZ,maxY:high+137.5,footprint:pts,target:{kind:'building',object:astra}})
       continue
     }
     if(Math.abs(cx-1870.15)<.18&&Math.abs(cz-2557.95)<.2)continue
@@ -308,15 +300,16 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     // Recognize the surveyed arena by envelope, independent of feature order.
     if (Math.abs(cx+1083.65)<4 && Math.abs(cz-1013.2)<4 &&
         Math.abs(maxX-minX-170.3)<5 && Math.abs(maxZ-minZ-169)<5) {
-      group.add(deltaCenter(heightAt,pts,obstacles,features,dusk))
+      group.add(landmark(obstacles,()=>deltaCenter(heightAt,pts,obstacles,features,dusk)))
       continue
     }
     const tile = Math.floor(cx/768) + 32*Math.floor(cz/768)
     let batch = tiles.get(tile)
     if(!batch) {
-      batch={position:[],face:[],color:[],index:[]}
+      batch={position:[],face:[],color:[],index:[],spans:[]}
       tiles.set(tile,batch)
     }
+    const first=batch.position.length/3
     const area = (maxX-minX)*(maxZ-minZ)
     const floors = stories || (decimeters ? Math.max(1,Math.round(decimeters/35)) :
       kind===1 ? 1 : kind===0 ? (random()>.55 ? 2 : 1) : area>1200 ? 4 : 2)
@@ -327,9 +320,12 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const bottom = partBases[offset] ? ground+partBases[offset]-.45 : low-2.5
     const top = Math.max(ground+h, high+1.2+rise)
     const surveyed=block?.model(pts,minX,minZ,maxX,maxZ,ground,top)||east?.model(pts,minX,minZ,maxX,maxZ)
+      ||bennett?.model(pts,minX,minZ,maxX,maxZ,ground,top)
     if(surveyed){
-      roof(batch,pts,surveyed.roofY,paleRoof,0)
-      obstacles.push({minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts})
+      roof(batch,'roofPts' in surveyed ? surveyed.roofPts as T.Vector2[] : pts,surveyed.roofY,paleRoof,0)
+      const box:BuildingBounds={minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts,target:{kind:'building',detailed:true}}
+      obstacles.push(box)
+      batch.spans.push({first,end:batch.position.length/3,box,raised:false})
       continue
     }
     const eaves = top-rise
@@ -350,13 +346,19 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     }
     if (rise>0 && pts.length!==4) gable(batch,pts,eaves,rise,color,cap,cx,cz,maxX-minX,maxZ-minZ)
     else roof(batch,pts,eaves,cap,rise)
-    if(partBases[offset]) continue
-    if(minX<0 && maxX>-485 && minZ<1135 && maxZ>902) shopBounds(pts,minZ,maxZ,top,obstacles)
-    else obstacles.push({minX,maxX,minZ,maxZ,maxY:top,footprint:pts})
+    // The collision grid now resolves concave polygons exactly, including
+    // Richards Street. Keep a single wall/roof span for each outline.
+    const box={minX,maxX,minZ,maxZ,maxY:top,footprint:pts}
+    batch.spans.push({first,end:batch.position.length/3,box,raised:!!partBases[offset]})
+    if(!partBases[offset])obstacles.push(box)
   }
 
-  if(block)group.add(block.build(dusk))
-  if(east)group.add(east.build(dusk))
+  const details:T.Group[]=[]
+  for(const layer of [block,east,bennett])if(layer){
+    const model=layer.build(dusk)
+    group.add(model)
+    details.push(model)
+  }
   for(const tile of tiles.values()) {
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(tile.position,3))
@@ -366,9 +368,17 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
     const buildings = new T.Mesh(geometry,material)
+    for(const span of tile.spans){
+      const {first,end,raised,box}=span
+      const parent=raised?tile.spans.find(other=>!other.raised&&
+        gap(other.box,(box.minX+box.maxX)/2,(box.minZ+box.maxZ)/2)<.25)?.box:box
+      if(!parent)continue
+      const target=parent.target??={kind:'building'}
+      ;(target.pieces??=[]).push({mesh:buildings,first,end})
+    }
     buildings.castShadow=true
     buildings.receiveShadow=true
     group.add(buildings)
   }
-  return { group, obstacles, dusk }
+  return { group, obstacles, dusk, details, temple }
 }

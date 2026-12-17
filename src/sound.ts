@@ -52,13 +52,13 @@ export function audio() {
     master.gain.setTargetAtTime(enabled?.54:0,ctx.currentTime,.02)
     return enabled
   }
-  function update(mode:string,speed:number,drive:number,beep:boolean,paused:boolean,slide:boolean) {
+  function update(mode:string,speed:number,drive:number,beep:boolean,paused:boolean,slide:boolean,electric=false) {
     if(!enabled) return
     const now=ctx.currentTime
     const car=mode==='drive'
-    const rpm=32+speed*1.8+(speed%14)*4+Math.abs(drive)*16
+    const rpm=electric?88+speed*6:32+speed*1.8+(speed%14)*4+Math.abs(drive)*16
     pistons.forEach((p,i)=>p.frequency.setTargetAtTime(rpm*(i+1)*.82,now,.105))
-    engine.gain.setTargetAtTime(paused||!car?0:.055+Math.abs(drive)*.065,now,.1)
+    engine.gain.setTargetAtTime(paused||!car?0:electric?.011*Math.min(1,speed*.4)+Math.abs(drive)*.012:.055+Math.abs(drive)*.065,now,.1)
     wind.gain.setTargetAtTime(paused?0:.018+speed*.002+(slide?.19:0),now,.09)
     horn.gain.setTargetAtTime(!paused&&beep&&car?.194:0,now,.016)
   }
@@ -84,5 +84,25 @@ export function audio() {
     if(!enabled)return
     wind.gain.setTargetAtTime(.075+.36*cheer+.012*Math.sin(ctx.currentTime*2.13),ctx.currentTime,.11)
   }
-  return {toggle,update,crash,crowd}
+  function trafficHorn(distance:number) {
+    if(!enabled)return
+    const at=ctx.currentTime
+    const gain=ctx.createGain()
+    gain.connect(master)
+    gain.gain.setValueAtTime(0,at)
+    for(const t of [at,at+.25]){
+      gain.gain.linearRampToValueAtTime(.145/(1+distance/14),t+.025)
+      gain.gain.setValueAtTime(.135/(1+distance/14),t+.13)
+      gain.gain.linearRampToValueAtTime(0,t+.18)
+    }
+    for(const hz of [411,516]){
+      const note=ctx.createOscillator()
+      note.type='triangle'
+      note.frequency.value=hz
+      note.connect(gain)
+      note.start(at)
+      note.stop(at+.46)
+    }
+  }
+  return {toggle,update,crash,crowd,trafficHorn}
 }

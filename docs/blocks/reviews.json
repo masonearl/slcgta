@@ -40,5 +40,25 @@
       "eagle": "Eagle Gate Tower",
       "zions": "Zions Bank"
     }
+  },
+  "central-123-1262": {
+    "model": "bennett",
+    "title": "Bennett · Liberty Sky",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "15 outlines in 13 groups. Lidar profiles separate the low entrances and stepped roofs. Doors, parking decks, storefront details and public art remain approximate.",
+    "views": {
+      "bennett": "Bennett",
+      "plaza": "Civic plaza",
+      "federal": "100 South",
+      "tower102": "102 Tower",
+      "crest": "Liberty Crest",
+      "stratford": "Stratford",
+      "beerbar": "Beer Bar",
+      "southdeck": "200 South",
+      "maverik": "Maverik",
+      "sky": "Liberty Sky",
+      "liberty": "State Street"
+    }
   }
 }

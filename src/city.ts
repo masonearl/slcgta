@@ -1,6 +1,8 @@
+import {landmark} from './game/breakables'
 import creekStreet from './city/blocks/city-creek-street.json'
 import {trailhead} from './city/olympus'
 import {arenaStreet} from './city/blocks/arena-street'
+import bennettStreet from './city/blocks/bennett-street.json'
 import {shopfronts,type Front} from './city/storefronts'
 import {createEagleGate} from './city/eagle'
 import {sugarMonument} from './city/monument'
@@ -8,7 +10,7 @@ import {central,dataPath,district} from './regions'
 import * as T from 'three'
 import { createTerrain, type Ortho } from './city/terrain'
 import { createBuildings } from './city/buildings'
-import { streetLamps, templeSpires } from './city/details'
+import { streetLamps, templeWalk } from './city/details'
 import { mallLayer, type Store } from './city/creek'
 import { createTrees } from './city/trees'
 import { createUtah } from './city/utah'
@@ -61,16 +63,24 @@ export async function createCity(photo:Promise<Ortho>) {
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
   const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
-  const {group:buildings,obstacles,dusk} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
-  if(central)buildings.add(arenaStreet(heightAt,obstacles,dusk))
-  buildings.add(shopfronts(fronts.filter(([name,x])=>name!=='STK Steakhouse'||x> -900),heightAt))
+  const {group:buildings,obstacles,dusk,details,temple} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
+  if(central){
+    const first=obstacles.length
+    const arena=arenaStreet(heightAt,obstacles,dusk)
+    for(const b of obstacles.slice(first))b.target={kind:'building',detailed:true}
+    buildings.add(arena)
+    details.push(arena)
+  }
+  buildings.add(shopfronts(fronts.filter(([name,x,z])=>
+    name!=='Fisher Brewing Company'&&(name!=='STK Steakhouse'||x> -900)&&!((name==='Bar-X'||name==='Beer Bar')&&x>155&&x<180&&Math.abs(z-1360)<2)),heightAt,obstacles))
   if(central){
     // Use mapped lamps on Main, South Temple and 100 South. State has no
     // mapped posts along this block, so keep the procedural lights there.
     for(let i=map.lamps.length-4;i>=0;i-=4){
       const x=map.lamps[i],z=map.lamps[i+1]
-      if(x> -2360&&x< -195&&z>9040&&z<11310)map.lamps.splice(i,4)
+      if(x> -2360&&x< -195&&z>9040&&z<11310||x>50&&x<2350&&z>13500&&z<13780)map.lamps.splice(i,4)
     }
+    map.lamps.push(...bennettStreet.lamps)
     for(let i=0;i<creekStreet.lamps.length;i+=4){
       const [x,z,dx,dz]=creekStreet.lamps.slice(i,i+4)
       map.lamps.push(x,z+(x===-254?5:0),dx,dz)
@@ -81,25 +91,28 @@ export async function createCity(photo:Promise<Ortho>) {
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
     // Both surveyed downtown blocks have explicit OSM planting.
+    if(central&&x>50&&x<2360&&z>11460&&z<13780){map.streetTrees.splice(i,2);continue}
     if(central&&z>9010&&z<11310&&((x>60&&x<2370)||(x> -2360&&x< -90))){map.streetTrees.splice(i,2);continue}
     // Keep the inferred trees off the TRAX tracks and the depot forecourt.
     if(x> -12160 && x< -11860 && z>8000 && z<11410){map.streetTrees.splice(i,2);continue}
     if(x===110&&z===8749 || x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)
   }
-  if(district.key==='holladay')buildings.add(trailhead(heightAt,obstacles,dusk))
+  if(district.key==='holladay')buildings.add(landmark(obstacles,()=>trailhead(heightAt,obstacles,dusk)))
   if(district.key==='sugar'){
     for(const [items,step] of [[map.streetTrees,2],[map.lamps,4]] as const){
       for(let i=items.length-step;i>=0;i-=step){
         if(Math.hypot(items[i]/10-2367.34,items[i+1]/10-5791.5)<7)items.splice(i,step)
       }
     }
-    buildings.add(sugarMonument(heightAt,obstacles,dusk))
+    buildings.add(landmark(obstacles,()=>sugarMonument(heightAt,obstacles,dusk)))
   }
   const trees = createTrees(map.trees.concat(map.streetTrees),heightAt)
   const group = new T.Group()
   group.name='Salt Lake City'
   const mall=central?mallLayer(heightAt,map.shops):{walkHeightAt:heightAt,group:new T.Group(),signs:[]}
-  if(central)buildings.add(createEagleGate(heightAt,obstacles),templeSpires(heightAt),mall.group,createUtah(heightAt,obstacles))
+  if(central)buildings.add(landmark(obstacles,()=>createEagleGate(heightAt,obstacles)),mall.group,createUtah(heightAt,obstacles))
+  const stairs=central?templeWalk(heightAt,mall.walkHeightAt):mall.walkHeightAt
+  const walkHeightAt=(x:number,z:number,y:number)=>temple?.removed?mall.walkHeightAt(x,z,y):stairs(x,z,y)
   const furniture={lamps:map.lamps,trees:map.trees,streetTrees:map.streetTrees}
   const lamps=streetLamps(map.lamps,heightAt)
   group.add(land,buildings,trees,lamps.group)
@@ -112,6 +125,6 @@ export async function createCity(photo:Promise<Ortho>) {
     dusk.value=active?1:0
     lamps.setNight(active)
   }
-  return {group,land,buildings,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
-    walkHeightAt:mall.walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
+  return {group,land,buildings,details,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
+    walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
 }

@@ -1,3 +1,7 @@
+import {models,type Model} from './game/garage'
+import {createMission} from './game/mission'
+import {createCargo} from './game/cargo'
+import type {TrafficIncident} from './game/incidents'
 import {dining} from './dining'
 import {canSave,privateList,matchSaved} from './favorites'
 import {central,district,regions,olympusDrive,olympusDestination} from './regions'
@@ -51,7 +55,7 @@ function compass(yaw:number,pin:number|undefined) {
 }
 
 type Game=ReturnType<typeof createGame>
-export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>){
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>,ground:(x:number,z:number)=>number){
   createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
   const sound=audio()
   const state=game.state
@@ -63,7 +67,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   const arena=venue(game,resume,sound.crowd)
   const saved=privateList()
   const food=dining(game,points,resume)
-  const paused=()=>food.active||arena.paused||menu.open||atlas.open||document.hidden
+  const paused=()=>cargo.opened||food.active||arena.paused||menu.open||atlas.open||document.hidden
   let currentTime=0, mode='',soundOn=false
   let lastLanding=0
   let toastTimer=0,previousRoad=-1
@@ -75,6 +79,26 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     clearTimeout(toastTimer)
     toastTimer=window.setTimeout(()=>{el('notice').textContent=''},2100)
   }
+  const cargo=createCargo(game,ground,say)
+  const mission=createMission(game,cargo,destination=>{
+    if(!destination){map.clear();return}
+    run.cancel()
+    grid.leave()
+    map.choose(destination,false)
+  },say)
+  document.addEventListener('cargoopen',clear)
+  let lastHorn=-Infinity
+  function incident(event:TrafficIncident){
+    const range=Math.hypot(state.position.x-event.x,state.position.z-event.z)
+    if(event.type==='horn'){
+      if(range>55||performance.now()-lastHorn<2700)return
+      sound.trafficHorn(range)
+      if(range<24&&!el('notice').textContent)say('Beep beep! · Traffic is backing up')
+      lastHorn=performance.now()
+    }else if(range<140||event.type==='dispatch'){
+      say(event.type==='exit'?'Driver getting out':event.type==='call'?'Driver calling police':'Police dispatch · Crash reported')
+    }
+  }
   const releaseStick=()=>{
     stick=-1;stickX=stickY=0
     pad.firstElementChild!.removeAttribute('style')
@@ -84,6 +108,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     sound.update(state.mode,0,0,false,true,false)
   }
   function resume(){
+    cargo.close()
     if(menu.open)menu.close()
     if(atlas.open)atlas.close()
     frame.focus({preventScroll:true})
@@ -162,19 +187,21 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }
   }
   const toggleSurvey=()=>{
+    mission.cancel()
     run.cancel()
     grid.toggle(map.waypoint()??state.position)
     resume()
   }
   const toggleRace=()=>{
     if(!central){say('Travel to Salt Lake City for the Capitol Sprint');return}
+    mission.cancel()
     grid.leave()
     if(run.target)run.cancel()
     else{map.clear();run.start()}
     resume()
   }
   button('gameNight').onclick=()=>{
-    grid.leave();run.cancel();map.clear()
+    mission.cancel();grid.leave();run.cancel();map.clear()
     if(!arena.nearby())game.reset(places.find(p=>p.title==='Delta Center'))
     arena.open()
   }
@@ -264,7 +291,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const b=document.createElement('button')
     b.append(createElement(MapPin),place.title)
     b.onclick=()=>{
-      grid.leave();run.cancel();map.clear();game.reset(place)
+      mission.cancel();grid.leave();run.cancel();map.clear();game.reset(place)
       if(place===olympusDrive)map.choose(olympusDestination,false)
       resume()
       say(place.title)
@@ -274,22 +301,46 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   for(const [i,t] of times.entries()) select('sunlight').add(new Option(t.name,String(i)))
   select('sunlight').onchange=()=>time(+select('sunlight').value)
   select('detail').onchange=()=>quality(select('detail').value)
-  const paints={Vermilion:'#ef411a',Graphite:'#34333a',Alpine:'#e8e9ec',Lagoon:'#1373a3',Honey:'#ebaa1a',Sage:'#92b6a1'}
-  for(const [name,color] of Object.entries(paints)){
+  const vehicle=select('vehicle')
+  for(const [key,spec] of Object.entries(models))vehicle.add(new Option(spec.name,key))
+  const paints:Record<string,string>={Vermilion:'#ef411a',Graphite:'#34333a',Alpine:'#e8e9ec',Lagoon:'#1373a3',Honey:'#ebaa1a',Sage:'#92b6a1'}
+  if(mission.completed)paints['Wasatch Violet']='#814ecf'
+  let paint='Vermilion'
+  try{
+    const saved=JSON.parse(localStorage.getItem('slcgta.garage')??'{}')
+    if(typeof saved?.model==='string'&&Object.hasOwn(models,saved.model))game.setVehicle(saved.model)
+    if(typeof saved?.paint==='string'&&Object.hasOwn(paints,saved.paint))paint=saved.paint
+  }catch{}
+  game.setColor(paints[paint])
+  vehicle.value=state.model
+  function saveGarage(){
+    try{localStorage.setItem('slcgta.garage',JSON.stringify({model:state.model,paint}))}catch{}
+  }
+  vehicle.onchange=()=>{
+    game.setVehicle(vehicle.value as Model)
+    saveGarage()
+  }
+  function addPaint(name:string,color:string){
     const b=document.createElement('button')
     b.title=name
     b.setAttribute('aria-label',name)
-    b.setAttribute('aria-pressed',String(name==='Vermilion'))
+    b.setAttribute('aria-pressed',String(name===paint))
     b.style.backgroundColor=color
     b.onclick=()=>{
       for(const item of el('paints').children)item.setAttribute('aria-pressed',String(item===b))
+      paint=name
       game.setColor(color)
+      saveGarage()
     }
     el('paints').append(b)
   }
+  for(const [name,color] of Object.entries(paints))addPaint(name,color)
+  document.addEventListener('missioncomplete',()=>{
+    if(!paints['Wasatch Violet'])addPaint('Wasatch Violet',paints['Wasatch Violet']='#814ecf')
+  })
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
-    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
+    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>cargo.action()?undefined:food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
     horn:()=>{if(!soundOn)toggleAudio()}
   },say)
   const commands:Record<string,()=>void>={
@@ -299,11 +350,14 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       quality(setting.value)
       say(setting.value==='low'?'Performance graphics':'Adaptive graphics')
     },
+    KeyX:()=>{if(!cargo.action()){if(state.mode==='drive')cargo.toggle();else say('Move closer to an item or your car')}},
+    KeyI:cargo.toggle,
     KeyG:toggleSurvey,KeyJ:toggleRace,KeyB:toggleNames,KeyF:use,KeyV:game.toggleDrone,KeyR:reset,KeyC:game.recenter,KeyN:toggleAudio,KeyL:headlights,
     KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(cargo.opened){if(e.code==='KeyI'&&!e.repeat)cargo.close();return}
     if(food.active)return
     if(arena.paused){
       if(e.code==='KeyC'&&!e.repeat)arena.change()
@@ -397,16 +451,18 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const raw=padControl.input
     const pressed=down('Space','boost')>0
     const result={
-      forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY+raw.forward,
+      forward:(state.mode==='drive'&&down('KeyS','ArrowDown')?-1:
+        down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY+raw.forward),
       right:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX+raw.right,
       up:down('KeyE','Space','boost')-down('KeyQ','down')+raw.up,
       sprint:!!down('ShiftLeft','ShiftRight','step')||raw.sprint,brake:pressed||raw.brake,jump:pressed||raw.jump,lookX:lookX+raw.lookX,lookY:lookY+raw.lookY,zoom
     }
     lookX=lookY=zoom=0
-    sound.update(state.mode,state.speed,result.forward,!!down('KeyH')||raw.horn,paused(),state.sliding)
+    sound.update(state.mode,state.speed,result.forward,!!down('KeyH')||raw.horn,paused(),state.sliding,state.model==='electric')
     return result
   }
   function refresh(now:number) {
+    cargo.setPad(padControl.connected)
     grid.refresh()
     arena.refresh(padControl.connected)
     food.refresh(padControl.connected)
@@ -415,7 +471,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const {position:p,speed,yaw,cameraYaw}=state
     const pin=map.waypoint()
     const d=pin?Math.hypot(pin.x-p.x,pin.z-p.z):0
-    if(pin&&d<10&&!grid.active){say('Waypoint reached');map.clear()}
+    if(pin&&d<10&&!grid.active&&!mission.active){say('Waypoint reached');map.clear()}
     if(now>previousRoad+300||previousRoad<0){
       el('district').textContent=area(p)
       el('road').textContent=map.street(p)
@@ -430,13 +486,13 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }
     const displaySpeed=Math.round(speed*2.23694)
     el('speed').textContent=String(displaySpeed)
-    el('gear').textContent=state.reverse?'R':'D'
+    el('gear').textContent=state.drifting&&speed>3?'↝':state.reverse?'R':'D'
     const level=displaySpeed?2+18*(speed%14)/14:2
     bars.forEach((item,i)=>item.classList.toggle('on',i<level))
     map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'||grid.active?undefined:state.carPosition,run.target,state.mode==='drive')
     const dest=run.target??pin
     compass(cameraYaw,dest?Math.atan2(dest.x-p.x,p.z-dest.z):undefined)
   }
-  return {input,refresh,paused,arena,poll:(dt:number)=>padControl.poll(dt,state.mode),
+  return {input,refresh,paused,arena,cargo,mission,incident,poll:(dt:number)=>padControl.poll(dt,state.mode),
     crash:(strength:number)=>{padControl.rumble(strength);sound.crash(strength)}}
 }

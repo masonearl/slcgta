@@ -78,15 +78,23 @@ export function wheelHubs() {
   }
   return {
     hubs,
+    fit(tire:number,spacing:number,track:number){
+      for(const hub of hubs.children){
+        const s=Math.sign(hub.position.x)
+        hub.scale.set(s*tire,tire,tire)
+        hub.position.set(s*track,radius*tire,Math.sign(hub.position.z)*spacing)
+      }
+    },
     update(distance: number, steer: number) {
-      const curvature = Math.tan(steer) / (2 * axle)
+      const spacing=Math.abs(hubs.children[0].position.z)
+      const curvature = Math.tan(steer) / (2 * spacing)
       for (const wheel of wheels) {
         const hub = wheel.parent!
         // Ackermann geometry. The inner front wheel follows a tighter arc.
         const track = 1 - hub.position.x * curvature
-        const lead = hub.position.z < 0 ? 2 * axle * curvature : 0
+        const lead = hub.position.z < 0 ? 2 * spacing * curvature : 0
         hub.rotation.y = -Math.atan2(lead, track)
-        wheel.rotation.x -= distance * Math.hypot(track, lead) / radius
+        wheel.rotation.x -= distance * Math.hypot(track, lead) / (radius*hub.scale.y)
       }
     },
   }

@@ -457,10 +457,13 @@ function parkBuilding(ground:GroundHeight,obstacles:BuildingBounds[]) {
   return group
 }
 
+import {landmark} from '../game/breakables'
+
 export function createUtah(ground:GroundHeight,obstacles:BuildingBounds[]) {
   const group=new T.Group()
   group.name='University of Utah'
-  group.add(riceEccles(ground,obstacles),plaza(ground,obstacles),
-    huntsman(ground,obstacles),parkBuilding(ground,obstacles))
+  for(const build of [riceEccles,plaza,huntsman,parkBuilding]){
+    group.add(landmark(obstacles,()=>build(ground,obstacles)))
+  }
   return group
 }

@@ -155,6 +155,20 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         vec3 walk = vec3(.302,.277,.245)*(1.+.29*fleck+.15*patches);
         float seams = .75 * min(1.,paint(e+2.25,.02,aa)+paint(e+.27,.025,aa));
         walk *= 1.-seams-.43*paint(e-.05,.06,aa);
+        // Salt Lake Temple. The paving belongs to the same sloping
+        // surface as the lower treads. Keep the broad stair approaches
+        // clear of the planting and frame the apron with a darker edge.
+        if(p.x> -365. && p.x< -259. && p.y>744. && p.y<810.){
+          vec2 q=abs(p-vec2(-312.,777.17));
+          vec2 outer=q-vec2(37.2,22.9);
+          float radius=length(max(outer,0.))+min(max(outer.x,outer.y),0.)-3.44;
+          float court=min(radius,abs(q.y-6.966)-2.74);
+          vec2 lines=abs(fract(p/vec2(1.24,.777))-.5);
+          float grout=1.-smoothstep(.003,.017+aa*.54,min(lines.x,lines.y));
+          float trim=1.-smoothstep(.145,.167+aa,min(abs(radius+1.21),abs(radius+2.13)));
+          vec3 paving=walk*vec3(1.21,1.16,1.08)*(1.-.32*trim-.29*grout*(1.-smoothstep(.05,.24,aa)));
+          base=mix(base,paving,1.-smoothstep(-aa,aa,court));
+        }
         // Paved setbacks on the four surveyed Social Hall frontages.
         // Keep the inner lots and the NE garden on the NAIP layer.
         if(p.x>7. && p.x<240. && p.y>900. && p.y<1134.){
@@ -187,13 +201,18 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           float line=paint((fract((p.y+.21*offset)/2.94)-.5)*2.94,.055,aa);
           result=mix(result,mix(asphalt,vec3(.68,.66,.59),line),bays);
         }
-        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1134. && aerial>.5){
-          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,256.)).rgb;
+        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1380. && aerial>.5){
+          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,512.)).rgb;
           vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;
           float access=1.-smoothstep(-aa,aa,e);
           result=mix(result,drive,detail.r*access);
           result=mix(result,vec3(.61,.59,.53),detail.g*access);
           result=mix(result,vec3(.107,.072,.039)*(.79+.33*fleck)*contact,detail.b*access);
+          // Project concrete panels between the road edge and shop thresholds.
+          vec2 joint=abs(fract(p/1.82)-.5)*1.82;
+          float seam=1.-smoothstep(.005,.024+aa,min(joint.x,joint.y));
+          vec3 slab=vec3(.43,.41,.37)*(.92+.32*fleck-.24*seam)*contact;
+          result=mix(result,slab,clamp(2.*min(detail.g,detail.b),0.,1.)*access);
         }
         if(aerial<.5){
           // Survey view uses the actual street field, with 256 m development tiles.
