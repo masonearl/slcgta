@@ -68,7 +68,7 @@ export class Parts {
       }
     }
     this.batches.clear()
-    this.batches.set(shared, fabrics)
+    if(fabrics.length)this.batches.set(shared, fabrics)
     return this.build()
   }
 

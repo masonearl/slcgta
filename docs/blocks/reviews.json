@@ -20,5 +20,25 @@
       "garage": "Garage apron",
       "stop": "State St stop"
     }
+  },
+  "central--122-1018": {
+    "model": "city-creek-east",
+    "title": "City Creek East",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "Exterior pass on 30 outlines in 14 groups. USGS profiles include the Regent and World Trade Center roof steps. Signs, doors, the service wing and roof equipment are approximate. Garages are exterior only.",
+    "views": {
+      "mercantile": "Main & Macy’s",
+      "zcmi": "ZCMI front",
+      "mainbridge": "Main Street",
+      "deseret": "First Security",
+      "creek": "Brio",
+      "regent": "The Regent",
+      "exchange": "Telephone building",
+      "keybank": "Food court",
+      "court": "State Street",
+      "eagle": "Eagle Gate Tower",
+      "zions": "Zions Bank"
+    }
   }
 }

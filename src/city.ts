@@ -1,3 +1,4 @@
+import creekStreet from './city/blocks/city-creek-street.json'
 import {trailhead} from './city/olympus'
 import {arenaStreet} from './city/blocks/arena-street'
 import {shopfronts,type Front} from './city/storefronts'
@@ -63,12 +64,24 @@ export async function createCity(photo:Promise<Ortho>) {
   const {group:buildings,obstacles,dusk} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
   if(central)buildings.add(arenaStreet(heightAt,obstacles,dusk))
   buildings.add(shopfronts(fronts.filter(([name,x])=>name!=='STK Steakhouse'||x> -900),heightAt))
+  if(central){
+    // Use mapped lamps on Main, South Temple and 100 South. State has no
+    // mapped posts along this block, so keep the procedural lights there.
+    for(let i=map.lamps.length-4;i>=0;i-=4){
+      const x=map.lamps[i],z=map.lamps[i+1]
+      if(x> -2360&&x< -195&&z>9040&&z<11310)map.lamps.splice(i,4)
+    }
+    for(let i=0;i<creekStreet.lamps.length;i+=4){
+      const [x,z,dx,dz]=creekStreet.lamps.slice(i,i+4)
+      map.lamps.push(x,z+(x===-254?5:0),dx,dz)
+    }
+  }
   // Clear the inferred roadside planting across the Delta Center forecourt,
   // including its trunk collider. Mapped trees remain in place.
   for(let i=map.streetTrees.length-2;i>=0;i-=2) {
     const x=map.streetTrees[i],z=map.streetTrees[i+1]
-    // The first surveyed downtown block has explicit OSM planting.
-    if(x>60&&x<2370&&z>9010&&z<11310){map.streetTrees.splice(i,2);continue}
+    // Both surveyed downtown blocks have explicit OSM planting.
+    if(central&&z>9010&&z<11310&&((x>60&&x<2370)||(x> -2360&&x< -90))){map.streetTrees.splice(i,2);continue}
     // Keep the inferred trees off the TRAX tracks and the depot forecourt.
     if(x> -12160 && x< -11860 && z>8000 && z<11410){map.streetTrees.splice(i,2);continue}
     if(x===110&&z===8749 || x>-10130 && x< -9820 && z>9070 && z<9440) map.streetTrees.splice(i,2)

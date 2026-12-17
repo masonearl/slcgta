@@ -133,7 +133,7 @@ function select(block){
   $('name').textContent=block.review?.title??'Block '+position
   $('roads').textContent=block.streets.join(' · ')
   $('tag').textContent=block.review?.status??'Queued'
-  $('stats').textContent=block.buildings.length+' outlines and parts · '+block.buildings.filter(i=>map.lidar.has(i)).length+' lidar heights'
+  $('stats').textContent=block.buildings.length+' outlines and parts · '+block.buildings.filter(i=>block.profiles?.[houses[i].key]||map.lidar.has(i)).length+' lidar heights'
   $('notes').textContent=block.review?.notes??'Street boundaries and footprints generated from map data. Street-level details await review.'
   $('views').replaceChildren()
   for(const [key,name] of Object.entries(block.review?.views??{})){

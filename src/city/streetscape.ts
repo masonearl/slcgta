@@ -192,6 +192,49 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(.62,1.09)
         break
       }
+      case 'sculpture': {
+        // Abstract bronze reeds on the mapped plaza plinth. The artwork
+        // itself is not included in the open geography dataset.
+        box(0,.22,0,1.62,.51,1.6,0x9b8e7a)
+        box(0,.48,0,1.74,.13,1.72,0xc0ac8b)
+        for(let j=0;j<7;j++){
+          const a=j*2.4,h=3.5-.33*j
+          const u=.46*Math.sin(a),v=.42*Math.cos(a)
+          rod(u,.51+h/2,v,.16,h,0x504033,.11*Math.sin(a))
+          box(u,.48+h,v,.32,.55,.13,0x796246,.54*Math.sin(a))
+        }
+        block(1.72,4.24)
+        break
+      }
+      case 'directory': {
+        box(0,1.03,0,.91,2.12,.19,dark)
+        for(const side of [-1,1]){
+          box(0,1.28,side*.104,.81,1.39,.026,0xc8c6b6)
+          for(let i=0;i<4;i++){
+            box(-.18,.91+i*.24,side*.124,.27,.18,.02,0x7b8f93)
+            box(.18,.91+i*.24,side*.124,.29,.18,.02,0xb99a72)
+          }
+          box(0,1.86,side*.124,.76,.13,.02,0x28545c)
+        }
+        block(.91,2.09,.19)
+        break
+      }
+      case 'dock': {
+        // Rental station. The marker locates the payment kiosk.
+        box(0,1,0,.44,2.06,.28,0x45733a)
+        box(0,1.44,.15,.34,.4,.04,black)
+        box(0,.15,0,2.66,.14,.33,metal)
+        for(const u of [-1.14,-.64,.64,1.14])box(u,.43,0,.12,.7,.23,0x74a342)
+        block(2.66,2.03,.34)
+        break
+      }
+      case 'fountain': {
+        rod(0,.47,0,.25,1.03,dark)
+        rod(0,.95,0,.49,.12,metal)
+        rod(.16,1.04,0,.05,.1,dark)
+        block(.49,1.04)
+        break
+      }
       case 'marker': {
         box(0,.57,0,.86,1.29,.47,0xa89b81)
         box(0,1.24,0,1.02,.13,.61,0xccbea3)
@@ -225,11 +268,14 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(1.88,.99,.52)
         break
       }
+      case 'shelter':
       case 'bus': {
         const pole = f.shelter || f.seat ? -1.52 : 0
-        rod(pole, 1.18, 0, 0.086, 2.62, metal)
-        box(pole, 2.14, 0.057, 0.55, 0.8, 0.076, dark)
-        panel(bus, pole, 2.14, 0.11, 0.53, 0.78)
+        if(f.type==='bus'){
+          rod(pole, 1.18, 0, 0.086, 2.62, metal)
+          box(pole, 2.14, 0.057, 0.55, 0.8, 0.076, dark)
+          panel(bus, pole, 2.14, 0.11, 0.53, 0.78)
+        }
         if (f.shelter) {
           for (const side of [-1, 1]) {
             box(side * 1.57, 1.31, -0.47, 0.09, 2.92, 0.1, dark)

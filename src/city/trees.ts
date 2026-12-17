@@ -1,3 +1,4 @@
+import eastTrees from './blocks/city-creek-trees.json'
 import canopy from './blocks/canopy.json'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
@@ -58,7 +59,7 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
     if(!tiles.has(k)) tiles.set(k,[])
     tiles.get(k)!.push(x,z)
   }
-  const measured:Record<string,number>=canopy
+  const measured:Record<string,number>={...canopy,...eastTrees}
   const tmp = new T.Object3D()
   const color = new T.Color()
   for (const tile of tiles.values()) {

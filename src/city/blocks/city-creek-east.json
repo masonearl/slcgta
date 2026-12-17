@@ -1,0 +1,19 @@
+{
+  "id": "central--122-1018",
+  "buildings": [
+    {"name":"Zions Bank Building","way":33192016,"parts":[["-2250,9172,-1593,9440","zions"]]},
+    {"name":"Macy’s · ZCMI front","way":224666642,"parts":[["-2247,9264,-1341,10323","macys"]]},
+    {"name":"Kirton McConkie · 50 East South Temple","way":1318908411,"parts":[["-1511,9264,-1144,9611","fifty"]]},
+    {"name":"World Trade Center · Eagle Gate Tower","way":1281061870,"parts":[["-985,9219,-856,9611","eagleWest"],["-856,9178,-731,9682","eagleCore"],["-731,9217,-604,9611","eagleEast"],["-984,9178,-856,9229","terraceNW"],["-731,9178,-507,9292","terraceN"],["-508,9269,-410,9318","terraceNE"],["-604,9270,-508,9336","terraceMid"],["-508,9318,-410,9367","terraceStep"],["-410,9318,-312,9366","terraceEdge"],["-605,9318,-410,9602","terraceHigh"],["-411,9366,-313,9603","terraceEast"],["-313,9366,-218,9603","terraceGarage"]]},
+    {"name":"City Creek food court","way":1281061866,"parts":[["-985,9600,-228,9720","courtNorth"],["-952,9875,-200,9953","courtSouth"]]},
+    {"name":"City Creek · food court return","way":1281061865,"parts":[["-1053,9875,-675,10392","courtWest"]]},
+    {"name":"KeyBank Tower","way":1281061869,"parts":[["-840,9938,-267,10236","key"],["-890,10024,-215,10286","keyBase"]]},
+    {"name":"Mountain States Telephone & Telegraph","way":33192198,"parts":[["-762,10516,-220,11180","exchange"]]},
+    {"name":"100 South · service wing","way":1025251117,"parts":[["-981,10622,-760,11178","service"]]},
+    {"name":"The Cheesecake Factory","way":230153664,"parts":[["-1216,10549,-781,11184","cheesecake"]]},
+    {"name":"The Regent","way":157327544,"parts":[["-1818,10695,-1701,11159","regentLow"],["-1746,10695,-1523,11176","regent"],["-1965,10693,-1681,11196","regentWest"],["-1559,10791,-1389,11155","regentEast"]]},
+    {"name":"Deseret Building · First Security","way":33192119,"parts":[["-2230,10978,-1970,11188","deseret"]]},
+    {"name":"Main Street · south shop","way":415547803,"parts":[["-2240,10818,-1963,10970","mainShop"]]},
+    {"name":"City Creek Center · south wing","way":224666641,"parts":[["-2240,10433,-1229,10819","south"]]}
+  ]
+}

@@ -166,6 +166,16 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
             base=walk*(1.-.34*joint*(1.-smoothstep(.07,.32,aa)));
           }
         }
+        // Limestone pavers around the east mall, including the wide
+        // setbacks on South Temple and the opening between the restaurants.
+        if(p.x> -236. && p.x< -9. && p.y>904. && p.y<1132.){
+          vec2 tile=p/vec2(1.5,.76);
+          tile.x+=.5*mod(floor(tile.y),2.);
+          vec2 edge=abs(fract(tile)-.5);
+          float line=1.-smoothstep(.001,.012+aa,min(edge.x,edge.y));
+          float trim=1.-smoothstep(.07,.09+aa,min(abs(p.x+227.),abs(p.y-1122.)));
+          base=walk*vec3(1.14,1.1,1.06)*(1.-.29*line*(1.-smoothstep(.07,.28,aa))-.38*trim);
+        }
         vec3 street = mix(walk,asphalt,smoothstep(-aa,aa,e));
         float contact = texture2D(shadeMap,roadUV).r;
         base *= mix(1.,contact,inMap*aerial);
@@ -177,8 +187,8 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           float line=paint((fract((p.y+.21*offset)/2.94)-.5)*2.94,.055,aa);
           result=mix(result,mix(asphalt,vec3(.68,.66,.59),line),bays);
         }
-        if(p.x>7. && p.x<240. && p.y>900. && p.y<1134. && aerial>.5){
-          vec3 detail=texture2D(socialGround,(p-vec2(0.,890.))/256.).rgb;
+        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1134. && aerial>.5){
+          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,256.)).rgb;
           vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;
           float access=1.-smoothstep(-aa,aa,e);
           result=mix(result,drive,detail.r*access);

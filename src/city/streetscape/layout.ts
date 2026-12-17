@@ -1,3 +1,4 @@
+import east from '../blocks/city-creek-street.json'
 import social from '../blocks/social-street.json'
 import controls from './controls.json'
 import { signalPhase, type Approach } from './signals'
@@ -7,7 +8,7 @@ export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
   type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade' |
-        'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker',
+        'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker' | 'fountain' | 'dock' | 'directory' | 'sculpture' | 'shelter',
   source?: number, capacity?: number,
   upper?: boolean,
   label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
@@ -185,7 +186,20 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   // Surveyed curb furniture takes precedence over inferred placements.
   // Keep the GTFS boarding point separate from the physical shelter centre.
   const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
-  const surveyed=(x:number,z:number)=>hasSocial&&x>7&&x<236&&z>901&&z<1129
+  const surveyed=(x:number,z:number)=>hasSocial&&z>901&&z<1129&&
+    ((x>7&&x<236)||(x> -236&&x< -9))
+  if(hasSocial)for(const item of east.fixtures){
+    let {x,z}=item
+    const yaw=z<921?Math.PI:z>1120?0:x< -222?-halfPi:x> -25?halfPi:0
+    // Clear the game road shoulders and adjacent tree pits.
+    if(item.id===5002013106)x-=.75
+    if(item.id===11196672912)x+=1.22
+    if(item.id===12264588320||item.id===12264593602)z+=1.45
+    if(item.id===12885064636||item.id===12885064658)x-=2.65
+    if(item.id===13885873749||item.id===13885873750)x+=1.65
+    add({x,z,yaw,source:item.id,type:item.type as Fixture['type'],
+      shelter:item.type==='shelter',seat:item.type==='shelter',capacity:item.capacity},.65)
+  }
   if(hasSocial)for(const item of social.fixtures){
     let {x,z}=item
     if(item.shelter){
@@ -290,7 +304,8 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
         if (z < 210 || z > 4200 || setback(x, z) < 0.09 ||
             setback(x + dx * 2.45, z + dz * 2.45) < 0.09 ||
             setback(x - dx * 2.45, z - dz * 2.45) < 0.09) continue
-        // Gaps at the mapped 200 East driveways and the two loading aprons.
+        // Clear the State Street parking ramps, 200 East driveways and loading aprons.
+        if(x> -22&&x< -10&&(Math.abs(z-952.7)<5.6||Math.abs(z-1038.2)<5.6))continue
         if (surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
           (z>1123 && (Math.abs(x-58.3)<5 || Math.abs(x-136)<5)) ||
           (z>1023 && z<1030 && [89.8,123.8,139.3].some(u=>Math.abs(x-u)<5)))) continue

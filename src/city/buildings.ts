@@ -1,3 +1,4 @@
+import {cityCreekEast} from './blocks/city-creek-east'
 import {socialHallBlock} from './blocks/social-hall'
 import {tulie} from './tulie'
 import {astraTower} from './astra'
@@ -277,6 +278,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const east=central?cityCreekEast(heightAt):undefined
   const block=central?socialHallBlock(heightAt):undefined
   if(central)group.add(tulie(heightAt,obstacles),astraTower(heightAt),libertyPark(heightAt,obstacles),mainLibrary(heightAt,obstacles,dusk),countyBuilding(heightAt,obstacles,dusk))
   for(const [offset,feature] of features.entries()) {
@@ -324,7 +326,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const ground = (low+high)*.5
     const bottom = partBases[offset] ? ground+partBases[offset]-.45 : low-2.5
     const top = Math.max(ground+h, high+1.2+rise)
-    const surveyed=block?.model(pts,minX,minZ,maxX,maxZ,ground,top)
+    const surveyed=block?.model(pts,minX,minZ,maxX,maxZ,ground,top)||east?.model(pts,minX,minZ,maxX,maxZ)
     if(surveyed){
       roof(batch,pts,surveyed.roofY,paleRoof,0)
       obstacles.push({minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts})
@@ -354,6 +356,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   }
 
   if(block)group.add(block.build(dusk))
+  if(east)group.add(east.build(dusk))
   for(const tile of tiles.values()) {
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(tile.position,3))
