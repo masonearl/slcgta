@@ -24,7 +24,8 @@ def footprint(i):
 tiles={}
 for block_id,filename in [('central-123-1016','canopy.json'),('central--122-1018','city-creek-trees.json'),
                           ('central-123-1262','bennett-trees.json'),
-                          ('central--123-1260','regent-trees.json')]:
+                          ('central--123-1260','regent-trees.json'),
+                          ('central-123-1498','edison-trees.json')]:
     block=next(b for b in index['central']['blocks'] if b['id']==block_id)
     border=Polygon(block['ring'])
     walls=union_all([footprint(i) for i in block['buildings']])

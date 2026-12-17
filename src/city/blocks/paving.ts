@@ -1,3 +1,4 @@
+import edison from './edison-street.json'
 import regent from './regent-street.json'
 import bennett from './bennett-street.json'
 import east from './city-creek-street.json'
@@ -9,9 +10,9 @@ import inventory from './social-street.json'
 // Equal parts of green and blue identify the new concrete sidewalk.
 export function socialPaving(trees:number[]){
   const sheet=document.createElement('canvas')
-  sheet.width=2048;sheet.height=2048
+  sheet.width=2048;sheet.height=2944
   const c=sheet.getContext('2d')!
-  c.fillStyle='#000';c.fillRect(0,0,2048,2048)
+  c.fillStyle='#000';c.fillRect(0,0,sheet.width,sheet.height)
   c.scale(4,4)
   c.translate(256,-890)
   c.lineCap='round';c.lineJoin='round'
@@ -79,9 +80,35 @@ export function socialPaving(trees:number[]){
   c.fillStyle='#008600'
   for(let i=0;i<=5;i++)c.fillRect(17+i*4.1,1158,.31,39)
   for(let i=0;i<=9;i++)c.fillRect(16.9,1158+i*4.26,21,.31)
+  // Edison Street, Floral Street and the cinema forecourt share this
+  // four-texel-per-metre decal with the other surveyed blocks.
+  function path(points:number[][]){
+    c.beginPath()
+    for(const [x,z] of points)c.lineTo(x,z)
+  }
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[11,1388,218,13],[11,1398,9,207],[216,1397,16,205],
+      [14,1599,216,12],[131,1398,16,203],[49,1583,46,19],[143,1451,81,8]])
+    c.fillRect(x,z,w,h)
+  for(const polygon of [...edison.plazas,...edison.platforms]){
+    path(polygon);c.fill()
+  }
+  c.lineWidth=4.25;c.strokeStyle='#008080'
+  for(const way of edison.walks){path(way);c.stroke()}
+  c.fillStyle='#ff0000'
+  for(const lot of edison.lots){path(lot);c.fill()}
+  for(const [j,way] of edison.access.entries()){
+    path(way);c.lineWidth=[3,9,10].includes(j)?3.6:5.53;c.strokeStyle='#ff0000';c.stroke()
+  }
+  c.fillStyle='#ffff00'
+  for(const [x,z,n] of [[94.9,1402,14],[95.4,1447.5,7],[97,1468,6],[159.6,1518,11]]){
+    for(let j=0;j<n;j++)c.fillRect(x,z+j*2.67,4.89,.15)
+  }
+  for(let j=0;j<=9;j++)c.fillRect(53+j*2.72,1599.7,.21,5.2)
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151))continue
+    if(!(x>6&&x<236&&z>1381&&z<1615)&&
+       (x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151)))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)
   }

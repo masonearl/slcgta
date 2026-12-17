@@ -96,6 +96,6 @@ if __name__=='__main__':
         if samples.exists():
             survey=json.loads(samples.read_text())
             record['profiles']={bounds:[v['rise'] for v in survey[name]['samples']]
-                for building in model['buildings'] for bounds,name in building['parts'] if name in survey}
+                for building in model['buildings'] for bounds,name in building['parts'] if name in survey and not survey[name].get('exclude')}
     out=ROOT/'public'/'blocks'/'data.json'
     out.write_text(json.dumps(all_areas,separators=(',',':')).replace('},{"id":','},\n{"id":')+'\n')

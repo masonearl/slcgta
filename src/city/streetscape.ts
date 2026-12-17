@@ -82,11 +82,14 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
       }
       cell.index.push(index, index + 1, index + 2, index + 2, index + 3, index)
     }
-    function block(w: number, h: number, d = w) {
+    function block(w: number, h: number, d = w, u=0, v=0) {
       const halfX = (Math.abs(w * c) + Math.abs(d * s)) / 2
       const halfZ = (Math.abs(w * s) + Math.abs(d * c)) / 2
       target??={kind:'fixture'}
-      obstacles.push({target,minX: x - halfX, minZ: z - halfZ, maxX: x + halfX, maxZ: z + halfZ, maxY: base + h})
+      const px=x+u*c+v*s,pz=z-u*s+v*c
+      const obstacle={target,minX:px-halfX,minZ:pz-halfZ,maxX:px+halfX,maxZ:pz+halfZ,maxY:base+h}
+      obstacles.push(obstacle)
+      target.members?.push(obstacle)
     }
     switch (f.type) {
       case 'blade': {
@@ -324,8 +327,41 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         block(1.88,.99,.52)
         break
       }
+      case 'news':
+        box(0,.66,0,.59,1.28,.46,0x354046)
+        box(0,.88,.24,.49,.53,.042,0xc5ccc9)
+        box(0,.68,.267,.44,.069,.021,0x676e6a)
+        box(0,1.22,.248,.51,.1,.046,0xa73321)
+        block(.6,1.32,.49)
+        break
+      case 'bags':
+        rod(0,.6,0,.076,1.27,dark)
+        box(0,1.2,0,.31,.43,.18,0x345343)
+        box(0,1.09,.094,.21,.053,.02,black)
+        block(.22,1.42,.16)
+        break
       case 'shelter':
       case 'bus': {
+        if(f.type==='shelter'&&f.span){
+          const w=f.span
+          target={kind:'fixture',members:[]}
+          box(0,2.91,0,w,.21,2.07,0xaeb2ae)
+          box(0,2.81,.99,w,.14,.08,0x184774)
+          box(0,2.77,.82,w-.29,.045,.066,0xffe3b2)
+          for(let j=0;j<4;j++){
+            const u=(w-.98)*(j/3-.5)
+            box(u,1.39,-.69,.13,2.93,.15,dark)
+            box(u,2.73,0,.14,.21,1.98,metal)
+            block(.16,2.84,.16,u,-.69)
+          }
+          for(const sign of [-1,1]){
+            const u=sign*w*.29
+            for(let j=0;j<4;j++)box(u,.49,-.61+j*.129,2.28,.095,.118,0x7d8077)
+            for(const offset of [-.92,.92])box(u+offset,.18,-.39,.13,.64,.39,dark)
+            block(2.28,.55,.56,u,-.42)
+          }
+          break
+        }
         const pole = f.shelter || f.seat ? -1.52 : 0
         if(f.type==='bus'){
           rod(pole, 1.18, 0, 0.086, 2.62, metal)

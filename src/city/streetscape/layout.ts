@@ -1,3 +1,4 @@
+import edison from '../blocks/edison-street.json'
 import regent from '../blocks/regent-street.json'
 import bennett from '../blocks/bennett-street.json'
 import east from '../blocks/city-creek-street.json'
@@ -10,7 +11,7 @@ export type Avoid = { lamps: number[], trees: number[], streetTrees: number[] }
 export type Fixture = {
   x: number, z: number, yaw: number,
   type: 'signal' | 'stop' | 'pole' | 'bus' | 'meter' | 'curb' | 'paint' | 'hydrant' | 'blade' |
-        'basin' | 'mailbox' | 'charger' | 'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker' | 'fountain' | 'dock' | 'directory' | 'sculpture' | 'shelter',
+        'news' | 'bags' | 'basin' | 'mailbox' | 'charger' | 'rack' | 'bench' | 'bollard' | 'bin' | 'recycle' | 'marker' | 'fountain' | 'dock' | 'directory' | 'sculpture' | 'shelter',
   source?: number, capacity?: number,
   upper?: boolean,
   label?: string, span?: number, shelter?: boolean, seat?: boolean, approach?: Approach,
@@ -189,11 +190,11 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   // Keep the GTFS boarding point separate from the physical shelter centre.
   const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
   const onBennett=(x:number,z:number)=>x>7&&x<236&&z>1146&&z<1374
-  const surveyed=(x:number,z:number)=>hasSocial&&(onBennett(x,z)||
+  const onEdison=(x:number,z:number)=>x>6&&x<235&&z>1381&&z<1614
+  const surveyed=(x:number,z:number)=>hasSocial&&(onEdison(x,z)||onBennett(x,z)||
     (x> -237&&x< -8&&z>1146&&z<1374)||
     (z>901&&z<1129&&((x>7&&x<236)||(x> -236&&x< -9))))
-  if(hasSocial)for(const item of regent.fixtures){
-    let {x,z}=item
+  function curbPoint(x:number,z:number){
     // The game reserves extra width for driving. Project racks and
     // bollards back to the sidewalk where they overlap that extra lane.
     for(let pass=0;pass<3&&setback(x,z)<.56;pass++)for(const s of nearby(x,z)){
@@ -204,6 +205,22 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
       x+=(x-s.x-t*s.dx)*push
       z+=(z-s.z-t*s.dz)*push
     }
+    return {x,z}
+  }
+  if(hasSocial)for(const item of edison.fixtures){
+    const {x,z}=curbPoint(item.x,item.z)
+    const yaw=z<1401?Math.PI:z>1601?0:x>215||x<139&&x>88?halfPi:-halfPi
+    add({x,z,yaw,type:item.type as Fixture['type'],source:item.id,capacity:item.capacity},.39)
+  }
+  // Boarding signs and long platforms have independent mapped locations.
+  if(hasSocial)for(const [a,b,c,d] of edison.shelters){
+    const {x,z}=curbPoint((a[0]+c[0])/2,(a[1]+c[1])/2)
+    const span=Math.hypot(c[0]-b[0],c[1]-b[1])
+    add({type:'shelter',x,z,yaw:Math.PI-Math.atan2(c[1]-b[1],c[0]-b[0]),
+      span,shelter:true,seat:true},1.2)
+  }
+  if(hasSocial)for(const item of regent.fixtures){
+    const {x,z}=curbPoint(item.x,item.z)
     const yaw=z<1155?Math.PI:z>1361?0:x< -222||x> -132&&x< -100?-halfPi:halfPi
     add({x,z,yaw,source:item.id,type:item.type as Fixture['type'],capacity:item.capacity},.38)
   }
@@ -344,6 +361,9 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
         if (z<1134 && surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
           (z>1123 && (Math.abs(x-58.3)<5 || Math.abs(x-136)<5)) ||
           (z>1023 && z<1030 && [89.8,123.8,139.3].some(u=>Math.abs(x-u)<5)))) continue
+        if(onEdison(x,z)&&((z<1399&&[79,104].some(u=>Math.abs(u-x)<5.9))||
+          (z>1601&&Math.abs(x-106.1)<7.3)||(x>221&&[1444,1556].some(v=>Math.abs(v-z)<6.6))||
+          (Math.abs(x-139)<5.7&&[1438,1444,1456,1477,1501,1513].some(v=>Math.abs(v-z)<5.4))))continue
         if(onBennett(x,z)&&((z>1365&&[71.6,99.1].some(u=>Math.abs(x-u)<5.96))||
           (x>227&&[1233.2,1265,1296.4].some(v=>Math.abs(z-v)<5.56))||
           (x<15&&Math.abs(z-1227)<5.54)||(z<1156&&Math.abs(x-150.4)<5.42)))continue

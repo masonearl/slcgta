@@ -136,6 +136,16 @@ and 2× scale with adaptive resolution. Performance varies by device.
 
 All 17 approaches were checked in Chrome with labels hidden by day and at twilight. The [Walker beacon](views/walker-beacon.jpg) is easiest to see by tilting the camera up. Starting from [Eccles](https://slcgta.dev/?view=eccles), a local 1728 × 1117 run at 2× scale with adaptive resolution averaged 59.7 fps driving and 60.2 fps on foot. The 95th percentile was 21 ms in each case. One driving frame took 62 ms. This short run measures one device.
 
-**Next in the queue** is [State Street to 200 East, 200 South to 300 South](https://slcgta.dev/blocks/#central/central-123-1498). Its index contains 41 outlines and parts.
+## Edison Street · exterior reviewed December 16, 2026
+
+[State to 200 East, 200 South to 300 South](https://slcgta.dev/blocks/#central/central-123-1498) covers 41 outlines in 25 groups. The [survey and photographic references](edison/survey.md) distinguish 40 curb-relative lidar heights, an open transit shelter and a separate interpretation of The Edison construction site. The 19 driving views include the walk between the two Aster towers, the Edison storefronts and the recessed Broadway cinema entrance.
+
+| State Street | Edison Street |
+| --- | --- |
+| [![Two Aster buildings on State](views/aster.jpg)](https://slcgta.dev/?view=aster) | [![Roctaco after dark](views/roctaco-night.jpg)](https://slcgta.dev/?view=roctaco) |
+
+A local Chrome run at 1728 × 1117 and 2× scale with adaptive resolution started at The Aster. Driving averaged 60.1 fps with a 19 ms 95th percentile frame and a 21 ms maximum. Walking averaged 60.2 fps with a 21 ms 95th percentile and a 23 ms maximum. The first load took 5.0 seconds. These short measurements apply to this device.
+
+**Next in the queue** is [Main Street to State Street, 200 South to 300 South](https://slcgta.dev/blocks/#central/central--122-1497). Its index contains 33 outlines and parts.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

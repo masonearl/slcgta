@@ -201,8 +201,8 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           float line=paint((fract((p.y+.21*offset)/2.94)-.5)*2.94,.055,aa);
           result=mix(result,mix(asphalt,vec3(.68,.66,.59),line),bays);
         }
-        if(p.x> -236. && p.x<240. && p.y>900. && p.y<1380. && aerial>.5){
-          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,512.)).rgb;
+        if(p.x> -236. && p.x<240. && p.y>900. && (p.y<1380. || (p.x>6. && p.y<1616.)) && aerial>.5){
+          vec3 detail=texture2D(socialGround,(p-vec2(-256.,890.))/vec2(512.,736.)).rgb;
           vec3 drive=vec3(.086,.083,.076)*(.64+grit*1.38)*contact;
           float access=1.-smoothstep(-aa,aa,e);
           result=mix(result,drive,detail.r*access);

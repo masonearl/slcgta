@@ -86,5 +86,33 @@
       "maize": "Regent shops",
       "orpheum": "Underpass"
     }
+  },
+  "central-123-1498": {
+    "model": "edison",
+    "title": "Edison Street · Broadway Centre",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "41 outlines in 25 groups, including an open transit shelter. The Edison is a separate design-stage model. Construction status, shop entrances, rear elevations and canopy sizes are approximate.",
+    "views": {
+      "parkside": "Second + State",
+      "terrace": "215 State",
+      "aster": "The Aster",
+      "broadway": "Broadway Centre",
+      "parkdeck": "215 garage",
+      "bmo": "BMO",
+      "fice": "FICE Gallery",
+      "randi": "theRANDI",
+      "edisonbuild": "The Edison",
+      "edisoneast": "200 East",
+      "vintage": "Vintage shops",
+      "wine": "Wine store",
+      "copper": "Copper Common",
+      "cinemas": "Cinemas",
+      "tailor": "Sailor Tailor",
+      "franklin": "Franklin Ave",
+      "records": "Diabolical Records",
+      "roctaco": "Roctaco",
+      "floral": "Cramer House"
+    }
   }
 }

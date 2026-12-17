@@ -1,0 +1,30 @@
+{
+  "id": "central-123-1498",
+  "buildings": [
+    {"name":"Second + State · 215 S State","way":595952093,"parts":[["183,14004,494,14438","office"],["381,14004,494,14326","officeEast"],["183,14325,382,14438","officeWest"],["392,14216,495,14316","officeCorner"],["269,14316,495,14437","officeStep"],["377,14316,495,14437","officeInset"],["183,14436,496,14855","atrium"],["305,14671,496,14856","officeRear"],["183,14552,359,14790","terrace"],["183,14493,359,14728","stairs"]]},
+    {"name":"215 Parking Garage","way":595951307,"parts":[["494,14007,886,14707","parking"]]},
+    {"name":"BMO","way":595951267,"parts":[["1128,14001,1339,14420","bank"]]},
+    {"name":"Gossip Kitchen","way":595951500,"parts":[["1440,13999,1543,14250","gossip"]]},
+    {"name":"FICE Gallery","way":595951886,"parts":[["1541,13998,1705,14250","fice"]]},
+    {"name":"166 East 200 South","way":595951846,"parts":[["1723,13997,1929,14369","store"]]},
+    {"name":"theRANDI","way":1076463034,"parts":[["1955,14011,2178,14475","randi"]]},
+    {"name":"200 South transit shelter","way":1525347747,"parts":[["2013,13895,2133,13915","shelter"]]},
+    {"name":"Sailor Tailor","way":595951547,"parts":[["1441,14250,1549,14399","tailor"]]},
+    {"name":"217 Edison","way":595951417,"parts":[["1442,14399,1581,14505","cottage"]]},
+    {"name":"Edison rear outbuilding","way":595952113,"parts":[["1579,14367,1699,14505","shed"]]},
+    {"name":"Franklin Ave","way":595951421,"parts":[["1438,14763,1695,14945","franklin"]]},
+    {"name":"228 Edison","way":595951664,"parts":[["1182,14664,1337,14898","edison"]]},
+    {"name":"Diabolical Records","way":595951206,"parts":[["1193,14911,1341,15008","records"]]},
+    {"name":"242 Edison","way":595952106,"parts":[["1090,15007,1339,15163","row"]]},
+    {"name":"Roctaco","way":595952054,"parts":[["1091,15162,1339,15220","taco"]]},
+    {"name":"252 Edison","way":595951139,"parts":[["943,15114,1340,15318","corner"]]},
+    {"name":"Cramer House","way":595951670,"parts":[["940,15025,1077,15096","cramer"]]},
+    {"name":"The Aster · north","way":1147771471,"parts":[["187,14864,782,15178","aster"]]},
+    {"name":"The Aster · south","way":1147771473,"parts":[["189,15206,807,15445","asterSouth"]]},
+    {"name":"Broadway Centre","way":595951078,"parts":[["181,15444,959,16019","cinemas"],["375,15695,501,15820","crown"],["243,15695,501,15956","curve"],["182,15576,622,16014","broadway"],["243,15636,305,15695","stepNW"],["304,15576,365,15637","stepN"],["560,15833,622,15893","stepE"],["496,15893,560,15954","stepSE"]]},
+    {"name":"Broadway Center Garage","way":1082159555,"parts":[["958,15446,1335,16018","deck"]]},
+    {"name":"Downtown Liquor & Wine Store","way":1313099156,"parts":[["1438,15685,1694,16010","wine"]]},
+    {"name":"Salt Lake Rug Company","way":595952037,"parts":[["1694,15769,1947,16018","rug"]]},
+    {"name":"Broadway vintage shops","way":595951151,"parts":[["1945,15784,2199,16017","vintage"]]}
+  ]
+}
