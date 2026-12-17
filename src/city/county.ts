@@ -1,3 +1,6 @@
+import square from './blocks/washington-street.json'
+import site from './blocks/washington.json'
+import heights from '../../docs/blocks/washington-heights.json'
 import * as T from 'three'
 import type { BuildingBounds } from './buildings'
 import type { GroundHeight } from './terrain'
@@ -5,15 +8,50 @@ import type { GroundHeight } from './terrain'
 // The 16 mapped parts of Washington Square's City and County Building occupy
 // one 44.7 × 83.7 metre envelope. Work in metres relative to its clock tower.
 const cx = 120, cz = 1984.5
-export function isCountyPart(x: number, z: number) {
-  return Math.abs(x - cx) < 24 && Math.abs(z - cz) < 44
+const surveyed = new Set(site.buildings[0].parts.map(([key]) => key))
+export function isCountyPart(minX: number, minZ: number, maxX: number, maxZ: number) {
+  return minX >= 97 && maxX <= 143 && minZ >= 1942 && maxZ <= 2027 &&
+    surveyed.has([minX, minZ, maxX, maxZ].map(v => Math.round(v * 10)).join(','))
+}
+
+// Mesh, vehicle contacts and walking all share a tread profile. The
+// threshold heights are estimates, the foot of each stair follows grade.
+export function countyAccess(heightAt: GroundHeight) {
+  const base = heightAt(cx, cz)
+  const flights = [true, false].flatMap(across => [-1, 1].map(sign => {
+    const start = across ? 21.323 : 41.83, run = across ? 3.9 : 1.65
+    const width = across ? 13.865 : 5.25
+    const x = cx + (across ? sign * (start + run) : 0)
+    const z = cz + (across ? 0 : sign * (start + run))
+    const low = heightAt(x, z), top = base + (across ? 1.151 : .46)
+    const n = Math.max(2, Math.round((top - low) / .144))
+    const tread = (run - .55) / n
+    const level = (i: number) => top - (top - low) * i / n
+    const bounds: BuildingBounds = {
+      minX: x - (across ? Math.max(sign, 0) * run : width / 2),
+      maxX: x + (across ? Math.max(-sign, 0) * run : width / 2),
+      minZ: z - (across ? width / 2 : Math.max(sign, 0) * run),
+      maxZ: z + (across ? width / 2 : Math.max(-sign, 0) * run),
+      maxY: top, vehiclesOnly: true,
+    }
+    return { across, sign, start, run, width, low, n, tread, level, bounds }
+  }))
+  const walkHeight = (x: number, z: number) => {
+    if (Math.abs(x - cx) > 26 || Math.abs(z - cz) > 44) return
+    for (const { across, sign, start, run, width, n, tread, level, bounds } of flights) {
+      const d = sign * (across ? x - cx : z - cz) - start
+      if (bounds.removed || d < 0 || d >= run || Math.abs(across ? z - cz : x - cx) > width / 2) continue
+      return level(Math.min(n - 1, Math.max(0, Math.floor((d - .55) / tread))))
+    }
+  }
+  return { flights, walkHeight }
 }
 
 type P = [number, number, number]
 const pi = Math.PI, tau = pi * 2
-const sandstone = 0xc6aa8b, pale = 0xdac3a3, buff = 0xbba184, ochre = 0xb08c6a
-const under = 0x8c735d, reveal = 0x594737, molding = 0xcfb38f, foundation = 0xa8957e
-const dark = 0x251d1b, frame = 0x695544, wood = 0x895022, door = 0x633516
+const sandstone = 0xb6a797, pale = 0xd2c4b1, buff = 0xb4a28c, ochre = 0xa68772
+const under = 0x8c735d, reveal = 0x594737, molding = 0xc5b7a5, foundation = 0x9b8e7f
+const dark = 0x251d1b, frame = 0x695544, wood = 0xc58b43, door = 0x955427
 const lead = 0x666864, tile = 0x474951, iron = 0x36413e, copper = 0x837b62, gold = 0xc39e57
 
 function canvas(size: number) {
@@ -116,6 +154,82 @@ function dial() {
   return map
 }
 
+// Shared oak doors and lettered fanlight. The transom follows the curved
+// brass inscription and radial muntins in the public entrance photographs.
+function entryGlass() {
+  const { ctx: c, map } = canvas(768)
+  c.translate(384, 271)
+  const arc = (radius: number, line: number, color: string) => {
+    c.beginPath()
+    c.arc(0, 0, radius, pi, tau)
+    c.strokeStyle = color
+    c.lineWidth = line
+    c.stroke()
+  }
+  const reflection = c.createLinearGradient(0, -265, 62, 356)
+  reflection.addColorStop(0, '#2e2923')
+  reflection.addColorStop(.47, '#645946')
+  reflection.addColorStop(.56, '#302d24')
+  reflection.addColorStop(1, '#151615')
+  c.fillStyle = reflection
+  c.beginPath()
+  c.arc(0, 0, 259, pi, tau)
+  c.fill()
+  c.fillRect(-259, 0, 518, 497)
+  arc(254, 15, '#996129')
+  arc(247, 4, '#ddb474')
+  arc(170, 13, '#c29246')
+  arc(174, 3, '#f0cb8d')
+  for (let i = -1; i <= 1; i++) {
+    c.save()
+    c.rotate(i * pi / 4)
+    c.fillStyle = '#d7a95b'
+    c.fillRect(-4, -250, 8, 77)
+    c.restore()
+  }
+  c.textAlign = 'center'
+  c.fillStyle = '#f0d499'
+  c.font = 'bold 25px Georgia'
+  const name = 'CITY & COUNTY BUILDING'
+  for (let i = 0; i < name.length; i++) {
+    c.save()
+    c.rotate((i / (name.length - 1) - .5) * 2.723)
+    c.fillText(name[i], 0, -127)
+    c.restore()
+  }
+  c.font = 'bold 36px Georgia'
+  c.fillText('451', 0, -19)
+  c.fillStyle = '#b88443'
+  c.fillRect(-259, -5, 518, 13)
+  c.fillRect(-259, 57, 518, 14)
+  for (const x of [-259, -170, -7, 156, 245]) {
+    c.fillStyle = '#c0975a'
+    c.fillRect(x, 0, 14, 497)
+    c.fillStyle = '#e7bf80'
+    c.fillRect(x, 0, 3, 497)
+    c.fillRect(x, 61, 14, 5)
+  }
+  for (const x of [-245, -156, 7, 170]) {
+    const w = Math.abs(x + 37) > 170 ? 75 : 149
+    c.fillStyle = '#c28e4a'
+    c.fillRect(x, 69, w, 27)
+    c.fillRect(x, 336, w, 161)
+    c.fillStyle = '#997137'
+    c.fillRect(x + 6, 103, 5, 222)
+    c.fillRect(x + w - 11, 103, 5, 222)
+    for (let i = 0; i < (w > 100 ? 2 : 1); i++) for (let j = 0; j < 2; j++) {
+      const u = x + i * 71 + 10, v = 352 + j * 62
+      c.fillStyle = '#875b30'
+      c.fillRect(u, v, 54, 47)
+      c.fillStyle = '#edbe76'
+      c.fillRect(u, v + 41, 54, 6)
+      c.fillStyle = '#be8b4f'
+      c.fillRect(u + 4, v + 6, 46, 35)
+    }
+  }
+  return new T.MeshLambertMaterial({ map, alphaTest: .45, emissive: 0x12100b })
+}
+
 // Aggregate stone, untextured detail, and glazing independently. Independent
 // face vertices preserve the hard edges of archivolts and planar roof hips.
 class Batch {
@@ -152,7 +266,8 @@ class Batch {
   }
 }
 
-export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds[], dusk: { value: number }) {
+export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds[], dusk: { value: number },
+  access: ReturnType<typeof countyAccess>) {
   const group = new T.Group()
   group.name = 'Salt Lake City and County Building · Washington Square'
   const y0 = heightAt(cx, cz)
@@ -355,11 +470,54 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
     spire(x, z, 29.37, 2.18)
   }
 
+  const oak = entryGlass()
+  const doorGeometry = new T.PlaneGeometry(1, 1)
+  function portal(f: ReturnType<typeof facade>, angle: number, floor: number, spring: number, r: number) {
+    const depth = .31
+    f.panel(0, floor, 2*r, spring, depth, reveal)
+    f.fan(0, spring, r, depth, dark)
+    const h = (spring - floor) * 768 / 497
+    const doorLeaf = new T.Mesh(doorGeometry, oak)
+    doorLeaf.scale.set(2*r*768/524, h, 1)
+    doorLeaf.rotation.y = angle
+    doorLeaf.position.set(...f.pt(0, floor + h/2, depth+.016))
+    group.add(doorLeaf)
+    for (const side of [-1, 1]) {
+      f.beam(side*.092, floor+.89, .034, floor+1.47, depth+.08, gold)
+      f.beam(side*r*1.035, floor, .129, spring, depth+.15, buff)
+    }
+    // Carved voussoirs between two projecting bands and a central boss.
+    f.arch(0, spring, r, .129, depth+.148, pale)
+    f.arch(0, spring, r+.124, .432, depth+.221, molding, true)
+    f.arch(0, spring, r+.541, .114, depth+.274, pale)
+    for (let i = 0; i < 19; i++) {
+      const a = (i + .5) * pi / 19
+      const u = (r+.344)*Math.cos(a), y = spring + (r+.344)*Math.sin(a)
+      const size = i === 9 ? .184 : .081
+      f.fan(u, y, size, depth+.298, under)
+      f.arch(u, y, size, .036, depth+.318, pale)
+      f.panel(u, y-.048, size*1.78, y, depth+.327, buff)
+    }
+  }
+
+  function polishedColumns(f: ReturnType<typeof facade>, u: number, floor: number, spring: number) {
+    f.beam(u, floor-.06, 1.13, floor+.51, .687, molding)
+    f.beam(u, floor+.51, 1.19, floor+.63, .712, pale)
+    for (const dx of [-.345, 0, .345]) {
+      f.column(u+dx, floor+.56, spring-.31, .168, .466, 0xbf8e85)
+      f.arch(u+dx, spring-.31, .135, .061, .684, pale)
+      f.fan(u+dx, spring-.31, .116, .657, ochre)
+      f.panel(u+dx, spring-.313, .045, spring-.21, .696, pale)
+    }
+    f.beam(u, spring-.13, 1.18, spring-.028, .715, pale)
+    f.beam(u, spring-.025, 1.26, spring+.073, .762, molding)
+  }
+
   function endPavilion(t: number) {
-    const z = t * 35.79
-    const end = t * 42.189
-    block(0, z, 39.84, 12.796, 20.694)
-    slateHip(0, z, 20.72, 39.46, 12.45, 27.18, 29, 1.3)
+    const z = t * 35.09
+    const end = t * 39.85
+    block(0, t * 34.62, 39.84, 10.46, 20.694)
+    slateHip(0, t * 34.62, 20.72, 39.46, 10.42, 27.18, 29, 1.3)
     const angle = t > 0 ? 0 : pi
     const f = facade(0, end, angle)
     for (const s of [-1, 1]) {
@@ -375,32 +533,49 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
       f.bays(2, 2.303, 1.391, s * 8.644)
       const inner = facade(18.211 * s, z - t * 6.51, angle + pi)
       inner.bays(1, 1, 1.456)
-      slateHip(x, z, 23.54, 8.31, 12.978, 30.428, 1.181, 5.089)
+      const role = t < 0 ? (s < 0 ? 'wingNW' : 'wingNE') : (s < 0 ? 'wingSW' : 'wingSE')
+      const peak = heights[role].samples[1].rise
+      slateHip(x, z, 23.54, 8.31, 12.978, peak, 1.181, 5.089)
       dormer(s * 19.918, z, s * pi / 2, 23.46, 4.087)
       for (const j of [-1, 1]) {
-        spire(x, z + j * 2.5, 30.433, 1.235)
+        spire(x, z + j * 2.5, peak, 1.235)
         shaft(x + s * 3.779, z + j * 5.943, 23.349, .342, 24.529, .306, pale, 8)
         spire(x + s * 3.779, z + j * 5.943, 24.492, 1.969)
       }
-      box(x, z, 30.594, .122, 4.977, 30.743, iron)
-      for (let j = -5; j <= 5; j++) box(x, z + j * .418, 30.411, .042, .083, 30.898, iron)
+      box(x, z, peak + .16, .122, 4.977, peak + .31, iron)
+      for (let j = -5; j <= 5; j++) box(x, z + j * .418, peak, .042, .083, peak + .48, iron)
       roundTurret(s, t)
     }
     block(0, z + t * 2.52, 10.178, 8.439, 23.59)
     const center = facade(0, z + t * 6.74, angle)
-    center.bays(4, 2.247, 1.249)
-    center.corbels(9.986, 22.513, 20)
-    slateHip(0, z + t * 2.52, 23.524, 10.307, 8.507, 29.758, 2.984, 1.2)
-    dormer(0, t * 42.33, angle, 23.46, 4.897)
-    // A deep carved portal below the central end windows.
-    center.beam(0, -.206, 4.625, 4.983, .248, buff)
-    center.panel(0, .46, 3.041, 3.377, .257, door)
-    center.fan(0, 3.377, 1.518, .257, dark)
-    center.arch(0, 3.377, 1.518, .603, .538, pale, true)
+    for (let i = 0; i < 4; i++) center.window((i-1.5)*2.247, 15.24, 1.249, 3.43, false)
+    // The end elevations have one tall arch, a shallow balcony and
+    // paired round corner pinnacles flanking a stepped stone gable.
+    box(0, t*41.93, -.93, 9.88, .26, 9.27, sandstone, wall)
+    center.beam(0, 8.61, 10.17, 8.89, .414, molding)
+    portal(center, angle, .46, 4.36, 2.21)
+    center.arch(0, 4.36, 2.87, .474, .58, buff, true)
+    center.arch(0, 4.36, 3.302, .124, .651, pale)
     for (const s of [-1, 1]) {
-      center.column(s * 1.868, .31, 3.377, .297, .357, ochre)
-      center.panel(.731 * s, 1.535, 1.181, 2.845, .272, shade(), glass)
+      polishedColumns(center, s*2.85, .46, 4.36)
+      center.beam(s*4.17, -.81, 1.28, 1.79, .386, foundation)
+      center.beam(s*4.17, 1.79, 1.46, 2.01, .459, pale)
     }
+    for (let i = -10; i <= 10; i++) center.beam(i*.289, 8.86, .096, 9.72, .488, pale)
+    center.beam(0, 9.64, 6.22, 9.81, .56, molding)
+    for (let j = -1; j <= 1; j++) center.window(1.89*j, 10.1, 1.43, 3.09, false, .334)
+    center.corbels(9.986, 22.513, 20)
+    const roof = (t < 0 ? heights.north : heights.south).samples
+    slateHip(0, z + t * 2.52, 23.524, 10.307, 8.507, roof[1].rise, 2.984, 1.2)
+    box(0, t*40.84, 23.42, 7.59, 1.98, 28.31, sandstone, wall)
+    center.gable(0, 28.3, 7.59, 4.44, .024)
+    center.arch(0, 26.46, 2.73, .648, .39, pale, true)
+    for (let i = -1; i <= 1; i++) center.window(i*1.61, 23.93, 1.29, i ? 2.89 : 3.53, true)
+    for (const s of [-1, 1]) {
+      shaft(s*3.72, t*41.78, 23.55, .473, 29.31, .528, pale, 8)
+      shaft(s*3.72, t*41.78, 29.31, .616, 30.79, .01, tile, 8)
+    }
+    spire(0, t*41.83, 32.63, roof[2].rise - 32.63)
   }
 
   function entryTower(s: number, t: number) {
@@ -432,40 +607,18 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
     box(s * 17.821, 0, -3.59, 7.004, 14.33, 25.456, sandstone, wall)
     const f = facade(x, 0, angle)
     const floor = 1.151
-    const ground = heightAt(cx + x + 4.2 * s, cz) - y0
-    const n = Math.max(4, Math.round((floor - ground) / .144))
-    for (let i = 0; i < n; i++) {
-      const [u, , v] = f.pt(0, 0, .573 + .287 * i)
-      box(u, v, ground - 1.45, 1.182, 13.865, floor - i * (floor - ground) / n, i % 2 ? foundation : buff)
-    }
-    // Three entrance arches and paired polished columns recessed into stone.
-    for (let j = -1; j <= 1; j++) {
-      const a = j * 4.526, r = j ? 1.357 : 1.753
-      const spring = j ? 4.941 : 5.029
-      f.panel(a, floor, r * 2, spring, .035, dark)
-      f.fan(a, spring, r, .035, dark)
-      f.arch(a, spring, r, .188, .364, pale)
-      f.arch(a, spring, r + .177, .453, .498, buff, true)
-      f.arch(a, spring, r + .626, .085, .537, pale)
-      f.panel(a, floor, r * 1.55, spring - .241, .073, door)
-      for (const side of [-1, 1]) {
-        const offset = a + r * .374 * side
-        f.column(a + (r + .148) * side, floor, spring, .186, .217, 0x814934)
-        f.column(a + (r + .443) * side, floor, spring, .157, .346, 0x854f37)
-        f.panel(offset, floor + .238, r * .64, floor + 1.114, .096, wood)
-        f.panel(offset, floor + 1.203, r * .637, spring - .529, .1, 0x443b2f, glass)
-        f.panel(offset, floor + 1.45, .036, spring - .563, .118, gold)
-        f.panel(a + side * .116, floor + .897, .059, floor + 1.425, .135, gold)
-      }
-      if (!j) {
-        f.fan(a, spring - .122, 1.488, .088, 0x524737, glass)
-        for (let k = 0; k < 9; k++) {
-          const b = pi * k / 8
-          trim.face(gold, f.pt(-.02, spring - .122, .114), f.pt(.02, spring - .122, .114),
-            f.pt(1.463 * Math.cos(b) + .021, spring - .122 + 1.463 * Math.sin(b), .114),
-            f.pt(1.463 * Math.cos(b) - .021, spring - .122 + 1.463 * Math.sin(b), .114))
-        }
-      }
+    // Only the centre of each triple arcade has glazed entry doors.
+    portal(f, angle, floor, 4.39, 1.72)
+    for (const sign of [-1, 1]) {
+      const a = sign*4.526, r = 1.565
+      f.panel(a, floor, r*2, 4.39, .035, reveal)
+      f.fan(a, 4.39, r, .035, reveal)
+      f.arch(a, 4.39, r, .182, .427, pale)
+      f.arch(a, 4.39, r+.177, .453, .498, buff, true)
+      f.arch(a, 4.39, r+.626, .085, .537, pale)
+      f.window(a, floor+.3, 1.463, 3.33, true, .06)
+      polishedColumns(f, 2.36*sign, floor, 4.39)
+      polishedColumns(f, 6.58*sign, floor, 4.39)
     }
     f.beam(0, 7.905, 14.29, 8.359, .38, molding)
     f.beam(0, 8.342, 14.32, 8.529, .43, pale)
@@ -529,6 +682,45 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
       f.bays(2, 2.121, 1.437, t * 26.584)
       entryTower(s, t)
     }
+  }
+  // Small east entrance immediately south of the stair towers.
+  const sideDoor = facade(16.425, 14.78, pi / 2)
+  sideDoor.beam(0, -.6, 2.45, 3.18, .25, pale)
+  sideDoor.panel(0, -.36, 1.98, 2.91, .27, door)
+  for (const side of [-1, 1]) {
+    sideDoor.panel(.49 * side, .67, .734, 2.63, .30, dark, glass)
+    sideDoor.panel(.1 * side, .74, .048, 1.26, .345, gold)
+  }
+  for (const { across, sign, start, run, width, low, n, tread, level, bounds } of access.flights) {
+    for (let i = 0; i < n; i++) {
+      const inside = i ? .55 + i * tread : 0
+      const outside = .55 + (i + 1) * tread
+      const at = sign * (start + (inside + outside) / 2), depth = outside - inside
+      box(across ? at : 0, across ? 0 : at, low - .74, across ? depth : width,
+        across ? width : depth, level(i) - y0, i % 2 ? foundation : buff)
+    }
+    // A handrail on either side of the centre flight, with returns
+    // into the landing and toe. Use the same pitch as the walking steps.
+    const high = level(0) - y0 + .87, foot = low - y0 + .917
+    for (const side of [-1, 1]) {
+      const offset = side * (across ? 1.823 : 2.066)
+      const rail = (u: number, h: number, d: number): P => across ?
+        [sign * (start + d), h, offset + u] : [offset + u, h, sign * (start + d)]
+      for (const [d, h] of [[.69,high],[run-.11,foot]]) {
+        const [x, , z] = rail(0,h,d)
+        shaft(x,z,h-.97,.033,h+.026,.033,iron,8)
+      }
+      for (let j = 0; j < 6; j++) {
+        const a = j*pi/3, b = a+pi/3
+        const point = (theta:number,d:number,h:number) =>
+          rail(.033*Math.cos(theta), h+.033*Math.sin(theta), d)
+        trim.face(iron, point(a,.69,high),point(b,.69,high),point(b,run-.11,foot),point(a,run-.11,foot))
+      }
+      const x = cx + (across ? sign*start : offset), z = cz + (across ? offset : sign*start)
+      obstacles.push({ minX: across ? bounds.minX : x-.04, maxX: across ? bounds.maxX : x+.04,
+        minZ: across ? z-.04 : bounds.minZ, maxZ: across ? z+.04 : bounds.maxZ, maxY: high+y0 })
+    }
+    obstacles.push(bounds)
   }
   // The belfry, four illuminated dials and upper open arcade occupy three
   // progressively smaller square stages. The lantern rises above the hips.
@@ -624,36 +816,14 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
   shaft(0, -.528, 76.492, .147, 77.845, .162, bronze, 8)
   shaft(0, -.529, 77.798, .238, 78.432, .022, gold, 8)
 
-  // Paved walks follow the city terrain rather than a flat plane at the
-  // tower datum. Keep the four central sight lines clear across the lawns.
-  const ground = (x: number, z: number) => heightAt(cx + x, cz + z) - y0
-  function promenade(angle: number, from: number, to: number, width: number) {
-    const p = facade(0, 0, angle)
-    const vertex = (u: number, d: number): P => {
-      const [x, , z] = p.pt(u, 0, d)
-      return [x, ground(x, z) + .069, z]
-    }
-    for (let d = from; d < to; d += 1.75) {
-      const half = width + Math.max(0, 1 - (d - from) / 13) * 2.63
-      const next = width + Math.max(0, 1 - (d + 1.75 - from) / 13) * 2.63
-      const end = Math.min(d + 1.75, to)
-      for (let i = -2; i < 2; i++) {
-        const color = Math.round((d - from) / 1.75 + i) % 2 ? 0xbeb6a9 : 0xbcb3a6
-        const a = i * .5, b = (i + 1) * .5
-        trim.face(color, vertex(a * half, d), vertex(a * next, end), vertex(b * next, end), vertex(b * half, d))
-      }
-      for (const s of [-1, 1]) trim.face(0x9a7963,
-        vertex(s * half, d), vertex(s * next, end), vertex(s * (next + .317), end), vertex(s * (half + .317), d))
-    }
-  }
-  function pole(x: number, z: number, flag: boolean) {
-    const y = ground(x, z)
+  function pole(x: number, z: number, flag: boolean, height: number) {
+    const y = heightAt(cx + x, cz + z) - y0
     shaft(x, z, y - .27, .521, y + .357, .48, foundation)
     shaft(x, z, y + .354, .484, y + .534, .113, bronze)
-    shaft(x, z, y + .513, .104, y + 18.131, .063, 0xa4a4a5, 8)
-    shaft(x, z, y + 18.127, .145, y + 18.369, .039, gold, 8)
+    shaft(x, z, y + .513, .104, y + height - .238, .063, 0xa4a4a5, 8)
+    shaft(x, z, y + height - .242, .145, y + height, .039, gold, 8)
     const cloth = (u: number, v: number): P =>
-      [x + u * .43 + Math.sin(u * 4 - v) * (.068 + .061 * u), y + 18.017 - v - u * .165, z + u]
+      [x + u * .43 + Math.sin(u * 4 - v) * (.068 + .061 * u), y + height - .352 - v - u * .165, z + u]
     if (flag) {
       for (let i = 0; i < 13; i++) for (let j = i < 7 ? 6 : 0; j < 15; j++) {
         const u = j * .28, v = i * .177
@@ -670,35 +840,15 @@ export function countyBuilding(heightAt: GroundHeight, obstacles: BuildingBounds
       }
     }
   }
-  for (const s of [-1, 1]) {
-    promenade(s * pi / 2, 23.21, s === 1 ? 109.313 : 106.591, 4.614)
-    promenade(s === 1 ? 0 : pi, 42.48, s === 1 ? 102.391 : 100.972, 2.619)
-    pole(s * 39.48, s * 7.147, true)
-    pole(s * 39.48, -s * 7.147, false)
-    for (const t of [-1, 1]) {
-      const x = s * 39.48, z = t * 7.147
-      obstacles.push({ minX: cx + x - .267, maxX: cx + x + .267, minZ: cz + z - .267, maxZ: cz + z + .267, maxY: y0 + 18.3 })
-      for (const offset of [29.24, 53.91, 79.06, 102.14]) {
-        const a = s * offset, b = t * (offset < 32 ? 7.93 : 5.726), h = ground(a, b)
-        shaft(a, b, h - .21, .295, h + .981, .168, iron, 8)
-        shaft(a, b, h + .972, .166, h + 3.614, .078, iron, 8)
-        shaft(a, b, h + 3.605, .077, h + 3.892, .259, iron, 8)
-        shaft(a, b, h + 3.875, .157, h + 4.142, .286, 0xffefd1, 8)
-        shaft(a, b, h + 4.142, .286, h + 4.43, .043, 0xffefd1, 8)
-      }
-    }
+  for (const [i, [x, z]] of square.flags.entries()) {
+    const height = i === 2 ? 21.336 : 18.369
+    pole(x - cx, z - cz, i !== 1, height)
+    obstacles.push({ minX: x - .41, maxX: x + .41, minZ: z - .41, maxZ: z + .41, maxY: heightAt(x,z) + height })
   }
 
-  const bound = (x: number, z: number, w: number, d: number, height: number) => obstacles.push({
-    minX: cx + x - w / 2, maxX: cx + x + w / 2, minZ: cz + z - d / 2, maxZ: cz + z + d / 2, maxY: y0 + height,
-  })
-  bound(0, 0, 33.1, 59, 28.4)
-  bound(0, 0, 44.74, 26.8, 37.9)
-  bound(0, 0, 11.15, 11.15, 78)
-  for (const t of [-1, 1]) {
-    bound(0, t * 35.8, 40.13, 13.611, 30.77)
-    bound(0, t * 21.15, 37.83, 5.43, 29.38)
-  }
+  const footprint = square.outline.map(([x,z]) => new T.Vector2(x,z))
+  const { min, max } = new T.Box2().setFromPoints(footprint)
+  obstacles.push({ minX: min.x, maxX: max.x, minZ: min.y, maxZ: max.y, maxY: y0 + 78.432, footprint })
   wall.addTo(group, new T.MeshLambertMaterial({ map: masonry() }))
   trim.addTo(group, new T.MeshLambertMaterial())
   const windows = new T.MeshStandardMaterial({ roughness: .254, metalness: .323 })

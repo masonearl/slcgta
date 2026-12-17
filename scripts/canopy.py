@@ -28,19 +28,24 @@ for block_id,filename in [('central-123-1016','canopy.json'),('central--122-1018
                           ('central-123-1498','edison-trees.json'),
                           ('central--122-1497','gallivan-trees.json'),
                           ('central-123-1742','city-centre-trees.json'),
-                          ('central--122-1742','exchange-trees.json')]:
+                          ('central--122-1742','exchange-trees.json'),
+                          ('central-123-1991','washington-trees.json')]:
     block=next(b for b in index['central']['blocks'] if b['id']==block_id)
     border=Polygon(block['ring'])
     walls=union_all([footprint(i) for i in block['buildings']])
     canopy={}
     trees=data['trees']
-    if block_id in ('central-123-1742','central--122-1742'):
-        trees=trees+json.loads((base/'src/city/blocks'/filename.replace('-trees','-street')).read_text())['extraTrees']
+    sources={}
+    if block_id in ('central-123-1742','central--122-1742','central-123-1991'):
+        street=json.loads((base/'src/city/blocks'/filename.replace('-trees','-street')).read_text())
+        trees=trees+street['extraTrees']
+        sources=street.get('treeSources',{})
     count=0
     for x,z in zip(trees[::2],trees[1::2]):
         if not border.contains(Point(x/10,z/10)):continue
         count+=1
-        east,north=project(x/10,z/10)
+        u,v=sources.get(f'{x},{z}',(x,z))
+        east,north=project(u/10,v/10)
         te,tn=int(east//1000),int(north//1000)
         key=f'{te-400}{tn-4500}'
         if key not in tiles:

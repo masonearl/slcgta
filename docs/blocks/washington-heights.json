@@ -1,0 +1,23 @@
+{
+  "lantern":{"index":null,"way":1319415971,"curb":[148,1984],"groundCells":88,"samples":[{"cells":4,"rise":71.2,"percentile":50},{"cells":4,"rise":75.9,"percentile":95},{"cells":4,"rise":76.1,"percentile":100}]},
+  "clock":{"index":22,"way":1319415972,"curb":[148,1984],"groundCells":88,"samples":[{"cells":100,"rise":59.0,"percentile":50},{"cells":100,"rise":67.8,"percentile":95},{"cells":100,"rise":76.1,"percentile":100}]},
+  "main":{"index":23,"way":1319415973,"curb":[148,1984],"groundCells":88,"samples":[{"cells":2160,"rise":28.8,"percentile":50},{"cells":2160,"rise":53.2,"percentile":95},{"cells":2160,"rise":76.1,"percentile":100}]},
+  "entryNE":{"index":24,"way":1319415974,"curb":[148,1984],"groundCells":88,"samples":[{"cells":38,"rise":31.8,"percentile":50},{"cells":38,"rise":37.4,"percentile":95},{"cells":38,"rise":38.4,"percentile":100}]},
+  "entryNW":{"index":25,"way":1319415975,"curb":[148,1984],"groundCells":88,"samples":[{"cells":29,"rise":31.4,"percentile":50},{"cells":29,"rise":37.7,"percentile":95},{"cells":29,"rise":38.3,"percentile":100}]},
+  "entrySW":{"index":26,"way":1319415976,"curb":[148,1984],"groundCells":88,"samples":[{"cells":36,"rise":32.1,"percentile":50},{"cells":36,"rise":37.2,"percentile":95},{"cells":36,"rise":38.3,"percentile":100}]},
+  "entrySE":{"index":27,"way":1319415977,"curb":[148,1984],"groundCells":88,"samples":[{"cells":34,"rise":32.0,"percentile":50},{"cells":34,"rise":37.5,"percentile":95},{"cells":34,"rise":38.3,"percentile":100}]},
+  "gableNE":{"index":28,"way":1319415978,"curb":[148,1984],"groundCells":88,"samples":[{"cells":47,"rise":28.3,"percentile":50},{"cells":47,"rise":29.5,"percentile":95},{"cells":47,"rise":30.2,"percentile":100}]},
+  "gableNW":{"index":29,"way":1319415979,"curb":[148,1984],"groundCells":88,"samples":[{"cells":45,"rise":27.9,"percentile":50},{"cells":45,"rise":29.8,"percentile":95},{"cells":45,"rise":31.6,"percentile":100}]},
+  "gableSW":{"index":30,"way":1319415980,"curb":[148,1984],"groundCells":88,"samples":[{"cells":51,"rise":27.6,"percentile":50},{"cells":51,"rise":29.5,"percentile":95},{"cells":51,"rise":31.6,"percentile":100}]},
+  "capNE":{"index":null,"way":1319415981,"curb":[148,1984],"groundCells":88,"samples":[{"cells":10,"rise":26.7,"percentile":50},{"cells":10,"rise":30.7,"percentile":95},{"cells":10,"rise":31.6,"percentile":100}]},
+  "capNW":{"index":null,"way":1319415982,"curb":[148,1984],"groundCells":88,"samples":[{"cells":7,"rise":25.3,"percentile":50},{"cells":7,"rise":26.2,"percentile":95},{"cells":7,"rise":26.6,"percentile":100}]},
+  "capSW":{"index":null,"way":1319415983,"curb":[148,1984],"groundCells":88,"samples":[{"cells":8,"rise":25.4,"percentile":50},{"cells":8,"rise":26.9,"percentile":95},{"cells":8,"rise":27.6,"percentile":100}]},
+  "gableSE":{"index":31,"way":1319415984,"curb":[148,1984],"groundCells":88,"samples":[{"cells":43,"rise":28.3,"percentile":50},{"cells":43,"rise":29.6,"percentile":95},{"cells":43,"rise":31.5,"percentile":100}]},
+  "capSE":{"index":null,"way":1319415985,"curb":[148,1984],"groundCells":88,"samples":[{"cells":9,"rise":27.7,"percentile":50},{"cells":9,"rise":30.7,"percentile":95},{"cells":9,"rise":31.4,"percentile":100}]},
+  "north":{"index":32,"way":1319415986,"curb":[148,1984],"groundCells":88,"samples":[{"cells":113,"rise":28.5,"percentile":50},{"cells":113,"rise":31.1,"percentile":95},{"cells":113,"rise":36.5,"percentile":100}]},
+  "wingNW":{"index":33,"way":1319415987,"curb":[148,1984],"groundCells":88,"samples":[{"cells":109,"rise":29.4,"percentile":50},{"cells":109,"rise":34.8,"percentile":95},{"cells":109,"rise":35.4,"percentile":100}]},
+  "wingNE":{"index":34,"way":1319415988,"curb":[148,1984],"groundCells":88,"samples":[{"cells":108,"rise":29.4,"percentile":50},{"cells":108,"rise":34.8,"percentile":95},{"cells":108,"rise":35.3,"percentile":100}]},
+  "wingSE":{"index":35,"way":1319415989,"curb":[148,1984],"groundCells":88,"samples":[{"cells":95,"rise":30.2,"percentile":50},{"cells":95,"rise":34.8,"percentile":95},{"cells":95,"rise":35.3,"percentile":100}]},
+  "wingSW":{"index":36,"way":1319415990,"curb":[148,1984],"groundCells":88,"samples":[{"cells":80,"rise":30.5,"percentile":50},{"cells":80,"rise":34.7,"percentile":95},{"cells":80,"rise":35.3,"percentile":100}]},
+  "south":{"index":37,"way":1319415991,"curb":[148,1984],"groundCells":88,"samples":[{"cells":101,"rise":28.9,"percentile":50},{"cells":101,"rise":31.1,"percentile":95},{"cells":101,"rise":36.5,"percentile":100}]}
+}

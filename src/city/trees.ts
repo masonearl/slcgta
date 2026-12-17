@@ -1,3 +1,4 @@
+import washingtonTrees from './blocks/washington-trees.json'
 import exchangeTrees from './blocks/exchange-trees.json'
 import centreTrees from './blocks/city-centre-trees.json'
 import gallivanTrees from './blocks/gallivan-trees.json'
@@ -65,7 +66,7 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
     if(!tiles.has(k)) tiles.set(k,[])
     tiles.get(k)!.push(x,z)
   }
-  const measured:Record<string,number>={...canopy,...eastTrees,...bennettTrees,...regentTrees,...edisonTrees,...gallivanTrees,...centreTrees,...exchangeTrees}
+  const measured:Record<string,number>={...canopy,...eastTrees,...bennettTrees,...regentTrees,...edisonTrees,...gallivanTrees,...centreTrees,...exchangeTrees,...washingtonTrees}
   const tmp = new T.Object3D()
   const color = new T.Color()
   for (const tile of tiles.values()) {
@@ -78,9 +79,9 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
       const estimate = boulevard ? 3.4+random()*1.5 : plaza ? 3.65+random()*2.32 : 6.5+random()*7.4
       // Preserve the random sequence for adjacent districts. Tree positions
       // come from OSM. Heights are first-return estimates above local grade.
-      const surveyed=x<240&&((x> -236&&z>895&&z<1134)||((x>0||x> -237&&x< -8)&&z>1146&&z<1377)||((x>6||x> -236&&x< -8)&&z>1381&&z<1615))
-      const h=surveyed
-        ? measured[Math.round(x*10)+','+Math.round(z*10)]??estimate*.68 : estimate
+      const surveyed=(x>5&&x<240&&z>1875&&z<2106)||x<240&&((x> -236&&z>895&&z<1134)||((x>0||x> -237&&x< -8)&&z>1146&&z<1377)||((x>6||x> -236&&x< -8)&&z>1381&&z<1615))
+      const key=Math.round(x*10)+','+Math.round(z*10)
+      const h=measured[key]??(surveyed?estimate*.68:estimate)
       tmp.scale.set(h*(.71+.37*random()),h,1)
       color.setHSL(.172+random()*.095, .27+random()*.21, .268+random()*.17)
       const azimuth = random()*Math.PI

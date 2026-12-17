@@ -199,5 +199,32 @@
       "bostoncourt": "Court · walk",
       "stockwalk": "Portico · walk"
     }
+  },
+  "central-123-1991": {
+    "model": "washington",
+    "title": "Washington Square · City and County Building",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "Checked all four streets, the east drive and four exterior stairways. One civic building with 16 indexed parts and five additional roof profiles. Path light locations, planting, sculpture shapes, entrance details and parking stripes are estimates.",
+    "views": {
+      "squarestate": "State Street",
+      "squarenorth": "400 South",
+      "squareeast": "200 East",
+      "squaresouth": "500 South",
+      "squarenw": "NW corner",
+      "squarene": "NE sculpture",
+      "squarese": "SE corner",
+      "squaresw": "SW corner",
+      "squarein": "Garden drive",
+      "squareout": "East exit",
+      "squarecourt": "South parking",
+      "squarepark": "North parking",
+      "countywest": "West arches",
+      "countyeast": "East stairs",
+      "countynorth": "North portal",
+      "schoolmonument": "School monument",
+      "peacemonument": "May We Have Peace",
+      "countysouth": "South portal"
+    }
   }
 }

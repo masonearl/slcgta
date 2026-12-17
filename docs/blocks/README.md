@@ -21,7 +21,7 @@ Work one perimeter at a time. The first block runs from State Street to 200 East
 
 | Area | Candidate blocks | Assigned outlines and parts | Outside a closed block |
 | --- | ---: | ---: | ---: |
-| Salt Lake City | 717 | 23,665 | 4,768 |
+| Salt Lake City | 716 | 23,665 | 4,768 |
 | Sugar House | 153 | 7,245 | 3,314 |
 | Millcreek | 133 | 6,008 | 2,751 |
 | Holladay | 265 | 8,615 | 2,404 |
@@ -174,6 +174,15 @@ All 16 approaches were checked in Chrome with floating labels hidden by day and 
 | --- | --- |
 | [![Rounded corner and Main Street façade](views/exchange-boston.jpg)](https://slcgta.dev/?view=boston) | [![Car approaching the Stock Exchange](views/exchange-mining.jpg)](https://slcgta.dev/?view=mining) |
 
-**Next in the queue** is the [400 South strip between State and 200 East](https://slcgta.dev/blocks/#central/central-122-1865). Its zero outlines and two parallel 400 South boundaries suggest a median. Check the carriageways and rail alignment before counting it as a block.
+## Washington Square · exterior reviewed December 16, 2026
+
+[State Street to 200 East, 400 South to 500 South](https://slcgta.dev/blocks/#central/central-123-1991) covers the City and County Building and park. The [survey](washington/survey.md) reconciles the 16 indexed parts, 21 lidar profiles, 165 trees and 109 pieces of mapped street furniture. The previously queued empty strip north of the park is a TRAX median. Removing it leaves the building inventory unchanged.
+
+| Clock tower from State Street | Approaching from 200 East |
+| --- | --- |
+| [![City and County Building behind the west flagpole](views/washington-state.jpg)](https://slcgta.dev/?view=squarestate) | [![Driving past the east garden beds](views/washington-drive.jpg)](https://slcgta.dev/?view=squarein) |
+| [![Clustered columns and the glazed fanlight](views/washington-east.jpg)](https://slcgta.dev/?view=countyeast) | [![North portal from the path at night](views/washington-north.jpg)](https://slcgta.dev/?view=countynorth) |
+
+**Next in the queue** is the [400 South strip between Main and State](https://slcgta.dev/blocks/#central/central--118-1864). Check the boundaries and rail alignment before counting this zero-outline entry as a block.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

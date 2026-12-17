@@ -1,3 +1,4 @@
+import {washingtonPaving} from './blocks/washington-paving'
 import {socialPaving} from './blocks/paving'
 import { createGrade, type RoadMap } from './grade'
 import { createLand } from './land'
@@ -31,6 +32,7 @@ function noiseMap() {
 // All color math is in linear space. Preserve Three's lighting, shadow, fog,
 // color management and tone mapping paths by replacing only the base paint.
 function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:T.Texture, shadows:T.Texture, paving:T.Texture|null, ortho?:Ortho) {
+  const park=paving?washingtonPaving():null
   const aerial = { value:1 }
   const grain = noiseMap()
   const aggregate = new T.TextureLoader().load('/asphalt.webp')
@@ -59,12 +61,13 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
     shader.uniforms.aerial = aerial
     shader.uniforms.shadeMap = {value:shadows}
     shader.uniforms.aggregate = {value:aggregate}
+    shader.uniforms.parkGround = {value:park}
     shader.uniforms.socialGround = {value:paving}
     shader.uniforms.grain = {value:grain}
     shader.vertexShader = 'varying vec3 vGround;\nvarying vec3 vSlope;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vSlope = normal;')
     const groundShader = /* glsl */`
-      uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap, socialGround;
+      uniform sampler2D cityMap, streetField, grain, aggregate, ranges, valley, shadeMap, socialGround, parkGround;
       uniform sampler2D summit;
       uniform float aerial, highlands;
       uniform vec4 cityRect, roadRect;
@@ -229,6 +232,21 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
               result=mix(result,asphalt,1.-access);
             }
           }
+        }
+        if(p.x>6. && p.x<241. && p.y>1874. && p.y<2106. && aerial>.5){
+          vec4 mask=texture2D(parkGround,(p-vec2(0.,1864.))/256.);
+          vec2 joints=abs(fract(p/1.96)-.5)*1.96;
+          float seam=1.-smoothstep(.008,.024+aa,min(joints.x,joints.y));
+          vec3 lawn=vec3(.112,.202,.057)*(.8+.35*fleck+.19*n1);
+          vec3 paths=vec3(.455,.417,.353)*(.94+.31*fleck-.24*seam);
+          vec3 drive=vec3(.278,.266,.245)*(.8+.53*grit-.15*seam);
+          vec3 bed=vec3(.121,.074,.033)*(.76+.49*fleck);
+          vec3 park=mix(lawn,paths,mask.g);
+          park=mix(park,drive,mask.r);
+          park=mix(park,bed,mask.b);
+          park=mix(park,vec3(.03,.16,.42),min(mask.g,mask.b));
+          park=mix(park,vec3(.74,.71,.63),min(mask.r,mask.b));
+          result=mix(result,park*contact,mask.a*(1.-smoothstep(-aa,aa,e)));
         }
         // Regent runs on concrete with brick borders and flush pavers
         // across McCarthey Plaza. Preserve the crossing at Orpheum.

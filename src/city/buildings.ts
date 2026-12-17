@@ -16,7 +16,8 @@ import {libertyPark} from './liberty'
 import {central} from '../regions'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
-import {countyBuilding,isCountyPart} from './county'
+import {washingtonSquare} from './blocks/washington'
+import {countyAccess,countyBuilding,isCountyPart} from './county'
 import { mainLibrary } from './library'
 import { deltaCenter } from './delta'
 
@@ -261,6 +262,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const county=central?countyAccess(heightAt):undefined
   const exchange=central?exchangeBlock(heightAt):undefined
   const centre=central?cityCentreBlock(heightAt):undefined
   const gallivan=central?gallivanBlock(heightAt):undefined
@@ -271,8 +273,9 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const block=central?socialHallBlock(heightAt):undefined
   let temple:BuildingBounds|undefined
   const astra=central?astraTower(heightAt):undefined
-  if(astra)group.add(landmark(obstacles,()=>fisherBrewing(heightAt,obstacles,dusk)),landmark(obstacles,()=>tulie(heightAt,obstacles)),astra,libertyPark(heightAt,obstacles),
-    landmark(obstacles,()=>mainLibrary(heightAt,obstacles,dusk)),landmark(obstacles,()=>countyBuilding(heightAt,obstacles,dusk)))
+  if(astra&&county)group.add(landmark(obstacles,()=>fisherBrewing(heightAt,obstacles,dusk)),landmark(obstacles,()=>tulie(heightAt,obstacles)),astra,libertyPark(heightAt,obstacles),
+    landmark(obstacles,()=>mainLibrary(heightAt,obstacles,dusk)),landmark(obstacles,()=>countyBuilding(heightAt,obstacles,dusk,county)),
+    washingtonSquare(heightAt,obstacles,dusk))
   for(const [offset,feature] of features.entries()) {
     const [decimeters,stories,kind] = feature
     const pts:T.Vector2[] = []
@@ -303,7 +306,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
       continue
     }
     if(Math.abs(cx-1870.15)<.18&&Math.abs(cz-2557.95)<.2)continue
-    if(isCountyPart(cx,cz))continue
+    if(county&&isCountyPart(minX,minZ,maxX,maxZ))continue
     if(minX>270 && maxX<381 && minZ>1890 && maxZ<2034)continue
     if(Math.abs(cx-4175)<2 && Math.abs(cz-1707)<2 && maxX-minX>118)continue
     if(Math.abs(cx-3328)<2 && Math.abs(cz-1379)<2 && maxZ-minZ>65)continue
@@ -417,5 +420,5 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     buildings.receiveShadow=true
     group.add(buildings)
   }
-  return { group, obstacles, dusk, temple, exchangeSteps:exchange?.walkHeight }
+  return { group, obstacles, dusk, temple, countySteps:county?.walkHeight, exchangeSteps:exchange?.walkHeight }
 }
