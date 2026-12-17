@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Rowan", "gender": 0, "age": 0.56, "height": 0.52, "muscle": 0.48, "weight": 0.55,
+    "african": 0.07, "asian": 0.12, "caucasian": 0.81,
+    "modifiers": {"cheek/cheek-bones": 0.31, "chin/chin-height": -0.09, "head/head-oval": 0.23, "mouth/mouth-angles": 0.47, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "long01", "hairTint": "#ffc889", "eyes": "bluegreen", "eyebrows": "eyebrow003", "eyelashes": "eyelashes04",
+    "earrings": "small_hoops", "outfit": "female_casualsuit01", "shoes": "shoes05"
+  },
+  {
+    "name": "Miles", "gender": 1, "age": 0.59, "height": 0.53, "muscle": 0.69, "weight": 0.57,
+    "african": 0.89, "asian": 0.04, "caucasian": 0.07,
+    "modifiers": {"chin/chin-width": 0.23, "nose/nose-curve": 0.15, "head/head-square": 0.28, "mouth/mouth-angles": 0.4, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "buzz", "hairTint": "#352826", "hairColor": "#262024", "eyes": "brownlight", "eyebrows": "eyebrow009", "eyelashes": "none",
+    "facialHair": "stubble", "beardColor": "#291f1b", "outfit": "male_casualsuit01", "shoes": "shoes01"
+  },
+  {
+    "name": "June", "gender": 0, "age": 0.56, "height": 0.54, "muscle": 0.45, "weight": 0.48,
+    "african": 0.04, "asian": 0.82, "caucasian": 0.14,
+    "modifiers": {"cheek/cheek-volume": 0.15, "chin/chin-width": -0.14, "head/head-round": 0.13, "mouth/mouth-angles": 0.54, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "ponytail01", "hairTint": "#946451", "eyes": "brownlight", "eyebrows": "eyebrow003", "eyelashes": "eyelashes04",
+    "earrings": "studs", "earringMetal": "silver", "outfit": "female_elegantsuit01", "outfitTint": "#72acb8", "shoes": "shoes04"
+  },
+  {
+    "name": "Reed", "gender": 1, "age": 0.84, "height": 0.48, "muscle": 0.39, "weight": 0.68,
+    "african": 0.05, "asian": 0.03, "caucasian": 0.92,
+    "modifiers": {"head/head-rectangular": 0.24, "nose/nose-hump": 0.31, "eyes/eye-bag": 0.18, "mouth/mouth-angles": 0.32, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "short01", "hairTint": "#ffffff", "eyes": "brownlight", "eyebrows": "eyebrow009", "eyelashes": "none",
+    "facialHair": "mustache", "beardColor": "#907e6a", "outfit": "male_casualsuit03", "shoes": "shoes02"
+  },
+  {
+    "name": "Avery", "gender": 0, "age": 0.51, "height": 0.55, "muscle": 0.67, "weight": 0.5,
+    "african": 0.78, "asian": 0.13, "caucasian": 0.09,
+    "modifiers": {"head/head-diamond": 0.3, "cheek/cheek-bones": 0.24, "nose/nose-base": 0.16, "mouth/mouth-angles": 0.47, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "afro01", "hairTint": "#653c23", "eyes": "brownlight", "eyebrows": "eyebrow003", "eyelashes": "eyelashes04",
+    "earrings": "small_hoops", "outfit": "female_sportsuit01", "shoes": "shoes06"
+  },
+  {
+    "name": "Nico", "gender": 1, "age": 0.53, "height": 0.47, "muscle": 0.46, "weight": 0.44,
+    "african": 0.22, "asian": 0.24, "caucasian": 0.54,
+    "modifiers": {"chin/chin-cleft": 0.2, "cheek/cheek-inner": 0.18, "nose/nose-scale-depth": 0.14, "mouth/mouth-angles": 0.26, "mouth/mouth-dimples": 0.12, "mouth/mouth-scale-horiz": 0.11, "eyebrows/eyebrows-trans": 0.09},
+    "hair": "short02", "hairTint": "#ad734e", "eyes": "green", "eyebrows": "eyebrow009", "eyelashes": "none",
+    "facialHair": "stubble", "beardColor": "#4b3629", "skinTint": "#f8e7d4", "outfit": "male_casualsuit06", "shoes": "shoes05"
+  },
+  {
+    "name": "Piper", "gender": 0, "age": 0.57, "height": 0.56, "muscle": 0.62, "weight": 0.51,
+    "african": 0.12, "asian": 0.2, "caucasian": 0.68,
+    "modifiers": {"cheek/cheek-volume": 0.14, "head/head-oval": 0.26, "mouth/mouth-angles": 0.55, "mouth/mouth-scale-horiz": 0.15, "chin/chin-width": -0.12},
+    "hair": "braid01", "hairTint": "#f6cd8f", "eyes": "green", "eyebrows": "eyebrow002", "eyelashes": "eyelashes04",
+    "earrings": "studs", "outfit": "none", "top": "techwear_jacket", "bottom": "fatigue_pants", "shoes": "shoes01",
+    "garmentStyles": {"techwear_jacket": {"pattern": "solid", "color": "#bf5529"}, "fatigue_pants": {"pattern": "solid", "color": "#354d4c"}}
+  }
+]

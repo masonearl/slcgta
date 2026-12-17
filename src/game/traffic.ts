@@ -5,10 +5,13 @@ import {contact,impulse,type Hull} from './impact'
 import type { createGame, World } from '../game'
 import { contactShadow } from './geometry'
 import { bodywork, trafficAxle, trafficSizes } from './bodywork'
+import { patrol } from './patrol'
+import { policeTrim } from './policeTrim'
+import type { Model } from './garage'
 import { incidentDirector } from './incidents'
 
 type State = ReturnType<typeof createGame>['state']
-type Lane = {
+export type Lane = {
   name: string
   from: string
   to: string
@@ -23,7 +26,10 @@ type Lane = {
   exits: Lane[]
   lights?: SignalLane['lights']
 }
-type Vehicle = {
+export type Vehicle = {
+  patrol?: number
+  claimed?: Model
+  drawn?: boolean
   previous: Lane
   lane: Lane
   next: Lane
@@ -218,7 +224,51 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   let trains:Hull[]=[]
   let pedestrians:T.Group|undefined
 
+  const patrolTrim:ReturnType<typeof policeTrim>[]=[]
+  const patrolPaint=new T.Color(0x152339)
+  const police=patrol(lanes,cars,(lane,progress,index)=>{
+    const unit:Vehicle={lane,previous:lane,next:onward(lane),progress,travel:0,cruise:1.18,
+      speed:lane.speed,x:0,z:0,dx:lane.dx,dz:lane.dz,nextInCell:-1,style:0,color:patrolPaint,patrol:index}
+    locate(unit)
+    return unit
+  })
+
+  function nearby(game:ReturnType<typeof createGame>){
+    const s=game.state
+    if(!group.visible||s.mode!=='walk'||s.interior||s.airborne)return
+    const p=s.walkerPosition
+    let best=s.nearCar?p.distanceToSquared(s.carPosition):3.45**2
+    let choice:Vehicle|undefined
+    for(const car of visible){
+      const dx=p.x-car.x,dz=p.z-car.z,d=dx*dx+dz*dz
+      if(d>=best||d>3.45**2||!car.drawn||car.patrol!==undefined||incidents.occupied(car))continue
+      const speed=car.drift?Math.hypot(car.drift.vx,car.drift.vz):car.speed
+      if(speed>1.9||Math.abs(p.y-height(car.x,car.z))>1.1||!game.clearSight(car.x,car.z))continue
+      best=d
+      choice=car
+    }
+    return choice
+  }
+  // The former vehicle remains parked and can be reclaimed without a new
+  // report. A swap neither duplicates traffic nor changes the saved garage.
+  function board(game:ReturnType<typeof createGame>){
+    const car=nearby(game)
+    if(!car)return false
+    const s=game.state
+    const {x,z}=s.carPosition, yaw=-game.carRoot.rotation.y
+    const old={x,z,dx:Math.sin(yaw),dz:-Math.cos(yaw),color:new T.Color(s.color),claimed:s.model,
+      style:s.model==='pickup'?2:s.model==='trail'?1:0}
+    const model=car.claimed??(['electric','trail','pickup'] as const)[car.style]
+    const stolen=!car.claimed
+    if(!game.boardStreetCar(car.x,car.z,Math.atan2(car.dx,-car.dz),model,car.color.getHex()))return false
+    if(stolen)police.report(car,game.clearSight)
+    Object.assign(car,old,{speed:0,cruise:0,travel:0,progress:0,blocked:0,alerted:false,
+      brakingForLight:false,drift:{vx:0,vz:0,spin:0,wait:0,resting:true}})
+    return true
+  }
+
   function display(car: Vehicle) {
+    car.drawn=false
     const { x, z, dx, dz } = car
     const [shell, trim] = styles[car.style]
     if (shell.count >= capacity) return
@@ -229,6 +279,19 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     transform.position.set(x, (front + rear + left + right) * .25 + .025, z)
     transform.rotation.set(Math.atan2(front - rear, 2.76), Math.atan2(-dx, -dz), Math.atan2(right - left, 1.74), 'YXZ')
     transform.updateMatrix()
+    car.drawn=true
+    if(car.patrol!==undefined){
+      const slot=car.patrol
+      if(!patrolTrim[slot]){
+        patrolTrim[slot]=policeTrim()
+        group.add(patrolTrim[slot].group)
+      }
+      const detail=patrolTrim[slot]
+      detail.group.visible=true
+      detail.group.position.copy(transform.position)
+      detail.group.quaternion.copy(transform.quaternion)
+      detail.update((police.area?.elapsed??0)+slot*.31)
+    }
     shell.setColorAt(shell.count, car.color)
     shell.setMatrixAt(shell.count++, transform.matrix)
     trim.setMatrixAt(trim.count++, transform.matrix)
@@ -332,7 +395,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       car.progress -= car.lane.length
       car.previous = car.lane
       car.lane = car.next
-      car.next = onward(car.lane)
+      car.next = (car.patrol!==undefined?police.turn(car.lane):undefined)??onward(car.lane)
     }
     locate(car)
   }
@@ -462,6 +525,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   function update(dt: number, state: State, render=true) {
     let strength=0,spin=0,nx=0,nz=0,contacted=false
     if (!group.visible) return
+    police.update(dt,state)
     const camera = state.position
     distantTime+=dt
     const distantStep=firstFrame||distantTime>=.095?distantTime:0
@@ -529,6 +593,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     incidents.update(dt,state,visible,trains,pushOut,render)
     if(!render)return contacted?{strength,spin,nx,nz}:undefined
+    for(const detail of patrolTrim)if(detail)detail.group.visible=false
     for(const car of visible)display(car)
     for (const batch of batches) {
       batch.instanceMatrix.needsUpdate = true
@@ -536,7 +601,13 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     }
     if(contacted)return {strength,spin,nx,nz}
   }
-  return { group, update, onIncident:incidents.onIncident, setDriver:incidents.setDriver,
+  return { group, update, board,
+    vehicleAction(game:ReturnType<typeof createGame>){
+      const car=nearby(game)
+      return car?(car.claimed?'Reclaim car':'Steal car'):undefined
+    },
+    get search(){return police.area},
+    onIncident:incidents.onIncident, setDriver:incidents.setDriver,
     setPedestrians(group:T.Group){pedestrians=group},
     setTrains(hulls:Hull[]){trains=hulls}, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

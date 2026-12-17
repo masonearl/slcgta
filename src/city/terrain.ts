@@ -1,3 +1,4 @@
+import {magnaStack} from './magna'
 import {washingtonPaving} from './blocks/washington-paving'
 import {socialPaving} from './blocks/paving'
 import { createGrade, type RoadMap } from './grade'
@@ -298,5 +299,6 @@ export function createTerrain(data:ArrayBuffer, roads:RoadMap & {trees:number[]}
   const paving=gridZ.min<900?socialPaving(roads.trees):null
   const {mat,setAerial}=surface(roadRect,streets,ranges,valley,shadows,paving,ortho)
   const land=createLand(grade,mat)
+  land.add(magnaStack())
   return {land,heightAt:grade.heightAt,setAerial}
 }

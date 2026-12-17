@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { GroundHeight } from './terrain'
 import type { BuildingBounds } from './buildings'
 import stadium from './utah/stadium.json'
+import {westStadiumLot} from './utah/west-lot'
 
 // University of Utah facilities on the east side. Data sources, raw
 // geometry conventions and the footprint extractor are in ./utah/README.md.
@@ -462,6 +463,7 @@ import {landmark} from '../game/breakables'
 export function createUtah(ground:GroundHeight,obstacles:BuildingBounds[]) {
   const group=new T.Group()
   group.name='University of Utah'
+  group.add(westStadiumLot(ground,obstacles))
   for(const build of [riceEccles,plaza,huntsman,parkBuilding]){
     group.add(landmark(obstacles,()=>build(ground,obstacles)))
   }

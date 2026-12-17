@@ -116,7 +116,7 @@ interiors and the rest of the valley remain future work.
 | Turn smoothly on foot | ← or → while stationary or walking |
 | Brake to a stop, hold to reverse | S or ↓ |
 | Look around, zoom, recenter | Drag, scroll, C |
-| Leave or enter the car | F near the car |
+| Enter, exit, steal or reclaim a car | F beside a stopped car |
 | Handbrake or jump | Space |
 | Powered drift | Hold W + Space + A or D |
 | Collect, load cargo or deliver | X |
@@ -174,6 +174,18 @@ use a spatial index, a three-circle chassis and mapped wall edges where
 available. Cars use oriented rectangles, mass-dependent momentum transfer,
 friction and yaw impulses. A struck vehicle can hit another car or a wall.
 Traffic queues at modeled signals on a shared simulation clock.
+Try the [Rice-Eccles west lot](https://slcgta.dev/?view=stadiumlot).
+Walk up to a parked or nearly stopped civilian vehicle and press **F**
+(**Y** on Xbox or **△** on DualSense). The prompt tells you which action
+is available. Your previous car stays parked. Taking a new vehicle reports
+the theft in-game. The radar shows the search area and approaching patrols.
+Leave the circle and break sight to lose them faster. The vehicle swaps
+are local to the current session. Choosing a garage preset still saves it.
+
+Seven [street characters](scripts/people/README.md) load progressively,
+with individual walking strides and glances. Phones use a smaller pool and
+Data Saver keeps the base character.
+
 A blocked driver can honk. After a serious crash an occupied car can stop
 and its driver can get out and report it, or stay inside if both doors
 are blocked. The call and dispatch messages are simulated in the game.

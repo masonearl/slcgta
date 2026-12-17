@@ -1,3 +1,4 @@
+import {faceMaterial} from './expression'
 import * as T from 'three'
 
 // Two embroidered insignia share one texture. Draw the mountain silhouette,
@@ -213,7 +214,7 @@ export function dressPlayer(model: T.Group) {
     // SkeletonUtils clones share materials with their source. Insulate the
     // player's wardrobe before touching any properties used by pedestrians.
     const mat = o.material = o.material.clone() as T.MeshStandardMaterial
-    if (mat.name === 'Eyebrows' || mat.name === 'Eyelashes') mat.alphaTest = .1
+    faceMaterial(mat)
     if (mat.name !== 'Outfit' && mat.name !== 'Shoes' && mat.name !== 'Skin') return
     const badge = mat.name === 'Outfit' ? insignia() : undefined
     const surface = badge ? jacket : mat.name === 'Shoes' ? shoe : jaw
@@ -228,4 +229,57 @@ export function dressPlayer(model: T.Group) {
         '#include <map_fragment>\n diffuseColor.rgb = fabric(vCloth, vMapUv, diffuseColor.rgb);')
     }
   })
+}
+
+// Keep the print in the undeformed shirt coordinates so it follows every
+// fold. The texture's blue channel retains diffuse shading under the print.
+export function streetwear(mat:T.MeshStandardMaterial, name:string) {
+  if(mat.name==='Techwear jacket'){
+    mat.onBeforeCompile=shader=>{
+      const varying='varying vec3 vShell;\n'
+      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vShell=position;')
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        float x=abs(vShell.x), y=vShell.y;
+        float panel=y-.505-.16*x;
+        vec3 ink=vec3(.016,.037,.049);
+        if(panel>.0 || y<.16)diffuseColor.rgb=ink;
+        if(abs(panel)<.009)diffuseColor.rgb=vec3(.87,.75,.53);
+        if(vShell.z>-.105){
+          if(x<.012)diffuseColor.rgb=ink;
+          if(x<.002)diffuseColor.rgb=vec3(.26);
+          if(abs(y-.505)<.029 && x<.006)diffuseColor.rgb=vec3(.84,.68,.43);
+          if(abs(y-.367-.5*x)<.005 && x>.067 && x<.143)diffuseColor.rgb=ink;
+        }
+      `)
+    }
+    return
+  }
+  if(mat.name!=='Outfit'||!['Rowan','Nico','Avery'].includes(name))return
+  const hiking=name==='Rowan'
+  const color=new T.Color(hiking?0x204744:name==='Nico'?0x8d4235:0x654d94)
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.cotton={value:color}
+    shader.uniforms.sunset={value:hiking}
+    const varying='varying vec3 vTee;\n'
+    shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vTee=position;')
+    shader.fragmentShader=varying+'uniform vec3 cotton; uniform bool sunset;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      if(vTee.y>.11){
+        vec3 ink=cotton;
+        vec2 p=vTee.xy-vec2(0.,.443);
+        if(sunset && vTee.z>-.08 && length(p)<.101){
+          float ridge=max(.051-abs(p.x+.022),.033-abs(p.x-.047));
+          float snow=ridge-.013-.006*sin(p.x*140.);
+          vec3 sky=mix(vec3(.91,.21,.07),vec3(.99,.71,.28),smoothstep(-.03,.099,p.y));
+          if(p.y>ridge)ink=sky;
+          else if(p.y>snow)ink=vec3(.89,.8,.62);
+          else if(p.y<-.065 && p.y>-.08)ink=sky;
+        }
+        diffuseColor.rgb=ink*clamp(.69+.55*diffuseColor.b,.72,1.19);
+      }
+    `)
+  }
 }

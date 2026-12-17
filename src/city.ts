@@ -1,4 +1,5 @@
 import {landmark} from './game/breakables'
+import {clearStadiumLot} from './city/utah/parking'
 import creekStreet from './city/blocks/city-creek-street.json'
 import {trailhead} from './city/olympus'
 import {arenaStreet} from './city/blocks/arena-street'
@@ -68,7 +69,10 @@ export async function createCity(photo:Promise<Ortho>) {
   valley.colorSpace=T.SRGBColorSpace
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
-  if(central)map.trees.push(...centreStreet.extraTrees,...exchangeStreet.extraTrees,...square.extraTrees)
+  if(central){
+    map.trees.push(...centreStreet.extraTrees,...exchangeStreet.extraTrees,...square.extraTrees)
+    clearStadiumLot(map.streetTrees,map.lamps,map.buildings)
+  }
   const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
   const {group:buildings,obstacles,dusk,temple,countySteps,exchangeSteps} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
   if(central){

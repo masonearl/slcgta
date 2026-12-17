@@ -1,6 +1,7 @@
 // Synthesized engine harmonics, road noise, and dual-tone horn. No sampled audio.
 export function audio() {
   let ctx:AudioContext, master:GainNode, engine:GainNode, wind:GainNode, horn:GainNode
+  let siren:GainNode | undefined
   const pistons:OscillatorNode[]=[]
   let enabled=false
   function start() {
@@ -52,7 +53,28 @@ export function audio() {
     master.gain.setTargetAtTime(enabled?.54:0,ctx.currentTime,.02)
     return enabled
   }
-  function update(mode:string,speed:number,drive:number,beep:boolean,paused:boolean,slide:boolean,electric=false) {
+  // One quiet, smoothly sweeping tone follows the nearest active cruiser.
+  // Start the synth only if a pursuit comes within earshot.
+  function patrol(distance:number, now:number) {
+    if (!siren && distance < 155) {
+      siren=ctx.createGain()
+      siren.gain.value=0
+      siren.connect(master)
+      const tone=ctx.createOscillator(), sweep=ctx.createOscillator(), depth=ctx.createGain()
+      tone.type='triangle'
+      tone.frequency.value=835
+      sweep.frequency.value=.279
+      depth.gain.value=329
+      sweep.connect(depth).connect(tone.frequency)
+      tone.connect(siren)
+      tone.start()
+      sweep.start()
+    }
+    if (!siren) return
+    const level=distance<155 ? .124*(1-distance/155)**2/(1+distance/42) : 0
+    siren.gain.setTargetAtTime(level,now,level>0?.105:.036)
+  }
+  function update(mode:string,speed:number,drive:number,beep:boolean,paused:boolean,slide:boolean,electric=false,patrolDistance=Infinity) {
     if(!enabled) return
     const now=ctx.currentTime
     const car=mode==='drive'
@@ -61,6 +83,7 @@ export function audio() {
     engine.gain.setTargetAtTime(paused||!car?0:electric?.011*Math.min(1,speed*.4)+Math.abs(drive)*.012:.055+Math.abs(drive)*.065,now,.1)
     wind.gain.setTargetAtTime(paused?0:.018+speed*.002+(slide?.19:0),now,.09)
     horn.gain.setTargetAtTime(!paused&&beep&&car?.194:0,now,.016)
+    patrol(paused?Infinity:Math.max(0,patrolDistance),now)
   }
   let lastImpact=-1
   function crash(strength:number) {

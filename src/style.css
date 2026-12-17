@@ -58,6 +58,10 @@ nav svg.lucide{width:17px;height:17px}
 h1{font:italic 800 clamp(25px,2.25vw,38px)/1 var(--title);text-transform:uppercase;letter-spacing:.5px}
 .district p{display:flex;gap:5px;align-items:center;font-size:15px;letter-spacing:.25px;margin-top:6px;font-weight:600}
 .district svg.lucide{color:var(--gold);height:15px;width:15px;filter:drop-shadow(0 1px 3px #0009)}
+#pursuit{width:max-content;color:#fff;background:#101925ed;padding:5px 10px 7px;border-radius:5px;font-size:14px;font-weight:700;position:relative;overflow:hidden;margin-bottom:6px}
+#pursuit::before{content:"";display:inline-block;width:14px;height:6px;margin:0 7px 2px 0;background:linear-gradient(90deg,#60b5ff 45%,transparent 45% 55%,#ff5362 55%);border-radius:1px}
+#pursuit::after{content:"";position:absolute;bottom:0;left:0;height:2px;width:var(--time);background:#ffb266}
+#pursuit.spotted::after{background:#ff5362}
 #waypoint{font:500 12px var(--mono);margin-bottom:6px;color:var(--gold)}
 #speedo{position:absolute;bottom:max(var(--edge),env(safe-area-inset-bottom));right:max(var(--edge),env(safe-area-inset-right));padding-bottom:9px;display:flex;gap:12px;align-items:flex-end;justify-content:flex-end;min-width:173px;filter:drop-shadow(0 2px 3px #0005);text-shadow:none}
 .speed{display:flex;align-items:baseline;gap:9px;font:italic 800 76px/.87 var(--title);letter-spacing:-2px}

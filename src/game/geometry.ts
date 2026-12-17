@@ -112,7 +112,7 @@ export function shoeShadows(parent:T.Group,model:T.Object3D) {
     return {joint,shade}
   })
   const point=new T.Vector3()
-  return (lift=0)=>{
+  function update(lift=0){
     for(const {joint,shade} of feet){
       joint.getWorldPosition(point)
       parent.worldToLocal(point)
@@ -124,4 +124,8 @@ export function shoeShadows(parent:T.Group,model:T.Object3D) {
       shade.material.opacity=.55*(1-T.MathUtils.smoothstep(gap,0,.28))
     }
   }
+  update.retarget=(actor:T.Object3D)=>{
+    for(const foot of feet)foot.joint=actor.getObjectByName(foot.joint.name)!
+  }
+  return update
 }

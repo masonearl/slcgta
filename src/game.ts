@@ -499,6 +499,42 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     return true
   }
 
+  // Street traffic is instanced. Transfer the selected car to the detailed
+  // drivable chassis without changing this district's reset point.
+  function boardStreetCar(x:number,z:number,yaw:number,model:Model,color:number){
+    if(state.mode!=='walk'||state.interior||state.airborne)return false
+    damage.repair()
+    driveVelocity.set(0,0,0)
+    walkVelocity.set(0,0,0)
+    driveYaw=yaw
+    spin=steer=flight=airTime=compression=suspensionSpeed=0
+    state.clearance=state.verticalSpeed=0
+    vehicle.set(x,ground(x,z),z)
+    car.body.rotation.set(0,0,0)
+    setVehicle(model)
+    setColor(color)
+    toggleLights(false)
+    settleCar(0,0)
+    syncState()
+    return interact()
+  }
+
+  // Repeat short sight rays so each segment uses the collision grid's
+  // padded cell even when the other end is several streets away.
+  const sight=new T.Vector3()
+  function clearSight(x:number,z:number){
+    const p=state.mode==='walk'?walker:vehicle
+    const length=Math.hypot(x-p.x,z-p.z)
+    if(!length)return true
+    const dx=(x-p.x)/length,dz=(z-p.z)/length
+    for(let d=0;d<length;d+=12){
+      sight.set(p.x+d*dx,p.y,p.z+d*dz)
+      const step=Math.min(12,length-d)
+      if(surface.cameraDistance(sight,dx,dz,step,1.2)<step)return false
+    }
+    return true
+  }
+
   function toggleDrone() {
     if(state.interior)return
     if (state.mode === 'drone') {
@@ -561,5 +597,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, damage, pushOut:surface.pushOut, changeInterior, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setVehicle, setColor, toggleLights, driverReady: avatar.ready, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
+  return { state, update, damage, pushOut:surface.pushOut, changeInterior, reset, recenter, interact, boardStreetCar, clearSight, toggleDrone, flyTo, applyImpact, setVehicle, setColor, toggleLights, driverReady: avatar.ready, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
 }

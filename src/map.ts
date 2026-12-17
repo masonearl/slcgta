@@ -5,6 +5,7 @@ import {drawLibertyPark} from './city/liberty'
 import {across,depth} from './city/arena-entry'
 import {directions} from './routes'
 import type {Destination} from './directory'
+import type {SearchArea} from './game/patrol'
 type Position={x:number,z:number}
 export const places = central ? [
   {title:'Utah State Capitol',x:1.5,z:191,yaw:-.305,cameraYaw:-.008},
@@ -17,7 +18,7 @@ export const places = central ? [
   {title:'Main Library',x:348,z:2008,yaw:-.52},
   {title:'Astra Tower',x:-42,z:1381,yaw:0},
   {title:'Liberty Park',x:1196.9,z:3149,yaw:Math.PI},
-  {title:'University of Utah',x:3144,z:1940,yaw:Math.PI/2},
+  {title:'University of Utah',x:3144,z:1943.5,yaw:Math.PI/2},
   {title:'Social Hall',x:-8.8,z:1011,yaw:Math.PI,cameraYaw:2.22},
   {title:'Eagle Gate',x:2.1,z:916,yaw:0},
   {title:'Memory Grove',x:220,z:343,yaw:0},
@@ -264,7 +265,7 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     }
     g.restore()
   }
-  function drawSmall(p:Position,yaw:number,bearing:number,car?:Position,gate?:Position,driving=true) {
+  function drawSmall(p:Position,yaw:number,bearing:number,car?:Position,gate?:Position,driving=true,search?:SearchArea) {
     const g=small.getContext('2d')!
     const rad=small.width/2, zoom=rad/276
     g.fillStyle='#1d252d';g.fillRect(0,0,rad*2,rad*2)
@@ -273,6 +274,16 @@ export function mapView(roads:number[][][], names:string[], radii:number[], path
     g.rotate(-bearing)
     g.drawImage(base,(extent.left-p.x)*zoom,(extent.top-p.z)*zoom,extent.width*zoom,extent.height*zoom)
     if(p.x>-200&&p.z<1150&&p.z>-1550)gridLabels(g,v=>(v-p.x)*zoom,v=>(v-p.z)*zoom,[],true,bearing)
+    if(search){
+      g.beginPath()
+      g.arc((search.x-p.x)*zoom,(search.z-p.z)*zoom,search.radius*zoom,0,Math.PI*2)
+      g.fillStyle=search.spotted?'#ff36463d':'#ff744d2e'
+      g.fill()
+      g.strokeStyle=search.spotted?'#ff5461':'#ff9866'
+      g.lineWidth=3
+      g.stroke()
+      for(const unit of search.units)marker(g,(unit.x-p.x)*zoom,(unit.z-p.z)*zoom,10,'#54baff')
+    }
     if(car) marker(g,(car.x-p.x)*zoom,(car.z-p.z)*zoom,10,'#fc7842')
     const dest=gate??pin
     if(dest){

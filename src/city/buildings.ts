@@ -11,7 +11,8 @@ import {bennettBlock} from './blocks/bennett'
 import {cityCreekEast} from './blocks/city-creek-east'
 import {socialHallBlock} from './blocks/social-hall'
 import {tulie} from './tulie'
-import {astraTower} from './astra'
+import {churchOffice,OFFICE_HEIGHT} from './church-office'
+import {astraTower,ASTRA_HEIGHT} from './astra'
 import {libertyPark} from './liberty'
 import {central} from '../regions'
 import * as T from 'three'
@@ -272,6 +273,8 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const east=central?cityCreekEast(heightAt):undefined
   const block=central?socialHallBlock(heightAt):undefined
   let temple:BuildingBounds|undefined
+  const officeParts:BuildingBounds[]=[]
+  let office:Obstacle['target']
   const astra=central?astraTower(heightAt):undefined
   if(astra&&county)group.add(landmark(obstacles,()=>fisherBrewing(heightAt,obstacles,dusk)),landmark(obstacles,()=>tulie(heightAt,obstacles)),astra,libertyPark(heightAt,obstacles),
     landmark(obstacles,()=>mainLibrary(heightAt,obstacles,dusk)),landmark(obstacles,()=>countyBuilding(heightAt,obstacles,dusk,county)),
@@ -301,8 +304,22 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     if(central&&((Math.abs(minX+1046.8)<.2&&Math.abs(maxX+1022.2)<.2&&Math.abs(minZ-2788.2)<.2&&Math.abs(maxZ-2809.9)<.2)||
       (Math.abs(minX+1018.2)<.2&&Math.abs(maxX+988.6)<.2&&Math.abs(minZ-2797.9)<.2&&Math.abs(maxZ-2809.8)<.2)))continue
     if(Math.abs(cx-1334)<1 && Math.abs(cz-3202.15)<1)continue
-    if(minX>=-72.6 && maxX<=-22.5 && minZ>=1305.3 && maxZ<=1360.7 && decimeters>=280){
-      if(decimeters===280)obstacles.push({minX,maxX,minZ,maxZ,maxY:high+137.5,footprint:pts,target:{kind:'building',object:astra}})
+    // One shared target for the four surveyed Office Building volumes.
+    if(central&&minX>=-169.2&&maxX<=-24.7&&minZ>=685.5&&maxZ<=751.2&&
+        (decimeters===190||decimeters===1280||decimeters===1100)){
+      if(!office){
+        const object=churchOffice(heightAt)
+        group.add(object)
+        office={kind:'building',object,members:officeParts}
+      }
+      const maxY=office.object!.position.y+(decimeters===1280?OFFICE_HEIGHT:decimeters*.1)
+      const part={minX,maxX,minZ,maxZ,maxY,footprint:pts,target:office}
+      officeParts.push(part)
+      obstacles.push(part)
+      continue
+    }
+    if(astra&&minX>=-72.6 && maxX<=-22.5 && minZ>=1305.3 && maxZ<=1360.7 && decimeters>=280){
+      if(decimeters===280)obstacles.push({minX,maxX,minZ,maxZ,maxY:astra.position.y+ASTRA_HEIGHT,footprint:pts,target:{kind:'building',object:astra}})
       continue
     }
     if(Math.abs(cx-1870.15)<.18&&Math.abs(cz-2557.95)<.2)continue

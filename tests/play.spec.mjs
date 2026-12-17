@@ -482,3 +482,23 @@ test('hold throttle and handbrake to drift either way and release to grip',async
     await page.keyboard.up('w')
   }
 })
+
+test('a parked truck in the stadium lot reports theft and starts a local patrol',async({page})=>{
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto('/?view=stadiumlot')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  await expect(page.locator('#visit')).toHaveText('F · Steal car',{timeout:10000})
+  await page.keyboard.press('f')
+  await expect(page.locator('#speedo')).toBeVisible()
+  await expect(page.locator('#vehicle')).toHaveValue('pickup')
+  await expect(page.locator('#pursuit')).toBeVisible()
+  await expect(page.locator('#pursuit')).toHaveText(/Police searching|Police in sight/,{timeout:30_000})
+  await page.keyboard.press('f')
+  await expect(page.locator('#speedo')).toBeHidden()
+  await page.keyboard.press('f')
+  await expect(page.locator('#speedo')).toBeVisible()
+  await expect(page.locator('#pursuit')).not.toHaveText('Theft reported')
+  expect(await page.evaluate(()=>localStorage.getItem('slcgta.garage'))).toBeNull()
+  expect(errors).toEqual([])
+})

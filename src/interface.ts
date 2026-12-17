@@ -2,6 +2,7 @@ import {makeRoom,roomNames,type RoomId} from './city/interiors'
 import {models,type Model} from './game/garage'
 import {createMission} from './game/mission'
 import {createCargo} from './game/cargo'
+import type {createTraffic} from './game/traffic'
 import type {TrafficIncident} from './game/incidents'
 import {dining} from './dining'
 import {canSave,privateList,matchSaved} from './favorites'
@@ -56,7 +57,7 @@ function compass(yaw:number,pin:number|undefined) {
 }
 
 type Game=ReturnType<typeof createGame>
-export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>,ground:(x:number,z:number)=>number){
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>,ground:(x:number,z:number)=>number,traffic:ReturnType<typeof createTraffic>){
   createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
   const sound=audio()
   const state=game.state
@@ -179,7 +180,16 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   const use=()=>{
     if(state.mode==='drone')game.toggleDrone()
     else if(state.airborne)say('Wait for landing')
-    else if(!game.interact())say(state.mode==='walk'?'Move closer to your car':'No room to exit')
+    else if(state.mode==='walk'&&traffic.board(game)){
+      vehicle.value=state.model
+      for(const item of el('paints').children){
+        const hex=paints[item.getAttribute('aria-label')??'']
+        item.setAttribute('aria-pressed',String(parseInt(hex?.slice(1),16)===state.color))
+      }
+      modes()
+      say(traffic.search?.elapsed===0?'Vehicle theft reported':'Vehicle reclaimed')
+    }
+    else if(!game.interact())say(state.mode==='walk'?'Move closer to a stopped car':'No room to exit')
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=resume)
   for(const popup of [menu,atlas]){
@@ -390,7 +400,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     visit.hidden=true
     return true
   }
-  visit.onclick=enter
+  visit.onclick=()=>traffic.vehicleAction(game)?use():enter()
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
     fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>enter()||cargo.action()?undefined:food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
@@ -529,7 +539,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       sprint:!!down('ShiftLeft','ShiftRight','step')||raw.sprint,brake:pressed||raw.brake,jump:pressed||raw.jump,lookX:lookX+raw.lookX,lookY:lookY+raw.lookY,zoom
     }
     lookX=lookY=zoom=0
-    sound.update(state.mode,state.speed,result.forward,!!down('KeyH')||raw.horn,paused(),state.sliding,state.model==='electric')
+    sound.update(state.mode,state.speed,result.forward,!!down('KeyH')||raw.horn,paused(),state.sliding,state.model==='electric',state.interior?Infinity:traffic.search?.distance)
     return result
   }
   function refresh(now:number) {
@@ -545,9 +555,23 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const key=padControl.connected?'→':'E'
     const prompt=state.interior?state.interior===rooms.get('parking')&&state.mode==='walk'?'Return to car to exit':'Exit to street':
       room==='stars'?'Open the Star Vault':room?'Enter '+roomNames[room]:''
-    const caption=key+' · '+prompt
+    const action=traffic.vehicleAction(game)
+    const control=padControl.connected?(padControl.dualSense?'△':'Y'):'F'
+    const caption=action?control+' · '+action:key+' · '+prompt
     if(visit.textContent!==caption)visit.textContent=caption
-    visit.hidden=!prompt
+    visit.hidden=!prompt&&!action
+    const alert=el('pursuit'),search=traffic.search
+    if(search){
+      const outside=Math.hypot(search.x-p.x,search.z-p.z)>search.radius
+      const status=search.elapsed<2.4?'Theft reported':search.spotted?'Police in sight':outside?'Losing police':'Police searching'
+      if(alert.textContent!==status)alert.textContent=status
+      alert.classList.toggle('spotted',search.spotted)
+      alert.style.setProperty('--time',Math.round(search.remaining*2.5)+'%')
+      alert.hidden=false
+    }else if(!alert.hidden){
+      alert.hidden=true
+      say('Police search ended')
+    }
     const pin=map.waypoint()
     const d=pin?Math.hypot(pin.x-p.x,pin.z-p.z):0
     if(!state.interior&&pin&&d<10&&!grid.active&&!mission.active){say('Waypoint reached');map.clear()}
@@ -568,7 +592,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     el('gear').textContent=state.drifting&&speed>3?(state.steering<0?'↜':'↝'):state.reverse?'R':'D'
     const level=displaySpeed?2+18*(speed%14)/14:2
     bars.forEach((item,i)=>item.classList.toggle('on',i<level))
-    map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'||grid.active?undefined:state.carPosition,run.target,state.mode==='drive')
+    map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'||grid.active?undefined:state.carPosition,run.target,state.mode==='drive',search)
     const dest=run.target??pin
     compass(cameraYaw,dest?Math.atan2(dest.x-p.x,p.z-dest.z):undefined)
   }

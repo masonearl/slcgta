@@ -1,0 +1,20 @@
+diff --git a/src/core/human.ts b/src/core/human.ts
+index 205cb39..6d6f764 100644
+--- a/src/core/human.ts
++++ b/src/core/human.ts
+@@ -158,0 +159,4 @@ export async function buildHuman(lib: AssetLibrary, p: HumanParams, opts: BuildO
++  // Retain a collar inset where animated neck seams can pull apart.
++  const neck = lib.base.meta.joints['neck01____head'];
++  const h = neck.reduce((s,v)=>s + coords[v*3+1],0) / neck.length;
++  for(let i=0; i<assetDel.length; i++) if(coords[3*i+1]>h-.78 && Math.abs(coords[3*i])<1.32)assetDel[i]=0;
+diff --git a/src/core/rig/skeletons.ts b/src/core/rig/skeletons.ts
+index 32287d1..d5730a0 100644
+--- a/src/core/rig/skeletons.ts
++++ b/src/core/rig/skeletons.ts
+@@ -47 +47 @@ export function gameSkeleton(mh: MhBoneSet, o: { fingers: boolean; face: boolean
+-    mh: ['head', ...headExtras.filter((n) => !(o.face && (faceBones.includes(n) || /^eye\./.test(n))))],
++    mh: ['head', ...headExtras.filter((n) => !(o.face && (faceBones.includes(n) || /^(eye|orbicularis03|orbicularis04|oculi01)\./.test(n))))],
+@@ -50,0 +51,3 @@ export function gameSkeleton(mh: MhBoneSet, o: { fingers: boolean; face: boolean
++    for (const [s, side] of [['L', 'Left'], ['R', 'Right']] as const)
++      for (const [bone, part] of [['orbicularis03','UpperLid'],['orbicularis04','LowerLid'],['oculi01','Brow']] as const)
++        add({ name: side+part, parent:'Head', head:H(bone+'.'+s), tail:T(bone+'.'+s), mh:[bone+'.'+s] })

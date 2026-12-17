@@ -95,7 +95,8 @@ export function gaitClock() {
 // Bake the custom walk/run once, before sharing the clips with street
 // pedestrians. Layer weight transfer and counter-rotation on the source pose.
 // The skinned asset faces +Z before its gameplay wrapper turns it north.
-export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
+export function groundGaits(model: T.Group, clips: T.AnimationClip[],
+  style?: { step: number, swing: number, lean: number, width: number }) {
   const mixer = new T.AnimationMixer(model)
   const idle = mixer.clipAction(T.AnimationClip.findByName(clips, 'Idle')!).play()
   mixer.update(0)
@@ -113,6 +114,12 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
       femur: shin.position.length(), tibia: foot.position.length(),
     }
   })
+  // The street cast is baked offline. Scale the foot trajectory by the
+  // leg length and keep the ankle above the sole of this particular shoe.
+  const leg = style ? (chains[0].femur + chains[0].tibia) / .9042 : 1
+  const stride = leg * (style?.step ?? 1)
+  const ankle = style ? pos(chains[0].foot).y + .002 : .097
+  const drop = style ? hips.position.y - pos(chains[0].thigh).y - .009 * leg : 0
   idle.stop()
   const right = new T.Vector3(1, 0, 0)
   const spine = bone('Spine'), chest = bone('Spine2'), neck = bone('Neck')
@@ -134,7 +141,8 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
 
   for (const name of ['Walk', 'Run']) {
     const run = name === 'Run' ? 1 : 0
-    const clip = T.AnimationClip.findByName(clips, name)!
+    const clip = T.AnimationClip.findByName(clips, name)
+    if (!clip) continue
     const action = mixer.clipAction(clip).play()
     action.paused = true
     const frames = 48
@@ -156,7 +164,7 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
       mixer.update(0)
       for (const r of restore) r.q.copy(r.bone.quaternion)
       const pose = posture(p, run)
-      hips.position.set(pose.shift, pose.height, .004)
+      hips.position.set(pose.shift * leg, (pose.height - .097) * leg + ankle + drop, .004)
       pelvis.push(...hips.position.toArray())
       // Roll over the weight-bearing leg. The leading hip moves forward as
       // the opposite shoulder comes through, with a slight delay at the ribs.
@@ -164,7 +172,7 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
       const turn = Math.cos(tau * (p - .022)) * (run ? .131 : .09)
       const roll = Math.sin(tau * (p + .051)) * (run ? .028 : .049)
       const shoulder = Math.cos(tau * (p - .054)) * (run ? .158 : .104)
-      const lean = (run ? .079 : .034) + .014 * Math.sin(tau * 2 * p)
+      const lean = (run ? .079 : style?.lean ?? .034) + .014 * Math.sin(tau * 2 * p)
       rotateWorld(hips, 0, -turn, roll)
       rotateWorld(spine, lean, turn + .45 * shoulder, -1.41 * roll)
       rotateWorld(chest, 0, .55 * shoulder, -.25 * roll)
@@ -174,7 +182,8 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
         const { sign, thigh, shin, foot, toe, arm, forearm, hand, femur, tibia } = chain
         const cycle = limb(p + (sign < 0 ? .5 : 0), run)
         const hip = pos(thigh)
-        const end = new T.Vector3(sign * (.098 - run * .016), cycle.height, cycle.forward)
+        const end = new T.Vector3(sign * (style?.width ?? .098 - run * .016),
+          (cycle.height - .097) * leg + ankle, cycle.forward * stride)
         const axis = end.clone().sub(hip)
         const distance = Math.min(axis.length(), femur + tibia - .002)
         axis.normalize()
@@ -188,8 +197,9 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
         toe.quaternion.copy(chain.toeRest)
         const swing = (angle: number, lateral: number) =>
           new T.Vector3(lateral * sign, -Math.cos(angle), Math.sin(angle))
-        aim(arm, forearm, swing(cycle.arm, .167 + .046 * Math.cos(tau * p) * sign))
-        aim(forearm, hand, swing(cycle.arm + cycle.elbow, .024 - .14 * run - .065 * Math.sin(cycle.arm)))
+        const angle = (cycle.arm + .19) * (style?.swing ?? 1) - .19
+        aim(arm, forearm, swing(angle, .167 + .046 * Math.cos(tau * p) * sign))
+        aim(forearm, hand, swing(angle + cycle.elbow, .024 - .14 * run - .065 * Math.sin(cycle.arm)))
         for (const b of [thigh, shin, foot, toe, arm, forearm]) makeKey(b)
       }
       // The mixer skips writing unchanged tracks. Restore its sampled pose
@@ -206,4 +216,5 @@ export function groundGaits(model: T.Group, clips: T.AnimationClip[]) {
     clip.tracks = clip.tracks.map(track => tracks.get(track.name) ?? track)
   }
   mixer.uncacheRoot(model)
+  return walkingStride * stride
 }

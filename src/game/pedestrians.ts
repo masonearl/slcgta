@@ -1,5 +1,9 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {streetwear} from './apparel'
+import {expression,faceMaterial} from './expression'
 import type {createGame, World} from '../game'
 import {contactShadow,shoeShadows} from './geometry'
 import {walkingStride} from './gait'
@@ -39,68 +43,107 @@ function footways(){
   return routes
 }
 
-function person(template:T.Group,animations:T.AnimationClip[],index:number) {
-  const actor=clone(template)
-  const wrapper=new T.Group()
-  const colors=[0xd9c8a8,0x4280ae,0xd64937,0x40746a,0xdd9c4a,0x464a56,0x9f5e79,0xbac6c1]
-  const hair=[0x48322e,0x926e49,0x282222,0x998b7b,0x422f24]
-  const skin=[0xf1c2a6,0xc88f69,0x8e5b41,0xf9d7c2,0xb76d49]
+type Source={scene:T.Group, animations:T.AnimationClip[]}
+const cast=['Rowan','Miles','June','Reed','Avery','Nico','Piper']
+const dyes=[0xd9c8a8,0x4280ae,0xd64937,0x40746a,0xdd9c4a,0x464a56,0x9f5e79,0xbac6c1,0x496098]
+
+function rigFor(source:Source,index:number){
+  const actor=clone(source.scene)
+  const fitted=!!source.scene.userData.stride
+  const scale=fitted?1:.915+(index%5)*.027
+  actor.scale.setScalar(scale)
+  actor.name=fitted?cast[index]:'Commuter'
+  const materials:T.Material[]=[]
   actor.traverse(obj=>{
     if(!(obj instanceof T.SkinnedMesh))return
     obj.castShadow=obj.receiveShadow=true
     obj.frustumCulled=false
     const mat=obj.material=obj.material.clone() as T.MeshStandardMaterial
-    if(mat.name==='Skin')mat.color.set(skin[index%skin.length])
-    if(mat.name==='Hair')mat.color.set(hair[(index*3)%hair.length])
-    if(mat.name==='Outfit') {
-      // Preserve the fabric pattern under a different dye per jacket.
-      mat.color.set(colors[index%colors.length]).multiplyScalar(2.3)
+    materials.push(mat)
+    if(!fitted) {
+      if(mat.name==='Skin')mat.color.set([0xf1c2a6,0xc88f69,0x8e5b41,0xf9d7c2,0xb76d49][index%5])
+      if(mat.name==='Hair')mat.color.set([0x48322e,0x926e49,0x282222,0x998b7b,0x422f24][index%5])
+      if(mat.name==='Outfit')mat.color.set(dyes[index]).multiplyScalar(2.3)
     }
-    if(mat.name==='Eyebrows'||mat.name==='Eyelashes')mat.alphaTest=.1
+    faceMaterial(mat)
+    if(fitted)streetwear(mat,actor.name)
+    if(fitted&&mat.name==='Skin'&&(index===1||index===4))mat.color.multiplyScalar(2.15)
   })
-  const head=actor.getObjectByName('Head')
-  if(head&&index%3===1){
-    const hat=new T.Group()
-    const wool=new T.MeshStandardMaterial({color:index%2?0xa24830:0x2c384a,roughness:.92})
-    const crown=new T.Mesh(new T.SphereGeometry(.114,14,9,0,Math.PI*2,0,Math.PI*.55),wool)
-    crown.position.set(0,.094,.012)
-    crown.scale.set(1,1.12,1.14)
-    crown.castShadow=true
-    hat.add(crown)
-    head.add(hat)
-  }
   const mixer=new T.AnimationMixer(actor)
-  const walk=mixer.clipAction(T.AnimationClip.findByName(animations,'Walk')!).play()
-  const idle=mixer.clipAction(T.AnimationClip.findByName(animations,'Idle')!).play()
-  const brace=mixer.clipAction(T.AnimationClip.findByName(animations,'Jump')!).play()
-  brace.paused=true
+  const clip=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(source.animations,name)!).play()
+  const walk=clip('Walk'),idle=clip('Idle'),brace=clip('Jump')
+  walk.paused=brace.paused=true
+  idle.time=index*.31
+  const stride=(source.scene.userData.stride??walkingStride)*scale
+  const face=expression(actor,index+1)
+  function dispose(){
+    const skeletons=new Set<T.Skeleton>()
+    actor.traverse(o=>{if(o instanceof T.SkinnedMesh)skeletons.add(o.skeleton)})
+    for(const skeleton of skeletons)skeleton.dispose()
+    for(const mat of materials)mat.dispose()
+  }
+  return {actor,mixer,walk,idle,brace,stride,face,dispose,poseImpact:impactPose(actor)}
+}
+
+function person(source:Source,index:number) {
+  const wrapper=new T.Group()
   const body=pedestrianBody(wrapper.position)
   const shadow=contactShadow(1.05,1.25,2,.18)
-  const contacts=shoeShadows(wrapper,actor)
-  wrapper.add(actor,shadow)
-  const scale=.915+(index%5)*.027
-  actor.scale.set(scale*(.89+(index%4)*.063),scale,scale)
-  const poseImpact=impactPose(actor)
-  // Track real ground travel, even while stepping around a vehicle. Different
-  // heights and initial phases keep the crowd from marching in lockstep.
+  let rig=rigFor(source,index),pending:Source|undefined
+  wrapper.add(rig.actor,shadow)
+  const contacts=shoeShadows(wrapper,rig.actor)
   let phase=(index*.618)%1, weight=1
-  return {wrapper,body,step(distance:number,pace:number,dt:number){
+  function prepare(fresh:boolean,rangeSq:number){
+    // A nearby person keeps the same face, including throughout a collision.
+    if(pending&&(fresh||rangeSq>15**2)){
+      const next=rigFor(pending,index)
+      wrapper.remove(rig.actor)
+      rig.dispose()
+      rig=next
+      pending=undefined
+      wrapper.add(rig.actor)
+      contacts.retarget(rig.actor)
+    }
+    if(fresh)rig.face.reset()
+  }
+  function step(distance:number,pace:number,dt:number,eye:T.Vector3,driving:boolean,turn=0){
+    const {walk,idle,brace,mixer,stride,face,poseImpact}=rig
     const pose=body.reaction()
     brace.weight=pose?.brace??0
     brace.time=pose?.clipTime??0
     const speed=dt?distance/dt:0
     weight=T.MathUtils.damp(weight,T.MathUtils.smoothstep(speed,.03,.82*pace),15,dt)
-    phase=(phase+distance/(walkingStride*scale))%1
+    phase=(phase+distance/stride)%1
     walk.weight=weight*(1-brace.weight)
     idle.weight=(1-weight)*(1-brace.weight)
-    walk.paused=true
     walk.time=phase*walk.getClip().duration
+    face.restore()
     mixer.update(dt)
+    face.passing(dt,wrapper,eye,driving,turn,brace.weight)
     poseImpact(pose)
     shadow.scale.z=1+Math.sin(pose?.tilt??0)
     shadow.material.opacity=.18+.26*(pose?.rest??0)
     contacts()
-  }}
+  }
+  return {wrapper,body,step,prepare,queue(s:Source){pending=s}}
+}
+
+// Stream one character at a time, after the base crowd is playable.
+// Each slot has an independent fallback if its optional asset fails.
+async function streamCast(people:ReturnType<typeof person>[]){
+  const connection=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection
+  if(connection?.saveData)return
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  for(let i=0;i<Math.min(cast.length,people.length);i++){
+    await new Promise<void>(resolve=>{
+      if(window.requestIdleCallback)window.requestIdleCallback(()=>resolve(),{timeout:650})
+      else setTimeout(resolve,110)
+    })
+    try{
+      const source=await loader.loadAsync('/game/people/'+cast[i]+'.glb')
+      people[i].queue(source)
+    }catch(error){console.warn('Using default pedestrian for '+cast[i],error)}
+  }
 }
 
 // Share geometry, texture maps, clips and a limited pool of animated skeletons.
@@ -108,7 +151,8 @@ function person(template:T.Group,animations:T.AnimationClip[],index:number) {
 export function pedestrians(game:Game,world:World,template:T.Group,clips:T.AnimationClip[],onHit:(hit:PedestrianHit)=>void) {
   const group=new T.Group()
   group.name='Pedestrians'
-  const people=Array.from({length:innerWidth<760?4:9},(_,i)=>person(template,clips,i))
+  const people=Array.from({length:innerWidth<760?4:9},(_,i)=>person({scene:template,animations:clips},i))
+  if(typeof window!=='undefined')void streamCast(people)
   for(const p of people){p.wrapper.visible=false;group.add(p.wrapper)}
   const paths=footways().map(route=>({
     ...route, x:0,z:0,angle:0,distance:Infinity,velocity:1,track:route.offset,
@@ -159,6 +203,7 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
     for(const path of nearby){
       const person=path.actor??people.find(p=>!used.has(p))!
       const fresh=!path.actor
+      person.prepare(fresh,path.distance)
       if(fresh){
         person.body.reset()
         person.wrapper.rotation.y=path.angle
@@ -169,7 +214,7 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
       if(person.body.reacting){
         const a=person.body.facing-person.wrapper.rotation.y
         person.wrapper.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-17*dt))
-        person.step(0,path.pace,dt)
+        person.step(0,path.pace,dt,eye,mode==='drive')
         continue
       }
       const dx=path.x-last.x,dz=path.z-last.z
@@ -185,7 +230,7 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
       last.copy(point)
       const a=bearing-person.wrapper.rotation.y
       person.wrapper.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-10*dt))
-      person.step(travel,path.pace,dt)
+      person.step(travel,path.pace,dt,eye,mode==='drive',Math.sin(a))
     }
     for(const p of people)if(!used.has(p))p.wrapper.visible=false
   }

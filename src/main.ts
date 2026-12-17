@@ -1,5 +1,6 @@
 import {destruction,streetObstacles} from './game/destruction'
 import type {Breakable} from './game/breakables'
+import {stadiumParked} from './city/utah/parking'
 import {parked} from './city/blocks/centre-parking'
 import {streetView} from './city/blocks/views'
 import {shopFloor} from './city/tulie'
@@ -142,7 +143,7 @@ async function boot() {
   if(central)scene.add(rail.group)
   const effects=roadEffects(game,world)
   scene.add(effects.group)
-  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals,central?parked:[])
+  const traffic=createTraffic(scene,world,city.roads,city.roadNames,city.roadRadii,street.signals,central?[...parked,...stadiumParked]:[])
   traffic.setBarrierSolver(game.pushOut)
   if(central)traffic.setTrains(rail.occupied)
   const reflections=carReflections(renderer,scene,game)
@@ -155,7 +156,7 @@ async function boot() {
     city.night(i===2)
     reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
-  },quality,points,labels.toggle,run,grid,world.heightAt)
+  },quality,points,labels.toggle,run,grid,world.heightAt,traffic)
   let personImpact=0
   function personHit(hit:PedestrianHit){
     game.applyImpact(hit.spin)

@@ -15,3 +15,10 @@ glTF Transform to prune, deduplicate and resample, with WebP textures at up to
 
 The avatar uses the game's own movement, jumping and driving logic. Procedural
 geometry serves as the fallback while the character loads or if loading fails.
+
+## Street cast
+
+The seven adults under `people/` use the same pinned generator and CC0 dataset.
+[Character settings and export tools](../../scripts/people/README.md) include
+the custom faces, fitted walk cycles, and the extra joints used for glances,
+blinks and eyebrow movement. We draw the clothing graphics in Three.js.

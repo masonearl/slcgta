@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Parts, material, shoeShadows, type Point } from './geometry'
 import { gaitClock, groundGaits } from './gait'
+import { expression } from './expression'
 import { dressPlayer } from './apparel'
 
 function sunglasses() {
@@ -136,10 +137,14 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
   drive.stop()
   const contacts = shoeShadows(walker,scene)
   let gait = gaitClock(), jumping = false
-  let steering = 0
+  const face = expression(scene, 0)
+  let steering = 0, lastYaw = 0
 
   function seated(dt: number, steer: number) {
+    face.restore()
     if (scene.parent !== body) {
+      face.reset()
+      steering = 0
       mixer.stopAllAction()
       body.add(scene)
       scene.position.set(-.372, .002, .192)
@@ -150,10 +155,14 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     steering = T.MathUtils.damp(steering, steer, 14, dt)
     drive.time = 2.04 + steering * 1.45
     mixer.update(dt)
+    face.animate(dt, -.65 * steering, -.067 * steering, 1)
   }
 
   function onFoot(dt: number, speed: number, altitude: number) {
+    face.restore()
     if (scene.parent !== walker) {
+      face.reset()
+      lastYaw = walker.rotation.y
       mixer.stopAllAction()
       walker.add(scene)
       scene.position.set(0, .004, 0)
@@ -176,6 +185,10 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     run.setEffectiveWeight(stride * running * (1 - jumpWeight))
     jump.setEffectiveWeight(jumpWeight)
     mixer.update(dt)
+    const delta = walker.rotation.y - lastYaw
+    lastYaw = walker.rotation.y
+    const turn = dt ? T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) / (dt * 4), -1, 1) : 0
+    face.animate(dt, turn * .49, turn * (.085 + .14 * running), stride)
     contacts(altitude)
   }
 
