@@ -20,6 +20,17 @@ interiors and the rest of the valley remain future work.
 
 ## Things to try
 
+- Press **⌘F** or **Ctrl+F**, type a destination like **Eccles Theater**,
+  choose it with ↑ and ↓, then press **Enter** to set a waypoint.
+- [Walk across the City Creek skybridge](https://slcgta.dev/?view=creekwalk)
+  by holding **W**. At [City Creek East parking](https://slcgta.dev/?view=cityparking),
+  press **E** in your car to drive on P1. Take the signed exit or press **E**
+  in the car to return to the driveway.
+- [Walk up to Eccles Theater](https://slcgta.dev/?view=eccleswalk) and
+  press **E** for the lobby. At the [Temple steps](https://slcgta.dev/?view=stars)
+  look for the Star Vault prompt. Find three crystals to unlock Starlight paint.
+  The vault is a fictional puzzle. See the [reference notes and in-game views](docs/blocks/interiors.md).
+
 - Press **Escape → Start mission · Opening Night** on Capitol Hill. Get out
   with **F**, walk to the mint marker and press **X** for the film reel.
   Use **X** by your car to load it. Drive to the Delta Center, park near
@@ -102,6 +113,8 @@ interiors and the rest of the valley remain future work.
 | Action | Keyboard and mouse |
 | --- | --- |
 | Move, steer or reverse | WASD or arrows |
+| Turn smoothly on foot | ← or → while stationary or walking |
+| Brake to a stop, hold to reverse | S or ↓ |
 | Look around, zoom, recenter | Drag, scroll, C |
 | Leave or enter the car | F near the car |
 | Handbrake or jump | Space |
@@ -109,10 +122,11 @@ interiors and the rest of the valley remain future work.
 | Collect, load cargo or deliver | X |
 | Inventory | I |
 | Run on foot | Shift |
-| Nearby restaurant menu on foot | E |
+| Restaurant menu, doors or garage | E or the on-screen prompt |
 | Fly, return | V |
 | Rise, descend, move faster | E, Q, Shift |
-| Map, search, fast travel and waypoints | M |
+| Map, fast travel and waypoints | M |
+| Find a place or address and set a waypoint | ⌘F or Ctrl+F, type, ↑/↓ to choose, Enter to navigate |
 | Toggle building and shop names | B |
 | Headlights, horn, sound | L, H, N |
 | Cycle light, hide interface | T, P |
@@ -123,8 +137,9 @@ interiors and the rest of the valley remain future work.
 | Arena doors, change seat, leave | E, C, Escape |
 
 On foot, the camera settles behind you as you turn. Hold a direction to
-continue in a straight line. Let go to start a new direction relative to
-the camera. Drag for a temporary look around or tap **C** to recenter.
+continue in a straight line. Switch directions relative to the current
+camera without releasing the controls. Steer with ← or →, drag the view
+or use the right stick for finer turns. Tap **C** to recenter.
 
 Xbox and PlayStation controllers use the browser's standard Gamepad mapping.
 Press a button to connect. Use RT/R2 for gas, LT/L2 for brake or reverse,
@@ -150,6 +165,8 @@ on the current device. All graphics modes use the same physics and routes.
 
 The coupe uses a 2.77 m wheelbase, a nominal 1,550 kg mass, speed-dependent
 steering, power-limited acceleration, grade, drag and combined tire grip.
+A full stop on level ground takes about 28 m from 60 mph in the game.
+Player and traffic wheels roll with travel distance and tire size.
 Power plus handbrake and steering initiates a drift. Release the handbrake to regain grip. Fixed obstacles
 use a spatial index, a three-circle chassis and mapped wall edges where
 available. Cars use oriented rectangles, mass-dependent momentum transfer,
@@ -158,10 +175,12 @@ Traffic queues at modeled signals on a shared simulation clock.
 A blocked driver can honk. After a serious crash an occupied car can stop
 and its driver can get out and report it, or stay inside if both doors
 are blocked. The call and dispatch messages are simulated in the game.
-Strong impacts can knock down lamps, trees and signs. Hard hits can bring
-down buildings and scatter salvage. Buildings collapse as sections. Roads,
-terrain, moving trains and some decorative props remain intact. Reloading
-the area restores damaged scenery.
+Strong impacts can knock down lamps, trees and signs. A direct impact above
+roughly 43 mph can open a car-sized hole in an eligible low-rise house.
+Each wall takes a separate hit. The roof stays up, and a two-person crew
+restores the walls after 22 seconds once the player and car clear the house.
+Large buildings and landmarks, including the Temple, stay solid.
+Reloading the area restores damaged scenery.
 Stronger impacts deform the corresponding panel on the player vehicle. Respawn
 with **R** to repair it. Dents are cosmetic. Walkers follow selected paths
 near the Capitol, City Creek and the arena and step aside around vehicles.

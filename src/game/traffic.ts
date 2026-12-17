@@ -4,7 +4,7 @@ import type {collisionGrid} from './collision'
 import {contact,impulse,type Hull} from './impact'
 import type { createGame, World } from '../game'
 import { contactShadow } from './geometry'
-import { bodywork } from './bodywork'
+import { bodywork, trafficAxle, trafficSizes } from './bodywork'
 import { incidentDirector } from './incidents'
 
 type State = ReturnType<typeof createGame>['state']
@@ -28,6 +28,7 @@ type Vehicle = {
   lane: Lane
   next: Lane
   progress: number
+  travel: number
   speed: number
   cruise: number
   x: number
@@ -168,7 +169,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
         const cruise = parked ? 0 : .817 + random() * .254
         const roll = random()
         const car: Vehicle = {
-          lane, previous: lane, next: onward(lane), progress, cruise, speed: lane.speed * cruise,
+          lane, previous: lane, next: onward(lane), progress, travel: progress, cruise, speed: lane.speed * cruise,
           x: 0, z: 0, dx: 0, dz: 0, nextInCell: -1, style: roll < .49 ? 0 : roll < .831 ? 1 : 2,
           color: palette[Math.floor(random() * palette.length)],
         }
@@ -193,7 +194,12 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     group.add(instances)
     return instances
   }
-  const styles = [0, 1, 2].map(style => bodywork(style).map(mesh => batch(mesh, capacity)))
+  const styles = [0, 1, 2].map(style => bodywork(style,false).map(mesh => batch(mesh, capacity)))
+  // Two axle instances per car share one extra draw across the city.
+  const wheels=batch(trafficAxle(),capacity*styles.length*2)
+  wheels.name='Rolling traffic axles'
+  const axleTransform=new T.Matrix4()
+  const axleScale=new T.Vector3()
   const shadow = batch(contactShadow(2.85, 5.91, 5, .68), capacity * styles.length)
   shadow.castShadow = shadow.receiveShadow = false
   const transform = new T.Object3D()
@@ -216,6 +222,12 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     shell.setColorAt(shell.count, car.color)
     shell.setMatrixAt(shell.count++, transform.matrix)
     trim.setMatrixAt(trim.count++, transform.matrix)
+    const {r,w,wheelbase}=trafficSizes[car.style]
+    axleScale.set(w*.993,r,r)
+    for(const z of [-wheelbase,wheelbase]){
+      axleTransform.makeRotationX(-car.travel/r).scale(axleScale).setPosition(0,r,z)
+      wheels.setMatrixAt(wheels.count++,axleTransform.premultiply(transform.matrix))
+    }
     transform.position.y += .028
     transform.updateMatrix()
     shadow.setMatrixAt(shadow.count++, transform.matrix)
@@ -291,6 +303,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     if (car.blocked || playerGap < Infinity) {
       incidents.blocked(car, dt, playerGap < queueGap && !car.brakingForLight && !protectView)
     }
+    car.travel += dt * car.speed
     car.progress += dt * car.speed
     while (car.progress >= car.lane.length) {
       car.progress -= car.lane.length
@@ -350,6 +363,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     motion.wait-=dt
     const angle=Math.atan2(car.dx,-car.dz)+motion.spin*dt
     car.dx=Math.sin(angle);car.dz=-Math.cos(angle)
+    car.travel+=(motion.vx*car.dx+motion.vz*car.dz)*dt
     car.x+=motion.vx*dt;car.z+=motion.vz*dt
     // Braked wheels dissipate momentum faster on a parked vehicle.
     const speed=Math.hypot(motion.vx,motion.vz)

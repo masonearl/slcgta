@@ -140,3 +140,57 @@ test('reverse clears a pinned bumper at walls, corners and posts',async t=>{
     assert.ok(g.state.reverse&&g.state.position.z-contact.z>1.7,'stuck at '+[x,z,hz])
   }
 })
+
+test('walk anywhere on a full circle and switch directions without releasing movement', async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-walk-turn',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const game=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles:[]},
+    {x:20,z:20,yaw:0,onFoot:{x:0,z:0,yaw:0}})
+  const s=game.state
+  const turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))
+  for(const hz of [15,60]){
+    for(let i=0;i<32;i++){
+      game.reset()
+      const a=i*Math.PI/16
+      for(let j=0;j<hz*2;j++)game.update(1/hz,{right:Math.sin(a),forward:Math.cos(a)})
+      assert.ok(turn(Math.atan2(s.position.x,-s.position.z),a)<.0001)
+      assert.ok(Math.abs(s.position.length()-3.05)<.09)
+    }
+    game.reset()
+    for(let j=0;j<hz*2;j++)game.update(1/hz,{right:1})
+    const start=s.position.clone()
+    for(let j=0;j<hz;j++)game.update(1/hz,{forward:1})
+    assert.ok(s.position.x>start.x+1.5 && Math.abs(s.position.z-start.z)<.01)
+    for(let j=0;j<hz;j++)game.update(1/hz,{forward:1,lookX:155/hz})
+    assert.ok(turn(s.yaw,Math.PI/2+.62)<.06,'fine steering between key directions')
+  }
+})
+
+test('all four player vehicles roll by tire circumference, reverse and stop', async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-tires',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const g=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles:[]},{x:0,z:0,yaw:0})
+  const tires=g.carRoot.getObjectsByProperty('name','Rolling tire')
+  assert.equal(tires.length,4)
+  for(const model of ['sport','trail','pickup','electric']){
+    g.reset()
+    g.setVehicle(model)
+    for(const forward of [1,-1]){
+      const start=g.state.position.z
+      const rolls=tires.map(tire=>tire.rotation.x)
+      for(let i=0;i<55;i++)g.update(1/60,{forward})
+      const dz=g.state.position.z-start
+      assert.ok(dz*forward<-1)
+      tires.forEach((tire,i)=>{
+        const r=tire.parent.position.y
+        assert.ok(Math.abs((tire.rotation.x-rolls[i])*r-dz)<.0001)
+      })
+      for(let i=0;i<60;i++)g.update(1/60,{brake:true})
+      const stopped=tires[0].rotation.x
+      g.update(.1,{brake:true})
+      assert.equal(tires[0].rotation.x,stopped)
+    }
+  }
+})

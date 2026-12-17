@@ -154,7 +154,7 @@ async function boot() {
     campus.lamps.emissiveIntensity=i===2?2.2:.1
   },quality,points,labels.toggle,run,grid,world.heightAt)
   traffic.onIncident(ui.incident)
-  const damage=destruction(world,city.lamps,city.details,ui.cargo.drop)
+  const damage=destruction(world,city.lamps,ui.cargo.drop)
   world.strike=damage.strike
   effects.group.add(ui.cargo.group,damage.group)
   let shock=0
@@ -176,7 +176,7 @@ async function boot() {
     if(!ui.paused()){
       // Limit each relative displacement to ~1.4 m. Fast crossings still
       // resolve even if the browser drops a frame or a tab resumes.
-      const input=ui.input()
+      const input=ui.input(dt)
       const count=game.state.mode==='drone'?1:Math.max(1,Math.ceil(dt*Math.max(30,(game.state.speed+35)/1.14)))
       input.lookX/=count;input.lookY/=count;input.zoom/=count
       let impact=0,nx=0,nz=0
@@ -186,6 +186,7 @@ async function boot() {
           impact=game.state.impact
           nx=game.state.impactX;nz=game.state.impactZ
         }
+        if(game.state.interior)continue
         street.update(dt/count)
         const train=central?rail.update(dt/count,game.state):undefined
         const vehicle=traffic.update(dt/count,game.state,i===count-1)
@@ -194,29 +195,41 @@ async function boot() {
           if(hit.strength>impact){impact=hit.strength;nx=hit.nx;nz=hit.nz}
         }
       }
-      if(impact>2.4){
-        shock=Math.min(1,impact/20)
-        ui.crash(impact)
-        effects.strike(impact,nx,nz)
+      if(game.state.interior){
+        const {interior,position}=game.state
+        interior.update?.(dt,position.x,position.z)
+        if(impact>2.4)ui.crash(impact)
+        if(now-hudUpdate>40){hudUpdate=now;ui.refresh(now)}
+      }else{
+        if(impact>2.4){
+          shock=Math.min(1,impact/20)
+          ui.crash(impact)
+          effects.strike(impact,nx,nz)
+        }
+        if(shock>.002&&shake){
+          camera.rotation.z+=shock*.028*Math.sin(now*.044)
+          camera.position.y+=shock*.145*Math.sin(now*.067)
+          shock*=Math.exp(-8*dt)
+        }
+        if(sidewalk.visible)walkers?.update(dt)
+        effects.update(dt)
+        damage.update(dt,game.state)
+        run.tick(dt)
+        ui.mission.update(dt)
+        ui.cargo.update(dt)
+        light.update(camera)
+        if(now-hudUpdate>40) {
+          hudUpdate=now
+          ui.refresh(now)
+          if(!grid.active)labels.update(game.state.position,map.selected(),game.state.mode==='drone')
+          document.getElementById('labels')!.style.visibility=grid.active?'hidden':''
+        }
       }
-      if(shock>.002&&shake){
-        camera.rotation.z+=shock*.028*Math.sin(now*.044)
-        camera.position.y+=shock*.145*Math.sin(now*.067)
-        shock*=Math.exp(-8*dt)
-      }
-      if(sidewalk.visible)walkers?.update(dt)
-      effects.update(dt)
-      damage.update(dt)
-      run.tick(dt)
-      ui.mission.update(dt)
-      ui.cargo.update(dt)
-      light.update(camera)
-      if(now-hudUpdate>40) {
-        hudUpdate=now
-        ui.refresh(now)
-        if(!grid.active)labels.update(game.state.position,map.selected(),game.state.mode==='drone')
-        document.getElementById('labels')!.style.visibility=grid.active?'hidden':''
-      }
+    }
+    if(game.state.interior){
+      document.getElementById('labels')!.style.visibility='hidden'
+      renderer.render(game.state.interior.scene,camera)
+      return
     }
     // Shadows follow a snapped light volume. Keep the shadow transform and
     // texture together when the camera crosses a cell or the car teleports.

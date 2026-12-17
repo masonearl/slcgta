@@ -21,7 +21,7 @@
       <div id="hud">
         <canvas id="labels" aria-hidden="true"></canvas>
         <header>
-          <button id="openCity" aria-haspopup="dialog" aria-keyshortcuts="M" title="Map and fast travel (M)" aria-label="Open Salt Lake City map">
+          <button id="openCity" aria-haspopup="dialog" aria-keyshortcuts="M Meta+F Control+F" title="Map (M) · Find a place (⌘F / Ctrl+F)" aria-label="Open Salt Lake City map">
             <img src="/mark.svg?v=3" width="54" height="34" alt="" draggable="false">
             <span>Salt Lake City</span><kbd aria-hidden="true">M</kbd>
           </button>
@@ -33,6 +33,7 @@
             <button id="openMenu" title="Menu and controls (Esc)" aria-label="Menu and controls"><i data-lucide="menu"></i></button>
           </nav>
         </header>
+        <button id="visit" hidden></button>
         <button id="shopPrompt" hidden></button>
         <button id="doors" hidden><kbd id="doorKey">E</kbd> <span id="doorLabel">Delta Center · Game night</span></button>
         <div id="surveyRibbon" hidden></div>
@@ -91,6 +92,8 @@
         <h3>Controls</h3>
         <div class="guide">
           <div><span>Move</span><kbd>W A S D</kbd></div>
+          <div><span>Turn on foot</span><kbd>← / →</kbd></div>
+          <div><span>Brake / reverse</span><kbd>S</kbd></div>
           <div><span>Look around</span><kbd>Drag</kbd></div>
           <div><span>Enter / exit</span><kbd>F</kbd></div>
           <div><span>Handbrake / jump</span><kbd>Space</kbd></div>
@@ -103,11 +106,12 @@
           <div><span>Headlights</span><kbd>L</kbd></div>
           <div><span>Horn</span><kbd>H</kbd></div>
           <div><span>Map</span><kbd>M</kbd></div>
+          <div><span>Find a place</span><kbd>⌘F / Ctrl+F</kbd></div>
           <div><span>Respawn</span><kbd>R</kbd></div>
           <div><span>Hide interface</span><kbd>P</kbd></div>
           <div><span>Sound</span><kbd>N</kbd></div>
           <div>Capitol Sprint <kbd>J</kbd></div><div>City grid <kbd>G</kbd></div>
-          <div>Arena doors <kbd>E</kbd></div><div>Change seat <kbd>C</kbd></div>
+          <div>Doors / garage <kbd>E</kbd></div><div>Change seat <kbd>C</kbd></div>
         </div>
         <details class="controllers"><summary>Xbox &amp; PS5 controls</summary>
           <p>Pair or plug in a controller, then press a button.</p>
@@ -137,7 +141,8 @@
           <canvas id="atlas" width="1500" height="1200" aria-label="City map. Select a spot to set your waypoint."></canvas>
           </div>
         <section>
-          <input id="find" type="search" placeholder="Find a place or address" aria-label="Find a place or address"/>
+          <input id="find" type="search" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" aria-keyshortcuts="Meta+F Control+F" aria-describedby="searchHelp" placeholder="Find a place or address" aria-label="Find a place or address"/>
+          <p id="searchHelp" hidden>↑ ↓ Choose a place · Enter to navigate</p>
           <select id="filter" aria-label="Place category"><option value="">Fast travel &amp; all places</option><option>Saved</option><option>City Creek</option><option>TRAX</option><option>Dining</option><option>Cafés</option><option>Bars</option><option>Shops</option><option>Buildings</option><option>Landmarks</option><option>Parks</option><option>Hotels</option></select>
           <div class="results-heading"><h3 id="resultTitle">Fast travel</h3><button id="quick" hidden>Fast travel</button></div>
           <div id="areas" aria-label="Other areas"></div>
@@ -146,7 +151,7 @@
             <input hidden type="file" id="savedFile" accept=".csv,.json,.geojson" multiple/>
             <p id="importMessage" role="status">Takeout CSV or GeoJSON. Public places in this area only. Saved in this browser.</p>
           </div>
-          <div id="matches" hidden></div>
+          <div id="matches" role="listbox" aria-label="Matching places" hidden></div>
           <div id="stops"></div>
           <div class="route-buttons"><button id="savePlace" hidden>Save</button><button id="showMenu" hidden>Menu</button></div>
           <p id="pinText">Select a spot on the map to set a waypoint.</p>

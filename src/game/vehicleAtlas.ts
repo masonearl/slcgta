@@ -89,11 +89,10 @@ export function trimMaterial() {
     c.rotate(Math.PI * 2 / 37)
   }
   disk('#2b3035', 74)
-  c.fillStyle = '#a72b21'
-  c.beginPath()
-  c.roundRect(-146, -49, 59, 103, 16)
-  c.fill()
-  rect('#e75738', -143, -41, 9, 81)
+  // A balancing mark moves with the rim. A static brake caliper baked
+  // into this rotating texture would orbit with the spokes.
+  rect('#ecdcb3', -27, -176, 54, 8)
+  rect('#d9c393', -27, -189, 22, 6)
   for (let i = 0; i < 5; i++) {
     for (const s of [-1, 1]) {
       line('#3d4249', 21, [s * 15, -21], [s * 18, -82], [s * 44, -155])

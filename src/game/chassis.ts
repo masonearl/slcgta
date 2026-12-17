@@ -22,9 +22,9 @@ function rubber(p: Parts, mat: T.Material) {
 export function wheelAssembly() {
   const tire = material(0x18191d, .822)
   const black = material(0x191a1d, .352, .38)
-  const spoke = material(0x85848a, .24, .81)
+  const spoke = material(0xc7c9ce, .32, .53)
   const rotor = material(0x656368, .47, .56)
-  const rim = material(0xc6c7cd, .23, .88)
+  const rim = material(0xe4e6e7, .23, .64)
   const p = new Parts()
   const disc = (mat: T.Material, r: number, depth: number, x: number) =>
     p.add(new T.CylinderGeometry(r, r, depth, 40).rotateZ(Math.PI / 2), mat, x)
@@ -44,7 +44,9 @@ export function wheelAssembly() {
     p.add(new T.CircleGeometry(.0063, 5).rotateY(Math.PI / 2), black, .099, r * Math.cos(a), r * Math.sin(a))
   }
   for (let i = 0; i < 10; i++) {
-    const angle = Math.PI * i / 5
+    // Pair spokes into five split arms. A single polished rim marker,
+    // sidewall lettering bars and tread give the eye a full-turn reference.
+    const angle = Math.floor(i/2)*Math.PI*2/5 + (i%2 ? .187 : -.187)
     p.add(new T.BoxGeometry(.029, .22, .031).rotateZ(-.05).rotateX(.078).translate(.149, .151, 0).rotateX(angle), spoke)
     p.add(new T.BoxGeometry(.007, .22, .007).rotateZ(-.05).translate(.163, .151, 0).rotateX(angle), rim)
     p.add(new T.BoxGeometry(.024, .15, .015).rotateX(-.31).translate(.148, .185, -.026).rotateX(angle), black)
@@ -52,6 +54,16 @@ export function wheelAssembly() {
       p.add(new T.CylinderGeometry(.009, .009, .014, 6).rotateZ(Math.PI / 2), rim,
         .172, .043 * Math.cos(angle), .043 * Math.sin(angle))
     }
+  }
+  p.box(rim,.012,.016,.085,.154,.261,0)
+  for(let i=0;i<7;i++){
+    const a=(i-3)*.066
+    p.add(new T.BoxGeometry(.005,.019,i===3?.007:.014).translate(.146,.294,0).rotateX(a),spoke)
+  }
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18
+    for(const side of [-1,1])
+      p.add(new T.BoxGeometry(.117,.003,.011).rotateY(side*.32).translate(.056*side,.347,0).rotateX(a),black)
   }
   disc(black, .066, .03, .15)
   disc(rim, .028, .009, .167)
@@ -68,6 +80,7 @@ export function wheelHubs() {
   for (const z of [-axle, axle]) for (const s of [-1, 1]) {
     const hub = new T.Group()
     const rolling = wheel.clone()
+    rolling.name = 'Rolling tire'
     const brake = new T.Mesh(pad, caliper)
     brake.position.set(.113, .021, .178)
     hub.scale.x = s

@@ -108,12 +108,19 @@ export function buttress(f:Elevation,u:number,height:number,width:number,phase:n
     f.block(u,y-.193,width+.163,.123,.692,lip,.409,1,relief)
   }
   // Earth at the pedestal, moon below the middle string course and
-  // a serrated sun below the upper one. The phase is decorative.
+  // a rayed sun below the upper one. Vary the illuminated side of the moon.
   f.disk(u,1.818,.445,.445,.691,lip,false,1,relief)
   f.oval(u,1.818,0,0,.425,.864,.697,pale,false,1,relief)
   f.block(u,14.09,width+.04,1.307,.631,pale,.444)
   f.disk(u,14.69,.411,.411,.654,lip,false,1,relief)
-  f.disk(u,14.69,.061+.325*Math.abs(Math.cos(phase)),.39,.67,stone,false,1,relief)
+  // Project a lit hemisphere, so waxing and waning moons have opposing
+  // crescents instead of a scaled ellipse. The sequence is approximate.
+  const limb=(i:number,k:number)=>{const a=pi*(i/16-.5)
+    return f.at(u+.393*Math.cos(a)*k,14.69+.393*Math.sin(a),.677)}
+  const side=Math.sin(phase)>=0?1:-1
+  const dark=side*Math.cos(phase)
+  for(let i=0;i<16;i++)relief.face([limb(i,side),limb(i+1,side),limb(i+1,dark),limb(i,dark)],pale)
+  f.oval(u,14.69,.409,.409,.034,.69,.657,stone,false,1,relief)
   f.block(u,26.36,width+.053,1.35,.642,pale,.425)
   star(f,u,27,.539,.667,24)
   f.disk(u,27,.307,.307,.886,pale,false,1,relief)

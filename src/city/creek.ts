@@ -79,7 +79,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     if(count>=128) return
     const col=count%4,row=Math.floor(count/4),k=4*count
     const text=name.toUpperCase()
-    ctx.fillStyle='#282828';ctx.fillRect(512*col,64*row,512,64)
+    ctx.fillStyle=name.startsWith('C I T Y')?'#796347':'#282828';ctx.fillRect(512*col,64*row,512,64)
     ctx.fillStyle='#fff2d5'
     ctx.font='600 40px Arial, sans-serif'
     ctx.fillText(text,col*512+256,row*64+34,467)
@@ -168,7 +168,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       block(stone,0xcac1b2,x,y+3.1,z,.65,6.25,.65)
     }
   }
-  // Slender ribs support two arched glass gallerias and a narrower skybridge.
+  // Slender ribs support the two arched glass gallerias.
   function canopy(x0:number,z0:number,x1:number,z1:number,radius:number,sill:number,rise:number,spacing:number) {
     const steps=Math.ceil((x1-x0)/spacing)
     const midX=(x0+x1)*.5,midZ=(z0+z1)*.5
@@ -202,15 +202,41 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   }
   canopy(-338,1024,-269,1034,8.56,11.7,3.35,5.2)
   canopy(-217,1034,-146,1040,8.55,11.7,3.35,5.2)
-  canopy(-270.3,center,-215.1,center,3.61,10.65,1.24,3.25)
-  for(const s of [-1,1]) {
-    const y=bridge(-243)
-    block(clear,0xb5dae4,-242.7,y+2.58,center+s*3.64,55.15,3.22,.035)
-    for(let i=0;i<9;i++) {
-      const x=-270+i*6.1,z=center+s*3.75
-      beam(steel,0x737e81,[x,z],[x+6.1,z],y+(i%2?4.28:0),y+(i%2?0:4.28),.125,.14)
+  // The gallery vaults stop before the Main Street crossing. The bridge
+  // itself has straight curtain walls and a raised projecting glass lantern.
+  const deck=bridge(-243),mid=-242.7
+  const frame=0x4d443d, brass=0x946f47
+  for(let i=0;i<30;i++){
+    const x=mid+(i-14.5)*1.84
+    const high=i>=12&&i<18
+    const top=deck+(high?5.37:4.07)
+    const radius=high?4.14:3.71
+    block(clear,high?0x4798bb:0x91abbb,x,top,center,1.84,.071,2*radius)
+    block(steel,frame,x-.92,top,center,.098,.19,2*radius)
+    block(stone,i%2?0xbd9d7e:0xb8946f,x,deck-.414,center,1.83,.085,7.49)
+    if(i%2===0)block(glow,0xffdda2,x,top-.098,center,1.06,.079,3.23)
+    if(i===12||i===17){
+      const end=x+(i===12?-.92:.92)
+      block(clear,0x539cb6,end,deck+4.72,center,.073,1.3,8.23)
+      block(steel,frame,end,top,center,.15,.2,8.4)
     }
-    label('City Creek Center',-243,y-.37,center+s*3.93,s===1?0:Math.PI,10,.86)
+    for(const side of [-1,1]){
+      const z=center+radius*side,height=top-deck
+      block(clear,high?0x5196ae:0x7aabb8,x,deck+.5*height,z,1.815,height,.053)
+      block(steel,frame,x-.9,deck+.5*height,z+.029*side,.064,height,.106)
+      block(steel,brass,x,top-.081,z,1.84,.17,.176)
+      for(const y of [1.36,3.49])block(steel,frame,x,deck+y,z,1.84,.043,.09)
+      if(high){
+        block(clear,0x4a92aa,x-.83,deck+2.66,z-side*.52,.097,5.21,1.11)
+        block(steel,brass,x-.83,deck+2.7,z-side*.89,.087,5.4,.087)
+      }
+    }
+  }
+  for(const s of [-1,1]){
+    block(steel,0x7d684d,mid,deck-.32,center+s*3.78,55.23,.71,.2)
+    block(glow,0xffd498,mid,deck-.012,center+s*3.89,55.23,.034,.032)
+    for(const side of [-1,1])block(steel,frame,mid+side*5.53,deck+2.67,center+s*3.94,.13,5.43,.56)
+    label('C I T Y   C R E E K',mid,deck-.33,center+s*3.91,s===1?0:Math.PI,12.24,.65)
   }
 
   // Each run follows a real street or galleria frontage. OSM shop nodes

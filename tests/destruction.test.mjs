@@ -28,7 +28,7 @@ test('traffic props, trees and buildings share visual and physical breakage',asy
   assert.equal(boxes.length,4)
   const world={heightAt:ground,bounds,obstacles:boxes}
   const drops=[]
-  const fx=destruction(world,lamps,[],(...p)=>{
+  const fx=destruction(world,lamps,(...p)=>{
     drops.push(p)
     game.pushOut(new T.Vector3(p[0],0,p[1]),new T.Vector3(),.50)
   })
@@ -82,17 +82,49 @@ test('traffic props, trees and buildings share visual and physical breakage',asy
   const other=pos.array.slice(right.first*3,right.end*3)
   assert.equal(fx.strike(a,7,15,0,0,-1),0)
   assert.equal(fx.strike(a,15,15,0,0,-1),0)
-  assert.ok(fx.strike(a,15,15,0,0,-1)>0)
+  assert.equal(fx.strike(a,15,15,0,0,-1),0,'minor strikes cannot grind down a house')
+  const rest=pos.array.slice(left.first*3,left.end*3)
+  assert.ok(fx.strike(a,39,15,0,0,-1)>0)
   assert.equal(drops.length,3)
-  fx.update(1)
-  assert.ok(a.removed&&!b.removed)
-  for(let i=left.first;i<left.end;i++)assert.ok(pos.getY(i)<0)
+  assert.ok(!a.removed&&!b.removed)
+  const walls=collisionGrid([a],bounds)
+  const free=(x,z,r=.95)=>{
+    const p=new T.Vector3(x,0,z)
+    walls.pushOut(p,new T.Vector3(),r)
+    return p.x===x&&p.z===z
+  }
+  assert.ok(free(15,.1)&&free(15,6))
+  assert.ok(!free(11,.1)&&!free(15,11.9),'remaining walls stay solid')
+  assert.ok(fx.strike(a,31,15,12,0,1)>0)
+  assert.ok(free(15,11.9))
+  assert.deepEqual(pos.array.slice((left.first+16)*3,left.end*3),rest.slice(48),'roof remains up')
   assert.deepEqual(pos.array.slice(right.first*3,right.end*3),other)
+  fx.update(7)
+  assert.ok(fx.group.getObjectByName('Repair crew').visible)
+  fx.update(22,{carPosition:new T.Vector3(15,0,6),mode:'drive'})
+  assert.ok(free(15,11.9),'wait for occupied houses')
+  fx.update(.1,{carPosition:new T.Vector3(15,0,22),mode:'drive'})
+  assert.ok(!free(15,11.9)&&!free(15,.1))
+  assert.deepEqual(pos.array.slice(left.first*3,left.end*3),rest)
+  assert.equal(fx.group.getObjectByName('Repair crew'),undefined)
+  // Run both bumpers through a house at speed. Only the two contacted
+  // edges should open, and the crew must not wall the driver in.
+  const street={heightAt:ground,obstacles:[a],strike:fx.strike}
+  const coupe=createGame(new T.Scene(),new T.PerspectiveCamera(),street,{x:14,z:-10,yaw:Math.PI})
+  coupe.state.carVelocity.z=42
+  for(let i=0;i<108;i++)coupe.update(1/120)
+  assert.ok(coupe.state.position.z>15,'coupe exited the far side')
+  assert.ok(free(14,.1)&&free(14,11.9))
+  assert.ok(!free(11,0)&&!free(17,11.9))
+  assert.ok(coupe.state.speed<32,'each wall absorbs momentum')
+  assert.equal(walls.cameraDistance(new T.Vector3(14,1,6),0,1,8,1.8),8)
+  fx.update(25,coupe.state)
+  assert.equal(a.walls,undefined)
   const landmark=city.obstacles.find(o=>o.target?.members?.length>=2)
-  assert.ok(fx.strike(landmark,50,0,0,0,1)>0)
+  assert.equal(fx.strike(landmark,70,0,0,0,1),0)
   fx.update(3)
-  assert.equal(landmark.target.object.visible,false)
-  assert.ok(landmark.target.members.every(m=>m.removed))
+  assert.ok(landmark.target.object.visible)
+  assert.ok(landmark.target.members.every(m=>!m.removed))
 })
 
 test('swapping cars keeps the driver, paint, location and working wheel geometry',async t=>{

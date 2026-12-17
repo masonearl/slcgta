@@ -2,7 +2,7 @@
 
 [East approach](https://slcgta.dev/?view=templeeast) · [West approach](https://slcgta.dev/?view=templewest) · [North side](https://slcgta.dev/?view=templenorth) · [South side](https://slcgta.dev/?view=templesouth) · [Southeast stairs](https://slcgta.dev/?view=templedoor)
 
-This is a procedural exterior model for the central district. The 2026 visual references show the renovated exterior with the main towers exposed. The game does not depict temporary construction activity, the adjoining new pavilions, interior rooms or an operational entrance. Paths and paving immediately around the Temple are approximate.
+This is a procedural exterior model for the central district. The 2026 visual references show the renovated exterior with the main towers exposed. Temporary construction activity, the adjoining new pavilions and the real interior are omitted. The [Star Vault](https://slcgta.dev/?view=stars) is an original fantasy puzzle in a separate scene. Paths and paving immediately around the Temple are approximate.
 
 ## Sources checked December 16, 2026
 
@@ -17,6 +17,8 @@ The code uses original geometry, lettering and generated texture noise. Referenc
 ## How it fits the game
 
 The [building loader](../buildings.ts) replaces the generic shape once, retains the original polygon for contact and registers the complete model as one object. [The model](index.ts) uses a shared material for two meshes. The renderer hides window tracery, small stone reliefs and roof seams beyond 258 m. [The surface shader](fabric.ts) uses local coordinates and deterministic noise. [The windows](windows.ts) and [towers](towers.ts) use the same coordinate frame.
+
+The December 16 detail pass adds staggered joints on the standing-seam copper roof, carved moon phases with approximate ordering, and a second railing with collars and turned posts. Car impacts cannot remove the Temple or its collision footprint.
 
 The ground contact at each flight comes from the local elevation grid. Both the treads and the walking height use that value and a common threshold. The west doorway is set farther back than the east one. Downhill entry from the side cannot jump to a landing more than 47 cm above the previous foot height.
 

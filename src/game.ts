@@ -28,6 +28,15 @@ export interface World {
   bounds?: Obstacle
 }
 
+export type Interior = {
+  name:string
+  scene:T.Scene
+  floor:World['heightAt']
+  obstacles:Obstacle[]
+  bounds:Obstacle
+  start:Spawn
+  update?:(dt:number,x:number,z:number)=>void
+}
 export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number; onFoot?: { x: number; z: number; yaw: number } }
 export type Mode = 'drive' | 'walk' | 'drone'
 
@@ -41,10 +50,12 @@ const dampAngle = (a: number, b: number, speed: number, dt: number) => a + damp(
  * from north (-Z). A Three.js object's Y rotation therefore uses -bearing.
  */
 export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: World, spawn: Spawn, onCharacter?:(model:T.Group,clips:T.AnimationClip[])=>void) {
-  const ground = world.heightAt
-  const footGround = world.walkHeightAt ?? ground
+  let ground = world.heightAt
+  let footGround = world.walkHeightAt ?? ground
   const bounds = world.bounds ?? { minX: -2120, maxX: 5200, minZ: -1620, maxZ: 4200 }
-  const { pushOut, cameraDistance } = collisionGrid(world.obstacles, bounds)
+  const surface = collisionGrid(world.obstacles, bounds)
+  let {pushOut,cameraDistance}=surface
+  let exitPoint:Spawn|undefined
   const car = createCar(), avatar = createAvatar(car.body, onCharacter)
   const damage = crumple(car.body)
   scene.add(car.root, avatar.root)
@@ -52,6 +63,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   const driveVelocity = new T.Vector3(), walkVelocity = new T.Vector3(), flyVelocity = new T.Vector3()
   const state = {
     mode: 'drive' as Mode,
+    interior:undefined as Interior|undefined,
     position: new T.Vector3(),
     yaw: 0,
     speed: 0,
@@ -74,7 +86,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     impact: 0, impactX: 0, impactZ: 0,
   }
   let driveYaw = 0, footYaw = 0, spin = 0
-  let walkBasis = 0, walking = false
+  let walkBasis = 0, walking = false, stickHeading = 0, steady = 0
   let viewYaw = 0, orbit = 0, tilt = 0, zoom = 1
   let hero = 1, steer = 0, jumpHeld = false, manualLook = 0
   let airTime = 0, flight = 0, compression = 0, suspensionSpeed = 0
@@ -89,7 +101,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     state.cameraYaw = viewYaw
     state.speed = flying ? flyVelocity.length() : driving ? driveVelocity.length() : Math.hypot(walkVelocity.x, walkVelocity.z)
     state.reverse = driving && driveVelocity.x * Math.sin(driveYaw) - driveVelocity.z * Math.cos(driveYaw) < -.08
-    state.nearCar = state.mode === 'walk' && walker.distanceToSquared(vehicle) <= 3.85 ** 2
+    state.nearCar = state.mode === 'walk' && car.root.parent===avatar.root.parent && walker.distanceToSquared(vehicle) <= 3.85 ** 2
     state.steering = steer
     if (!driving) state.sliding=state.drifting=false
   }
@@ -191,7 +203,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const bumper=car.spec.length-car.spec.width
     for (const offset of [bumper, 0, -bumper]) {
       const vx = driveVelocity.x, vz = driveVelocity.z
-      const hit = pushOut(vehicle, driveVelocity, car.spec.width, fx * offset, fz * offset, .12, dt>0?world.strike:undefined)
+      const hit = pushOut(vehicle, driveVelocity, car.spec.width, fx * offset, fz * offset, .12, dt>0&&!state.interior?world.strike:undefined)
       if (hit > 1) {
         if (hit > state.impact) {
           const x = driveVelocity.x - vx, z = driveVelocity.z - vz
@@ -225,7 +237,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     walkVelocity.y -= gravity * dt
     walker.addScaledVector(walkVelocity, dt)
     const bumper=car.spec.length-car.spec.width-.07, clearance=car.spec.width+.311
-    for (const offset of [-bumper, 0, bumper]) {
+    if(car.root.parent===avatar.root.parent&&Math.abs(vehicle.y-walker.y)<2.4)for (const offset of [-bumper, 0, bumper]) {
       const dx = walker.x - vehicle.x - Math.sin(driveYaw) * offset
       const dz = walker.z - vehicle.z + Math.cos(driveYaw) * offset
       const d = Math.hypot(dx, dz)
@@ -290,6 +302,12 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const cy = Math.max(ground(cx, cz) + .37, intended)
       const y = lerp(cy, p.y + (driving ? 5.8 : 3.3), squeeze)
       camera.position.set(cx, y, cz)
+      if(state.interior){
+        const b=state.interior.bounds
+        camera.position.x=clamp(cx,b.minX+.75,b.maxX-.75)
+        camera.position.y=clamp(y,p.y+(driving?.43:1.37),p.y+3.21)
+        camera.position.z=clamp(cz,b.minZ+.75,b.maxZ-.75)
+      }
       const focus = driving ? lerp(1.82, 2.159, hero) : 1.13
       // Continue tilting above eye level even after the boom reaches the ground.
       const lookHeight = lerp(intended, y, squeeze)
@@ -322,10 +340,18 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       const divisor = Math.max(1, Math.hypot(forward, right))
       forward /= divisor
       right /= divisor
-      // Freeze the movement frame for a held stick or key. Feeding the chase
-      // camera back into lateral input would steer the player in circles.
-      if (!walking) walkBasis = viewYaw
-      else walkBasis += dx * scale
+      // A new direction is relative to what is on screen, even if the
+      // stick never crosses neutral. Hold that bearing as the camera
+      // catches up so a sustained strafe cannot turn into a circle.
+      const heading = Math.atan2(right, forward)
+      if (!walking || Math.abs(angleDelta(stickHeading, heading)) > .035) {
+        walkBasis = viewYaw
+        stickHeading = heading
+        steady = 0
+      } else {
+        walkBasis += dx * scale
+        steady += dt
+      }
       walking = !!(forward || right)
     }
     // Avoid tunneling and preserve grip across slow frames.
@@ -341,7 +367,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       if (driveVelocity.lengthSq() > .12 || dx || dy) hero = damp(hero, 0, dx || dy ? 11 : 2.8, dt)
       viewYaw = dampAngle(viewYaw, driveYaw + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
     } else if (state.mode === 'walk' && manualLook === 0) {
-      viewYaw = dampAngle(viewYaw, footYaw, 5.5, dt)
+      if (!walking || steady > .28) viewYaw = dampAngle(viewYaw, footYaw, 5.5, dt)
       if (walking) tilt = damp(tilt, 0, 3.4, dt)
     }
     syncState()
@@ -363,7 +389,43 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     placeCamera()
   }
 
+  // Interiors use the same car, wear, avatar and controls. Keep their
+  // collision layers separate from coincident roads, buildings and trains.
+  function changeInterior(room?:Interior){
+    if(state.mode==='drone'||state.airborne&&room||!!room===!!state.interior)return
+    const driving=state.mode==='drive'
+    if(room)exitPoint={x:state.position.x,z:state.position.z,yaw:state.yaw+Math.PI}
+    const destination=room?.start??exitPoint!
+    state.interior=room
+    const layer=room?collisionGrid(room.obstacles,room.bounds):surface
+    pushOut=layer.pushOut
+    cameraDistance=layer.cameraDistance
+    ground=room?.floor??world.heightAt
+    footGround=room?.floor??world.walkHeightAt??ground
+    const parent=room?.scene??scene
+    parent.add(avatar.root)
+    if(driving)parent.add(car.root)
+    const {x,z,yaw}=destination
+    driveVelocity.set(0,0,0)
+    walkVelocity.set(0,0,0)
+    spin=steer=flight=airTime=compression=suspensionSpeed=0
+    state.airborne=state.drifting=state.sliding=false
+    if(driving){
+      driveYaw=yaw
+      vehicle.set(x,ground(x,z),z)
+      drive(0,0,0,false)
+    }else{
+      footYaw=yaw
+      walker.set(x,footGround(x,z,room?ground(x,z):Infinity),z)
+      moveFeet(0,0,0,false,false)
+    }
+    recenter(undefined,room?.start.cameraTilt)
+  }
   function reset(location?: Spawn) {
+    if(state.interior){
+      if(car.root.parent===state.interior.scene)state.mode='drive'
+      changeInterior()
+    }
     damage.repair()
     airTime = flight = compression = suspensionSpeed = 0
     state.airborne = false
@@ -432,6 +494,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function toggleDrone() {
+    if(state.interior)return
     if (state.mode === 'drone') {
       walking = false
       state.mode = returnMode
@@ -460,6 +523,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   function flyTo(x: number, y: number, z: number, yaw: number, pitch: number) {
+    if(state.interior)reset()
     if (state.mode !== 'drone') toggleDrone()
     drone.set(x, y, z)
     flyVelocity.set(0, 0, 0)
@@ -491,5 +555,5 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   }
 
   reset()
-  return { state, update, damage, pushOut, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setVehicle, setColor, toggleLights, driverReady: avatar.ready, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
+  return { state, update, damage, pushOut:surface.pushOut, changeInterior, reset, recenter, interact, toggleDrone, flyTo, applyImpact, setVehicle, setColor, toggleLights, driverReady: avatar.ready, avatarRoot: avatar.root, carRoot: car.root, carPaint: car.paint }
 }

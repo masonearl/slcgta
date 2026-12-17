@@ -346,7 +346,15 @@ export function cityCreekEast(ground:GroundHeight){
       const f=front('4247053684',0,-1,6.63)
       for(const u of [0,6.63])f.band(u-.19,u+.19,-1.13,3.37,.37,granite)
       f.band(-.32,6.95,3.27,4.35,.41,metal)
-      f.sign('P    CITY CREEK',3.3,3.81,6.42,.8,.43,'#1e4552')
+      f.panel(0,6.63,-.42,3.27,.15,0x111b23)
+      for(const u of [.28,6.35]){
+        f.band(u-.117,u+.117,-.27,1.42,.67,0xeab447)
+        f.panel(u-.122,u+.122,.9,1.09,.68,0x231f23)
+      }
+      f.band(-.32,6.95,4.35,4.61,1.67,metal)
+      f.sign('P    CITY CREEK EAST',3.3,3.81,6.42,.8,.43,'#1e4552')
+      f.sign('↓   ENTER',4.78,2.84,2.24,.52,.33,'#15704c')
+      f.sign('EXIT',1.64,2.84,1.89,.52,.33,'#8e3228')
     }
     const group=walls.build(dusk)
     group.name='City Creek East · Main Street to State Street'

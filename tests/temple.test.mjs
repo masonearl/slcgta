@@ -35,6 +35,28 @@ test('Salt Lake Temple replaces the original polygon and retains four usable sta
   const camera=new T.PerspectiveCamera(58,16/9,.12,50000)
   const game=createGame(new T.Scene(),camera,{heightAt,walkHeightAt,obstacles:[temple]},{x:0,z:0,yaw:0})
   const base=monument.position.y
+  await t.test('high-speed impacts cannot remove or sink the Temple',async()=>{
+    const {destruction}=await server.ssrLoadModule('/src/game/destruction.ts')
+    const world={heightAt,walkHeightAt,obstacles:[temple]}
+    const damage=destruction(world,new T.Group(),()=>assert.fail('no salvage from a landmark'))
+    world.strike=damage.strike
+    const driver=createGame(new T.Scene(),new T.PerspectiveCamera(),world,{x:-266,z:777,yaw:-Math.PI/2})
+    for(const speed of [42,64,80]){
+      driver.reset()
+      driver.state.carVelocity.x=-speed
+      let impact=0
+      for(let j=0;j<105;j++){
+        driver.update(1/150)
+        impact=Math.max(impact,driver.state.impact)
+        damage.update(1/150,driver.state)
+      }
+      assert.ok(impact>32)
+      assert.ok(driver.state.position.x>temple.maxX)
+      assert.equal(monument.position.y,base)
+      assert.equal(monument.scale.y,1)
+      assert.ok(monument.visible&&!temple.removed&&!temple.walls)
+    }
+  })
   await t.test('six separately profiled tower tops, two cullable meshes and no invalid vertices',()=>{
     let count=0
     const pin=new Map()

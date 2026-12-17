@@ -47,7 +47,7 @@ function nave(shell:Fabric,relief:Fabric){
     const f=new Elevation(shell,relief,0,side*depth/2,0,side)
     f.block(0,28.042,width,parapet-28.042,0,stone,-.59,0)
     const pitch=(width-.721)/8
-    for(let i=0;i<9;i++)buttress(f,(i-4)*pitch,30.467,1.038,i*.327+side*.614)
+    for(let i=0;i<9;i++)buttress(f,(i-4)*pitch,30.467,1.038,(side===1?i:17-i)*Math.PI/4)
     for(const v of [3.16,15.56,27.98]){
       f.block(0,v-.201,width,.244,.187,pale)
       f.block(0,v-.37,width,.146,.129,lip)
@@ -84,6 +84,14 @@ function nave(shell:Fabric,relief:Fabric){
     for(let i=-33;i<=33;i++){
       const x=i*.566
       relief.shaft(points(x,true),points(x,false),.046,seam,4,.046,finish.copper)
+    }
+    for(let i=-32;i<33;i++){
+      // Offset transverse copper joints on adjoining strips.
+      for(let k=0;k<3;k++){
+        const t=(k+.27+(i%2===0?.41:0))/3
+        const z=(13.63-12.952*t)*side,y=28.092+2.439*t
+        relief.stage((i+.5)*.566,z,y+.002,y+.023,.565,.04,0x844632,finish.copper)
+      }
     }
     for(let i=0;i<5;i++){
       const y=28.08+2.442*i/5,z=(13.63-12.952*i/5)*side
@@ -123,10 +131,17 @@ export function templeSpires(heightAt:GroundHeight,dusk={value:0}) {
     }
     for(const sign of [-1,1]){
       const r=z+sign*1.544
+      // Turned lower guard posts, collars and a continuous lower return.
+      const bottomX=end*(bottom-.057),topX=end*(landing+apron+.014)
+      relief.shaft([bottomX,foot+rise+.45,r],[topX,threshold+.51,r],.027,lead,6)
       for(let j=0;j<4;j++){
         const i=j*5
         const h=foot+rise*(i+1)
-        relief.stage(end*(bottom-tread*(i+.5)),r,h-.107,h+1,.062,.062,lead,1,8)
+        const x=end*(bottom-tread*(i+.5))
+        relief.stage(x,r,h-.107,h+1,.062,.062,lead,1,8)
+        relief.stage(x,r,h,h+.118,.143,.143,lead,1,8)
+        relief.stage(x,r,h+.79,h+.862,.098,.098,lip,1,8)
+        if(j===0)relief.sphere(x,h+1.025,r,.083,lead,1,8)
       }
       shell.shaft([end*(bottom-.057),foot+rise+.98,r],[end*(landing+apron+.014),threshold+1.04,r],.044,lead,6)
     }

@@ -25,7 +25,7 @@ export function dining(game:ReturnType<typeof createGame>,points:Destination[],r
     const {position:p,mode}=game.state
     const inShop=central&&insideTulie(p.x,p.z)&&mode==='walk'
     let candidate:Destination|undefined
-    if(mode==='walk'){
+    if(mode==='walk'&&!game.state.interior){
       let best=19*19
       for(const venue of menus){
         const dist=(p.x-venue.x)**2+(p.z-venue.z)**2

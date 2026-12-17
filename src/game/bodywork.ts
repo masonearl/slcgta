@@ -77,12 +77,25 @@ class Panels {
   }
 }
 
-export function bodywork(style: number) {
+// One normalized axle for every style of moving car. Both tire faces
+// rotate around local X. The vehicle transform supplies the road slope.
+export function trafficAxle(){
+  const pair=new Panels()
+  for(const s of [-1,1])pair.wheel(s,1,0,1)
+  const mesh=pair.build(trimMaterial())
+  mesh.geometry.translate(0,-1,0)
+  return mesh
+}
+export const trafficSizes=[
+  {w:.917,wheelbase:1.345,r:.332},
+  {w:.949,wheelbase:1.393,r:.363},
+  {w:.994,wheelbase:1.585,r:.402},
+]
+
+export function bodywork(style: number, fixedWheels=true) {
   const utility = style === 1, pickup = style === 2
-  const w = pickup ? .994 : utility ? .949 : .917
+  const {w,wheelbase,r}=trafficSizes[style]
   const length = pickup ? 2.55 : utility ? 2.286 : 2.207
-  const wheelbase = pickup ? 1.585 : utility ? 1.393 : 1.345
-  const r = pickup ? .402 : utility ? .363 : .332
   const opening = r + .046
   const clearance = pickup ? .269 : utility ? .206 : .166
   const belt = pickup ? 1.18 : utility ? 1.053 : .914
@@ -156,7 +169,7 @@ export function bodywork(style: number) {
         arch.push([[s * width * .951, y, z], [s * width * .712, y, z]])
       }
       parts.grid(arch, dark)
-      parts.wheel(s, w * .993, axle, r)
+      if(fixedWheels)parts.wheel(s, w * .993, axle, r)
     }
   }
 

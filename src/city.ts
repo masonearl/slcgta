@@ -66,13 +66,12 @@ export async function createCity(photo:Promise<Ortho>) {
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
   const {land,heightAt,setAerial}=createTerrain(dem,map,streets,ranges,valley,shadows,ortho)
-  const {group:buildings,obstacles,dusk,details,temple} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
+  const {group:buildings,obstacles,dusk,temple} = createBuildings(map.buildings,heightAt,map.wallColors,map.partBases)
   if(central){
     const first=obstacles.length
     const arena=arenaStreet(heightAt,obstacles,dusk)
-    for(const b of obstacles.slice(first))b.target={kind:'building',detailed:true}
+    for(const b of obstacles.slice(first))b.target={kind:'building'}
     buildings.add(arena)
-    details.push(arena)
   }
   buildings.add(shopfronts(fronts.filter(([name,x,z])=>
     !(central&&x> -237&&x< -8&&z>1145&&z<1372)&&
@@ -135,6 +134,6 @@ export async function createCity(photo:Promise<Ortho>) {
     dusk.value=active?1:0
     lamps.setNight(active)
   }
-  return {group,land,buildings,details,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
+  return {group,land,buildings,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
     walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
 }

@@ -104,3 +104,38 @@ test('directional rail services call at each mapped stop and resolve a side impa
     }
   }finally{await server.close()}
 })
+
+test('traffic axle transforms roll by the distance traveled and stay still at the curb',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',cacheDir:'node_modules/.vite-axles',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createTraffic}=await server.ssrLoadModule('/src/game/traffic.ts')
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const scene=new T.Scene(),world={heightAt:()=>0,obstacles:[]}
+  const game=createGame(scene,new T.PerspectiveCamera(),world,{x:160,z:225,yaw:0})
+  const traffic=createTraffic(scene,world,[[[0,0],[0,450],[380,450],[380,0],[0,0]]],['Main Street'],[7])
+  const wheels=traffic.group.getObjectByName('Rolling traffic axles')
+  function snapshot(dt){
+    traffic.update(dt,game.state)
+    assert.equal(wheels.count,2*[0,2,4].reduce((n,k)=>n+traffic.group.children[k].count,0))
+    return Array.from({length:wheels.count},(_,i)=>{
+      const matrix=new T.Matrix4()
+      wheels.getMatrixAt(i,matrix)
+      return {p:new T.Vector3().setFromMatrixPosition(matrix),
+        up:new T.Vector3().setFromMatrixColumn(matrix,1),axis:new T.Vector3().setFromMatrixColumn(matrix,0)}
+    })
+  }
+  const a=snapshot(0),b=snapshot(.02)
+  let moving=0,stopped=0
+  for(const [i,tire] of a.entries()){
+    const next=b[i],distance=tire.p.distanceTo(next.p)
+    if(distance<.00001){
+      stopped++
+      assert.deepEqual(next.up,tire.up)
+    }else if(next.axis.equals(tire.axis)&&distance>.1){
+      moving++
+      const arc=tire.up.angleTo(next.up)*tire.up.length()
+      assert.ok(Math.abs(arc-distance)<.001)
+    }
+  }
+  assert.ok(moving>2&&stopped>2)
+})

@@ -1,3 +1,4 @@
+import {makeRoom,roomNames,type RoomId} from './city/interiors'
 import {models,type Model} from './game/garage'
 import {createMission} from './game/mission'
 import {createCargo} from './game/cargo'
@@ -160,7 +161,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   function reset(){
     run.cancel();grid.leave()
     game.reset()
-    resume();say(state.mode==='walk'?'On foot · car parked on Gallivan Ave':'Vehicle respawned')
+    resume();say(state.mode==='walk'?'Back on foot · car parked nearby':'Vehicle respawned')
   }
   function headlights(){
     const active=game.toggleLights()
@@ -221,7 +222,17 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   }
   button('overview').onclick=()=>{map.overview();renderMap()}
   map.install(renderMap)
-  const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()},saved.has)
+  const navigate=()=>{resume();say(map.waypoint()?.name||'Waypoint set')}
+  const search=searchPanel(points,()=>state.position,p=>{map.choose(p);renderMap()},saved.has,navigate)
+  function findPlace(){
+    if(photo)capture()
+    select('filter').value=''
+    if(!atlas.open)openMap()
+    else search()
+    const field=el<HTMLInputElement>('find')
+    field.focus()
+    field.select()
+  }
   button('savePlace').onclick=()=>{
     const p=map.selected()
     if(p){
@@ -247,7 +258,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     el('importMessage').textContent=unique.size+' public matches in this area. '+(kept?'Saved on this browser.':'Session only.')+(failed?' Check file format and 10 MB limit.':'')
     search()
   }
-  button('navigate').onclick=()=>{resume();say(map.waypoint()?.name||'Waypoint set')}
+  button('navigate').onclick=navigate
   const toggleNames=()=>{
     const enabled=names()
     button('names').setAttribute('aria-pressed',String(enabled))
@@ -305,6 +316,8 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   for(const [key,spec] of Object.entries(models))vehicle.add(new Option(spec.name,key))
   const paints:Record<string,string>={Vermilion:'#ef411a',Graphite:'#34333a',Alpine:'#e8e9ec',Lagoon:'#1373a3',Honey:'#ebaa1a',Sage:'#92b6a1'}
   if(mission.completed)paints['Wasatch Violet']='#814ecf'
+  const starPaint='Starlight'
+  try{if(localStorage.getItem('slcgta.stars')==='1')paints[starPaint]='#63d5df'}catch{}
   let paint='Vermilion'
   try{
     const saved=JSON.parse(localStorage.getItem('slcgta.garage')??'{}')
@@ -338,9 +351,47 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   document.addEventListener('missioncomplete',()=>{
     if(!paints['Wasatch Violet'])addPaint('Wasatch Violet',paints['Wasatch Violet']='#814ecf')
   })
+  const rooms=new Map<RoomId,ReturnType<typeof makeRoom>>()
+  const visit=button('visit')
+  const unlock=()=>{
+    if(!paints[starPaint])addPaint(starPaint,paints[starPaint]='#63d5df')
+    try{localStorage.setItem('slcgta.stars','1')}catch{}
+    say('Star Vault complete · Starlight paint unlocked')
+  }
+  function doorway():RoomId|undefined{
+    if(!central||state.interior||state.mode==='drone'||state.airborne||grid.active)return
+    const {x,z}=state.position
+    if(state.mode==='drive'){
+      if(x>=-55&&x<=-20&&Math.abs(z-1038.18)<4.3)return 'parking'
+    }else{
+      if(x>=-233&&x<=-222&&z>=1208&&z<=1242)return 'eccles'
+      if(Math.abs(x+312)>=23&&Math.abs(x+312)<=33.6&&Math.abs(Math.abs(z-777.17)-6.966)<2.34)return 'stars'
+    }
+  }
+  function enter(){
+    if(state.interior){
+      if(state.interior===rooms.get('parking')&&state.mode==='walk'){
+        say('Return to your car to exit the garage')
+        return true
+      }
+      game.changeInterior()
+      say('Back outside')
+    }else{
+      const id=doorway()
+      if(!id)return false
+      if(!rooms.has(id))rooms.set(id,makeRoom(id,ground,unlock))
+      game.changeInterior(rooms.get(id))
+      say(id==='stars'?'Find the three floating crystals':roomNames[id])
+    }
+    previousRoad=-1
+    clear()
+    visit.hidden=true
+    return true
+  }
+  visit.onclick=enter
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
-    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>cargo.action()?undefined:food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
+    fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>enter()||cargo.action()?undefined:food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
     horn:()=>{if(!soundOn)toggleAudio()}
   },say)
   const commands:Record<string,()=>void>={
@@ -356,6 +407,12 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     KeyT:()=>time((currentTime+1)%times.length),KeyP:capture,Slash:openMenu
   }
   window.addEventListener('keydown',e=>{
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyF'&&!e.isComposing&&
+        !food.active&&!arena.paused&&!cargo.opened){
+      e.preventDefault()
+      if(!e.repeat)findPlace()
+      return
+    }
     if(e.ctrlKey||e.altKey||e.metaKey)return
     if(cargo.opened){if(e.code==='KeyI'&&!e.repeat)cargo.close();return}
     if(food.active)return
@@ -375,6 +432,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
     if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
+    if(e.code==='KeyE'&&!photo&&enter())return
     if(e.code==='KeyE'&&food.nearby&&!photo){food.open();return}
     if(e.code==='KeyE'&&arena.nearby()&&!photo){arena.open();return}
     if(e.code==='KeyH'&&!soundOn)toggleAudio()
@@ -427,12 +485,21 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     b.onclick=drone?null:use
     b.onpointerdown=drone?e=>{keys.add('down');b.setPointerCapture(e.pointerId)}:null
     b.onlostpointercapture=()=>keys.delete('down')
+    button('fly').hidden=!!state.interior
     button('fly').replaceChildren(createElement(drone?CarFront:Plane))
     button('boost').textContent=car?'Brake':drone?'Rise':'Jump'
     button('step').hidden=car
     button('step').textContent=drone?'Fast':'Run'
     const ps=padControl.dualSense
-    const hints=padControl.connected?
+    const indoor=!!state.interior
+    const garage=indoor&&state.interior===rooms.get('parking')
+    button('use').hidden=indoor&&!garage
+    const hints=indoor?
+      [[padControl.connected?(car?(ps?'R2/L2':'RT/LT'):'LS'):'WASD',car?'Drive':'Walk'],
+        ...(garage?[[padControl.connected?(ps?'△':'Y'):'F',car?'Exit car':'Enter car']]:[]),
+        ...(!garage||car?[[padControl.connected?'→':'E','Exit to street']]:[]),
+        [padControl.connected?'Menu':'Esc','Menu']]:
+      padControl.connected?
       [[car?(ps?'R2/L2':'RT/LT'):'LS',car?'Drive':drone?'Fly':'Walk'],[ps?'△':'Y',car?'Exit':'Enter'],['↑','Drone'],[ps?'Options':'Menu','Controls']]:
       car?[['WASD','Drive'],['F','Exit'],['V','Fly'],['M','Map'],['Esc','Menu']]:
       drone?[['WASD','Fly'],['E/Q','Altitude'],['V','Return'],['M','Map'],['Esc','Menu']]:
@@ -443,17 +510,19 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
       return item
     }))
     el('speedo').hidden=!car
-    if(mode) say(drone?'Drone · Drag to look around':car?'Driving':'On foot')
-    mode=state.mode+String(padControl.connected)
+    if(mode&&!mode.startsWith(state.mode)) say(drone?'Drone · Drag to look around':car?'Driving':'On foot')
+    mode=state.mode+String(padControl.connected)+String(!!state.interior)
   }
   const down=(...codes:string[])=>Number(codes.some(key=>keys.has(key)))
-  function input():Required<GameInput> {
+  function input(dt:number):Required<GameInput> {
     const raw=padControl.input
     const pressed=down('Space','boost')>0
+    const walking=state.mode==='walk',arrows=down('ArrowRight')-down('ArrowLeft')
+    if(walking)lookX+=arrows*dt*525
     const result={
       forward:(state.mode==='drive'&&down('KeyS','ArrowDown')?-1:
         down('KeyW','ArrowUp')-down('KeyS','ArrowDown')-stickY+raw.forward),
-      right:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX+raw.right,
+      right:down('KeyD')-down('KeyA')+(walking?0:arrows)+stickX+raw.right,
       up:down('KeyE','Space','boost')-down('KeyQ','down')+raw.up,
       sprint:!!down('ShiftLeft','ShiftRight','step')||raw.sprint,brake:pressed||raw.brake,jump:pressed||raw.jump,lookX:lookX+raw.lookX,lookY:lookY+raw.lookY,zoom
     }
@@ -466,18 +535,26 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     grid.refresh()
     arena.refresh(padControl.connected)
     food.refresh(padControl.connected)
-    if(mode!==state.mode+String(padControl.connected))modes()
-    if(photo)return
+    if(mode!==state.mode+String(padControl.connected)+String(!!state.interior))modes()
     const {position:p,speed,yaw,cameraYaw}=state
+    if(state.interior&&state.interior===rooms.get('parking')&&state.mode==='drive'&&p.x>-62&&Math.abs(p.z-1038)<4.4)enter()
+    if(photo)return
+    const room=doorway()
+    const key=padControl.connected?'→':'E'
+    const prompt=state.interior?state.interior===rooms.get('parking')&&state.mode==='walk'?'Return to car to exit':'Exit to street':
+      room==='stars'?'Open the Star Vault':room?'Enter '+roomNames[room]:''
+    const caption=key+' · '+prompt
+    if(visit.textContent!==caption)visit.textContent=caption
+    visit.hidden=!prompt
     const pin=map.waypoint()
     const d=pin?Math.hypot(pin.x-p.x,pin.z-p.z):0
-    if(pin&&d<10&&!grid.active&&!mission.active){say('Waypoint reached');map.clear()}
+    if(!state.interior&&pin&&d<10&&!grid.active&&!mission.active){say('Waypoint reached');map.clear()}
     if(now>previousRoad+300||previousRoad<0){
       el('district').textContent=area(p)
-      el('road').textContent=map.street(p)
+      el('road').textContent=state.interior?.name??(room==='parking'?'State Street · City Creek East':map.street(p))
       const route=map.guide(p,state.mode==='drive')
       el('waypoint').textContent=pin?'◆ '+(pin.name?pin.name+' · ':'')+distance(route?.length??d):''
-      el('turn').textContent=route?.turn??''
+      el('turn').textContent=state.interior?'':route?.turn??''
       previousRoad=now
     }
     if(state.landings!==lastLanding){

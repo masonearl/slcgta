@@ -350,7 +350,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
       ||bennett?.model(pts,minX,minZ,maxX,maxZ,ground,top)
     if(surveyed){
       roof(batch,'roofPts' in surveyed ? surveyed.roofPts as T.Vector2[] : pts,surveyed.roofY,paleRoof,0)
-      const box:BuildingBounds={minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts,target:{kind:'building',detailed:true}}
+      const box:BuildingBounds={minX,maxX,minZ,maxZ,maxY:surveyed.maxY,footprint:pts,target:{kind:'building'}}
       obstacles.push(box)
       batch.spans.push({first,end:batch.position.length/3,box,raised:false})
       continue
@@ -375,19 +375,18 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     else roof(batch,pts,eaves,cap,rise)
     // The collision grid now resolves concave polygons exactly, including
     // Richards Street. Keep a single wall/roof span for each outline.
-    const box={minX,maxX,minZ,maxZ,maxY:top,footprint:pts}
+    const box={minX,maxX,minZ,maxZ,maxY:top,footprint:pts,
+      residential:kind===0&&floors<=3&&area<650&&!partBases[offset]&&top-ground<=12}
     batch.spans.push({first,end:batch.position.length/3,box,raised:!!partBases[offset]})
     if(!partBases[offset])obstacles.push(box)
   }
 
-  const details:T.Group[]=[]
   if(gallivan)group.add(gallivan.build(dusk,obstacles))
   if(edison)group.add(edison.build(dusk,obstacles))
   if(regent)group.add(regent.build(dusk))
   for(const layer of [block,east,bennett])if(layer){
     const model=layer.build(dusk)
     group.add(model)
-    details.push(model)
   }
   for(const tile of tiles.values()) {
     const geometry = new T.BufferGeometry()
@@ -410,5 +409,5 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     buildings.receiveShadow=true
     group.add(buildings)
   }
-  return { group, obstacles, dusk, details, temple }
+  return { group, obstacles, dusk, temple }
 }

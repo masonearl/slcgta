@@ -10,7 +10,6 @@ export type Breakable={
   object?:T.Object3D
   members?:Obstacle[]
   lamp?:number
-  detailed?:boolean
 }
 
 export function landmark(obstacles:Obstacle[],build:()=>T.Group) {

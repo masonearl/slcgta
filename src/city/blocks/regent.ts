@@ -53,9 +53,32 @@ function theatre(f:Wall){
   // Pelli Clarke’s Main Street elevation has an open top terrace, a
   // projecting white frame and a double-height end bay facing 111 Main.
   f.panel(0,w,-3,23.2,0,0x46413b,5)
+  // The broad white frame surrounds amber gallery ceilings and glass.
+  // The high opening at 111 Main is the full width of two sets of doors.
+  for(const [bottom,top] of [[4.87,10.88],[12.23,18.08]]){
+    f.panel(1.2,10.91,bottom,top,.052,0x59432e,5)
+    for(let i=0;i<11;i++){
+      const u=1.45+i*.873
+      f.panel(u,u+.056,bottom,top,.18,ivory)
+      f.panel(u+.18,u+.46,top-.42,top-.28,.195,0xffcf89,4)
+    }
+    f.band(.78,11.43,top-.18,top,.47,0xc98b4a)
+  }
+  for(let i=0;i<12;i++){
+    const x=12.31+i*(w-13.13)/12
+    f.panel(x,x+(w-13.13)/12-.12,5.66,18.05,.021,0x76634d,5)
+  }
   for(let i=0;i<3;i++){
     const y=6.8+i*4.29
-    f.panel(12,w-1,y,y+.66,.045,[0xb6824a,0xad6944,0x964932][i])
+    for(let j=0;j<20;j++){
+      const u=12.34+j*(w-13.7)/20
+      f.panel(u,u+.69,y-.53,y-.38,.139,0xffd793,4)
+    }
+    f.panel(12,w-1,y,y+.81,.045,[0x215da8,0xbc5536,0xe69e4c][i],4)
+    for(let j=0;j<6;j++){
+      const u=13.16+j*6.14
+      f.panel(u,u+.32,y+.83,y+3.98,.061,white)
+    }
     f.panel(12,w-1,y-.21,y,.058,ivory)
     for(let j=0;j<19;j++)f.panel(12+j*1.91,12.07+j*1.91,y+.66,y+1.59,.06,iron)
     f.panel(12,w-1,y+1.48,y+1.56,.067,cream)
@@ -63,7 +86,7 @@ function theatre(f:Wall){
   for(let i=0;i<=38;i++){
     const u=i*w/38
     f.band(u-.051,u+.051,.06,18.38,.24,silver)
-    if(i>=10&&i%2===0)f.band(u-.15,u+.15,5.1,18.5,.53,white)
+    if(i>=10&&i%2===0)f.band(u-.112,u+.112,5.1,18.5,.38,white)
   }
   for(let i=0;i<9;i++)f.panel(12,w,6.31+i*1.35,6.4+i*1.35,.25,white)
   for(let i=0;i<5;i++)shop(f,i*w/5+.18,(i+1)*w/5-.18,i===4?'TIN ANGEL':'',slate)
@@ -81,9 +104,35 @@ function theatre(f:Wall){
   }
   f.band(.38,w-.38,20,20.08,1.21,iron)
   f.band(0,w,22.51,23.26,1.88,white)
-  f.band(.24,w-.29,4.68,4.89,2.95,silver)
+  for(const x of [1.37,6.9,w-5.07]){
+    f.band(x,x+3.66,.59,3.11,.31,ink)
+    for(let j=0;j<3;j++){
+      const u=x+.127+j*1.17
+      f.panel(u,u+1.05,.69,2.97,.34,[0x935134,0x34476c,0x9b7243][j])
+      f.panel(u+.06,u+.99,1.09,2.28,.36,[0xd5a653,0x5779a0,0xe5c793][j],4)
+      f.panel(u+.15,u+.9,2.71,2.82,.37,white,4)
+    }
+  }
+  for(const x of [14.1,20.1,26.1,32.1]){
+    for(const s of [-1,1]){
+      const u=x+s*.69
+      f.band(u-.659,u+.659,.01,3.78,.45,iron)
+      f.panel(u-.587,u+.587,.26,3.64,.478,glass,5)
+      f.band(u-.51*s-.025,u-.51*s+.025,.83,1.91,.59,cream)
+    }
+  }
+  // Marquee downlights under the long white fascia, with the
+  // projecting canopy continuing across the northern restaurant bay.
+  for(let i=0;i<43;i++)for(const d of [.87,2.36]){
+    const x=.82+i*(w-1.64)/42
+    f.band(x-.082,x+.082,4.63,4.68,d+.082,white,d-.082)
+    f.panel(x-.064,x+.064,4.635,4.677,d+.088,0xfff5da,4)
+  }
+  f.band(.24,w-.29,4.68,4.89,2.95,white)
   f.band(11.7,w-.91,4.93,6.24,2.88,ivory,2.37)
-  f.sign('E C C L E S   T H E A T E R',(w+10.8)/2,5.62,24.16,1.26,2.91,'#d3c7aa','#4a4030')
+  f.sign('E C C L E S   T H E A T E R',(w+10.8)/2,5.62,24.16,1.26,2.91,'#968771','#fff6dc')
+  f.band(11.68,w-.89,6.24,6.33,2.99,silver)
+  f.panel(11.71,w-.91,4.93,5.01,2.93,0xffce84,4)
   for(let i=0;i<95;i++){
     const x=.71+(w-1.42)*i/94
     f.panel(x-.068,x+.068,4.72,4.85,2.98,0xffd990,4)

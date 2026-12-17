@@ -167,7 +167,9 @@ export function granite(dusk:{value:number}){
           vec2 line=abs(fract(course+.5)-.5);
           vec2 joint=1.-smoothstep(vec2(.001),vec2(.016)+pixel*1.6,line);
           float mortar=max(joint.x,joint.y)*(1.-smoothstep(.03,.2,pixel.y));
-          diffuseColor.rgb*=.95+.089*tint-.258*mortar;
+          // Warm and cool blocks, with a highlight on the upper arris.
+          float chamfer=(1.-smoothstep(.01,.038+pixel.y,fract(course.y)))*(1.-smoothstep(.045,.19,pixel.y));
+          diffuseColor.rgb*=mix(vec3(.93,.94,.96),vec3(1.06,1.04,1.01),tint)*(.988-.31*mortar+.126*chamfer);
           // Occlusion below projecting cornices and down the returns at
           // either side of the nine nave buttresses. This remains visible
           // beyond the short shadow map used for street traffic.
@@ -190,7 +192,8 @@ export function granite(dusk:{value:number}){
           float footing=1.-smoothstep(-.41,1.76,y);
           diffuseColor.rgb*=(1.-.29*cornice)*(1.-.39*cavity)*(1.-.28*footing);
         }
-        diffuseColor.rgb*=1.+.26*speckle+.068*veining;
+        float fleck=texture2D(grainStone,uv*3.18).r;
+        diffuseColor.rgb*=1.+.32*speckle+.106*veining-.205*(1.-smoothstep(.12,.285,fleck));
         float light=.44+.56*pow(.5+.5*cos(1.357*uv.x),3.);
         totalEmissiveRadiance+=lantern*diffuseColor.rgb*vec3(.37,.33,.27)*light;
       }else if(reliefKind<2.5){

@@ -9,6 +9,7 @@ export function approach(place:Destination, game:ReturnType<typeof createGame>, 
     'Utah State Capitol Building':[0,33],
     'Delta Center':[-1026,956],
     'City Creek Center':[-21,1038],
+    'Eccles Theater':[-228,1223],
   }
   const [x,z]=Object.hasOwn(doors,place.name)?doors[place.name]:[place.x,place.z]
   const point=new Vector3(),velocity=new Vector3()

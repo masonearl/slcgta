@@ -11,15 +11,16 @@ test('grade changes coast speed in the correct direction, and hill hold works',(
   assert.ok(coast(-.09)>10)
   assert.equal(drivetrain(0,0,false,-.18,.01).next,0)
 })
-test('braking from 60 mph stops in a consistent distance on level ground',()=>{
+for(const [key,throttle,handbrake] of [['S',-1,false],['Space',0,true],['W+Space',1,true]])
+test(key+' stops the car from 60 mph in under 29 m on level ground',()=>{
   for(const hz of [90,120,240]){
     let v=26.8224,x=0
     for(let j=0;j<hz*5&&v>0;j++){
       x+=v/hz
-      v=drivetrain(v,-1,false,0,1/hz).next
+      v=drivetrain(v,throttle,handbrake,0,1/hz).next
     }
     assert.equal(v,0)
-    assert.ok(x>33&&x<36,x+' metres')
+    assert.ok(x>27&&x<29,x+' metres')
   }
 })
 test('tire grip is finite and shared with the brakes',()=>{

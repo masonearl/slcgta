@@ -13,6 +13,9 @@ export type Obstacle = {
   maxY?: number
   vehiclesOnly?: boolean
   footprint?: T.Vector2[]
+  residential?: boolean
+  // A breached house is a set of surviving wall segments, with an open interior.
+  walls?: [T.Vector2,T.Vector2][]
 }
 
 const cell = 48
@@ -65,6 +68,23 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
       const d2 = rx * rx + rz * rz
       if (d2 >= r * r) continue
       current=b
+      if (b.walls) {
+        for(const [a,c] of b.walls){
+          const u=c.x-a.x,v=c.y-a.y
+          const t=clamp(((x-a.x)*u+(z-a.y)*v)/(u*u+v*v||1),0,1)
+          const qx=x-a.x-u*t,qz=z-a.y-v*t,d=Math.hypot(qx,qz)
+          if(d>=r)continue
+          if(d>1e-6)contact(qx/d,qz/d,r-d)
+          else{
+            const sign=velocity.x*v-velocity.z*u>=0?1:-1
+            const scale=sign/(Math.hypot(u,v)||1)
+            contact(-v*scale,u*scale,r)
+          }
+          // Striking this section may replace the entire segment list.
+          break
+        }
+        continue
+      }
       if (b.footprint) {
         // The box above is only the broad phase. Resolve against the closest
         // point on the actual wall, including angled lots and recessed doors.
@@ -122,9 +142,10 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
         if (near >= 0) length = Math.min(length, near)
         continue
       }
-      const ring = b.footprint
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[j], c = ring[i], u = c.x - a.x, v = c.y - a.y
+      const ring = b.footprint, n=b.walls?.length??ring.length
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const a = b.walls?b.walls[i][0]:ring[j], c = b.walls?b.walls[i][1]:ring[i]
+        const u = c.x - a.x, v = c.y - a.y
         const cross = dx * v - dz * u
         if (Math.abs(cross) < 1e-8) continue
         const x = a.x - p.x, z = a.y - p.z

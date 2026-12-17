@@ -3,7 +3,13 @@
 export const gravity = 9.80665
 export const curbMass = 1550
 export const gripLimit = 1.16 * gravity
-const brakeLimit = 1.04 * gravity
+// Stronger longitudinal grip for an emergency stop. Keep a little lateral
+// authority under hard braking so the driver can still dodge an obstacle.
+const brakeLimit = 1.30 * gravity
+function lateralGrip(acceleration:number) {
+  const fraction=acceleration<0 ? -acceleration/(brakeLimit+1.1) : acceleration/gripLimit
+  return gripLimit*Math.sqrt(Math.max(.01,1-fraction*fraction))
+}
 export function drivetrain(v:number, throttle:number, handbrake:boolean, grade:number, dt:number, powerScale=1) {
   const speed = Math.abs(v)
   const braking = throttle * v < 0
@@ -13,7 +19,7 @@ export function drivetrain(v:number, throttle:number, handbrake:boolean, grade:n
   const incline = gravity * grade / Math.hypot(1, grade)
   const aero = .5 * 1.2 * .69 / curbMass * speed * speed
   const rolling = .014 * gravity + (!throttle ? .52 : 0)
-  const resistance = aero + rolling + (handbrake ? 7.4 : 0)
+  const resistance = aero + (handbrake ? brakeLimit + .014 * gravity : rolling)
   const pull = v + (thrust - incline) * dt
   let next = Math.sign(pull) * Math.max(0, Math.abs(pull) - resistance * dt)
   // Do not change direction during a brake step. Reverse engages at rest.
@@ -46,15 +52,15 @@ export function cornerThrottle(v:number, throttle:number, turn:number) {
 // lateral force to catch existing slip as the throttle or wheel changes.
 export function steeringRate(angle:number,v:number,acceleration:number,handbrake:boolean,base=wheelbase){
   const desired=Math.tan(angle)*v/base
-  const available=Math.sqrt(Math.max(1,gripLimit**2-acceleration**2))
+  const available=lateralGrip(acceleration)
   const limit=handbrake?1.65:Math.min(1.62,.90*available/Math.max(1,Math.abs(v)))
   return Math.min(limit,Math.max(-limit,desired))
 }
 
-// A friction circle limits combined cornering and braking. Loose rear grip
+// A friction ellipse limits combined cornering and braking. Loose rear grip
 // under the handbrake lets the chassis rotate as it slides.
 export function tireSlip(v:number, acceleration:number, loose:boolean, dt:number) {
-  const available = Math.sqrt(Math.max(1, gripLimit ** 2 - acceleration ** 2))
+  const available = lateralGrip(acceleration)
   const limit = (loose ? 5.7 : available) * dt
   const correction = Math.min(limit, Math.abs(v) * (1 - Math.exp(-(loose ? 4.5 : 24) * dt)))
   return v - Math.sign(v) * correction

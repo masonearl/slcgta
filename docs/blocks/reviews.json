@@ -26,11 +26,13 @@
     "title": "City Creek East",
     "status": "Reviewed",
     "date": "2026-12-16",
-    "notes": "Exterior pass on 30 outlines in 14 groups. USGS profiles include the Regent and World Trade Center roof steps. Signs, doors, the service wing and roof equipment are approximate. Garages are exterior only.",
+    "notes": "Exterior pass on 30 outlines in 14 groups. USGS profiles include the Regent and World Trade Center roof steps. Signs, doors, the service wing and roof equipment are approximate. The State Street driveway opens into an illustrative P1 level.",
     "views": {
       "mercantile": "Main & Macy’s",
       "zcmi": "ZCMI front",
       "mainbridge": "Main Street",
+      "creekwalk": "Skybridge · walk",
+      "cityparking": "East parking",
       "deseret": "First Security",
       "creek": "Brio",
       "regent": "The Regent",
@@ -70,6 +72,7 @@
     "views": {
       "main111": "111 Main",
       "eccles": "Eccles Theater",
+      "eccleswalk": "Theater · walk",
       "tribune": "143 Main",
       "eva": "Eva’s Bakery",
       "herald": "Herald",
