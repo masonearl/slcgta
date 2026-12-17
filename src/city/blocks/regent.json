@@ -1,0 +1,27 @@
+{
+  "id": "central--123-1260",
+  "buildings": [
+    {"name":"111 Main","way":445788207,"parts":[["-2250,11589,-1767,11974","main"]]},
+    {"name":"Brownstone 22","way":431093728,"parts":[["-1752,11591,-1640,11837","brown"]]},
+    {"name":"110 Regent","way":224509151,"parts":[["-1636,11585,-1391,11939","dispatch"]]},
+    {"name":"100 South at Regent","way":227854249,"parts":[["-1251,11567,-780,11826","grille"]]},
+    {"name":"Federal Reserve branch","way":227685038,"parts":[["-577,11589,-229,12075","reserve"]]},
+    {"name":"Orpheum · 132 State","way":227685039,"parts":[["-919,12241,-213,12717","work"]]},
+    {"name":"Zim’s building","way":232903277,"parts":[["-752,12721,-227,12902","zim"]]},
+    {"name":"Jeanie’s Smoke Shop","way":232903276,"parts":[["-624,12901,-227,12987","jeanie"]]},
+    {"name":"Pawn Brokers Exchange","way":227685040,"parts":[["-671,12986,-226,13055","pawn"]]},
+    {"name":"Astra Tower","way":995054717,"parts":[["-725,13054,-226,13606","podium"],["-724,13381,-425,13606","wing"],["-426,13054,-226,13606","astra"]]},
+    {"name":"Regent Street Garage","way":995054726,"parts":[["-1274,11899,-920,13082","regent"]]},
+    {"name":"165 Regent","way":1318910370,"parts":[["-1274,13080,-1115,13217","press"]]},
+    {"name":"Walker Center Garage","way":227685037,"parts":[["-1777,13030,-1433,13616","parking"]]},
+    {"name":"Walker Center","way":223918433,"parts":[["-2234,13352,-1976,13613","walker"],["-2206,13418,-2095,13535","tower"],["-2186,13444,-2115,13515","beacon"],["-1976,13476,-1777,13614","annex"],["-2103,13352,-1777,13476","rear"]]},
+    {"name":"Salt Lake Herald","way":224554409,"parts":[["-2233,13201,-1855,13352","herald"]]},
+    {"name":"First National Bank · Three Pines","way":224554408,"parts":[["-2232,13098,-1913,13202","pines"]]},
+    {"name":"159 Main","way":1161196159,"parts":[["-2231,13019,-1806,13100","bank"]]},
+    {"name":"Eva’s Bakery","way":1161196158,"parts":[["-2231,12952,-1765,13021","eva"]]},
+    {"name":"Tracy Loan & Trust","way":224554406,"parts":[["-2231,12850,-1791,12954","tracy"]]},
+    {"name":"Regent Walk storefront","way":361084609,"parts":[["-2232,12787,-1818,12851","walk"]]},
+    {"name":"Ezra Thompson Building","way":224554407,"parts":[["-2234,12490,-1767,12714","tribune"]]},
+    {"name":"Eccles Theater","way":537033478,"parts":[["-2234,11980,-1384,12737","eccles"]]}
+  ]
+}

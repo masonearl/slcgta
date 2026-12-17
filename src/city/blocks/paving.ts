@@ -1,3 +1,4 @@
+import regent from './regent-street.json'
 import bennett from './bennett-street.json'
 import east from './city-creek-street.json'
 import * as T from 'three'
@@ -48,12 +49,21 @@ export function socialPaving(trees:number[]){
   // South of 100 South, OSM maps parking courts, service approaches
   // and the two aprons at Liberty Crest. Only their stall lines are inferred.
   c.fillStyle='#ff0000'
-  for(const lot of bennett.lots){
+  // Main, the theatre forecourt, Regent Walk and the four perimeter walks.
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[-234,1151,212,9],[-234,1155,12,207],[-224,1360,201,9],
+      [-24,1152,9,211],[-226,1270,83,10],[-146,1153,24,210],[-129,1182,48,9]])
+    c.fillRect(x,z,w,h)
+  c.fillStyle='#008600'
+  for(let i=0;i<31;i++)c.fillRect(-232,1198+i*1.6,9,.2)
+  for(let i=0;i<18;i++)c.fillRect(-223+i*4.5,1271,.29,7.9)
+  c.fillStyle='#ff0000'
+  for(const lot of [...bennett.lots,...regent.lots,regent.site]){
     c.beginPath()
     for(const [x,z] of lot)c.lineTo(x,z)
     c.fill()
   }
-  for(const way of bennett.access){
+  for(const way of [...bennett.access,...regent.access,...regent.plum]){
     c.beginPath()
     for(const [x,z] of way)c.lineTo(x,z)
     c.lineWidth=5.85
@@ -71,7 +81,7 @@ export function socialPaving(trees:number[]){
   for(let i=0;i<=9;i++)c.fillRect(16.9,1158+i*4.26,21,.31)
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&(x<8||z<1151)))continue
+    if(x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)
   }

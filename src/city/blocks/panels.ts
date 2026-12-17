@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Breakable} from '../../game/breakables'
 
 // A strip is measured along one edge of the actual projected footprint.
 // Clockwise rings have outward normals (-dz,0,dx). Keep the same basis for
@@ -12,6 +13,14 @@ export class Panels {
   private tint=new T.Color()
   private signs:{x:number,y:number,z:number,angle:number,w:number,h:number,name:string,bg:string,ink:string}[]=[]
 
+  // Remember ownership at authoring time so an overhang, or a garage
+  // supported by several collision rings, can break as a single structure.
+  private ranges:{target:Breakable,first:number,end:number,sign:number,last:number}[]=[]
+  capture(target:Breakable,draw:()=>void){
+    const first=this.vertices.length/3,sign=this.signs.length*6
+    draw()
+    this.ranges.push({target,first,end:this.vertices.length/3,sign,last:this.signs.length*6})
+  }
   wall(a:T.Vector2,b:T.Vector2,base:number){
     const length=a.distanceTo(b),dx=(b.x-a.x)/length,dz=(b.y-a.y)/length
     const point=(u:number,h:number,depth:number):[number,number,number]=>[
@@ -86,6 +95,25 @@ export class Panels {
           totalEmissiveRadiance+=sky*(.36+.47*rim)*(1.-.91*dusk);
           totalEmissiveRadiance+=dusk*light*step(.73,seed)*vec3(.65,.38,.16);
           diffuseColor.rgb*=.8+.22*seed;
+        }else if(finish>4.5){
+          // The back wall of the display window is several metres behind
+          // the glass. Project onto it along the eye ray so the illuminated
+          // cases and ceiling lights move behind the fixed exterior trim.
+          vec3 eye=normalize(world-cameraPosition);
+          float facing=max(.21,abs(dot(n,eye)));
+          vec2 ray=vec2(dot(eye,vec3(n.z,0.,-n.x)),eye.y)/facing;
+          vec2 room=uv+ray*2.8;
+          vec2 tile=abs(fract(room/vec2(2.12,3.58))-.5);
+          vec2 fine=max(fwidth(room),vec2(.01));
+          float frame=smoothstep(.37,.41,tile.x);
+          float shelf=1.-smoothstep(.01,.052+fine.y,abs(fract(room.y*1.52)-.5));
+          float lamps=1.-smoothstep(.04,.12+fine.x,length(tile*vec2(.85,2.9)));
+          vec3 warm=mix(vec3(.19,.109,.045),vec3(.72,.48,.19),dusk);
+          float glow=(.23+shelf*.19+lamps*2.2)*(1.-frame*.68);
+          totalEmissiveRadiance+=warm*glow*(1.-smoothstep(.16,.64,fine.x));
+          totalEmissiveRadiance+=vec3(.16,.22,.29)*(.23+.6*pow(1.-facing,2.))*(1.-dusk);
+        }else if(finish>3.5){
+          totalEmissiveRadiance+=diffuseColor.rgb*(.46+1.7*dusk);
         }else if(finish>1.5){
           vec2 course=uv*(finish>2.5?vec2(4.5,12.):vec2(1.,2.4));
           course.x+=.5*mod(floor(course.y),2.);
@@ -126,6 +154,11 @@ export class Panels {
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       group.add(new T.Mesh(g,new T.MeshBasicMaterial({map:atlas,toneMapped:false})))
+    }
+    for(const {target,first,end,sign,last} of this.ranges){
+      const pieces=target.pieces??=[]
+      if(end>first)pieces.push({mesh:skin,first,end})
+      if(last>sign)pieces.push({mesh:group.children[1] as T.Mesh,first:sign,end:last})
     }
     return group
   }

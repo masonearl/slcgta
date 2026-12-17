@@ -1,3 +1,4 @@
+import regent from '../blocks/regent-street.json'
 import bennett from '../blocks/bennett-street.json'
 import east from '../blocks/city-creek-street.json'
 import social from '../blocks/social-street.json'
@@ -189,7 +190,23 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
   const onBennett=(x:number,z:number)=>x>7&&x<236&&z>1146&&z<1374
   const surveyed=(x:number,z:number)=>hasSocial&&(onBennett(x,z)||
+    (x> -237&&x< -8&&z>1146&&z<1374)||
     (z>901&&z<1129&&((x>7&&x<236)||(x> -236&&x< -9))))
+  if(hasSocial)for(const item of regent.fixtures){
+    let {x,z}=item
+    // The game reserves extra width for driving. Project racks and
+    // bollards back to the sidewalk where they overlap that extra lane.
+    for(let pass=0;pass<3&&setback(x,z)<.56;pass++)for(const s of nearby(x,z)){
+      const d=distance(s,x,z)
+      if(d>=s.radius+.57||d<.001)continue
+      const t=Math.max(0,Math.min(s.length,(x-s.x)*s.dx+(z-s.z)*s.dz))
+      const push=(s.radius+.57-d)/d
+      x+=(x-s.x-t*s.dx)*push
+      z+=(z-s.z-t*s.dz)*push
+    }
+    const yaw=z<1155?Math.PI:z>1361?0:x< -222||x> -132&&x< -100?-halfPi:halfPi
+    add({x,z,yaw,source:item.id,type:item.type as Fixture['type'],capacity:item.capacity},.38)
+  }
   if(hasSocial)for(const item of bennett.fixtures){
     let {x,z}=item
     const shelter=item.type==='bus'&&item.code==='126631'

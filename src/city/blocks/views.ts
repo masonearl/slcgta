@@ -3,6 +3,23 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  main111:{x:-236,z:1198,yaw:0,cameraYaw:.59},
+  eccles:{x:-237.6,z:1239,yaw:0,cameraYaw:.79,cameraTilt:-.13},
+  tribune:{x:-236,z:1278,yaw:0,cameraYaw:.65},
+  eva:{x:-236,z:1315,yaw:0,cameraYaw:.77},
+  herald:{x:-249.3,z:1315,yaw:Math.PI,cameraYaw:2.03,cameraTilt:-.261},
+  walker:{x:-249.2,z:1377,yaw:Math.PI,cameraYaw:.91,cameraTilt:-.162},
+  brownstone:{x:-188,z:1146,yaw:Math.PI/2,cameraYaw:2.24},
+  grille:{x:-123,z:1146,yaw:Math.PI/2,cameraYaw:2.25},
+  reserve:{x:-8,z:1163,yaw:Math.PI,cameraYaw:-2.37},
+  workbox:{x:-8,z:1223,yaw:Math.PI,cameraYaw:-2.41,cameraTilt:-.171},
+  zim:{x:-8,z:1271,yaw:Math.PI,cameraYaw:-2.31},
+  astra:{x:-38,z:1375,yaw:-Math.PI/2,cameraYaw:-.63},
+  walkerdeck:{x:-139,z:1375,yaw:-Math.PI/2,cameraYaw:-.93},
+  regentlane:{x:-132,z:1189,yaw:Math.PI,cameraYaw:2.83},
+  backstage:{x:-133,z:1252,yaw:Math.PI,cameraYaw:-2.79},
+  maize:{x:-134,z:1307,yaw:0,cameraYaw:.46},
+  orpheum:{x:-73,z:1218.5,yaw:-Math.PI/2,cameraYaw:-1.57},
   templeeast:{x:-238,z:867,yaw:0,cameraYaw:-.688},
   templedoor:{x:-272.5,z:787.2,yaw:-1.57,cameraYaw:-1.33},
   templewest:{x:-412,z:697,yaw:Math.PI/2,cameraYaw:2.246},

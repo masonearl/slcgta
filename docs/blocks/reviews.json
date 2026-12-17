@@ -60,5 +60,31 @@
       "sky": "Liberty Sky",
       "liberty": "State Street"
     }
+  },
+  "central--123-1260": {
+    "model": "regent",
+    "title": "Regent Street · Eccles Theater",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "28 outlines in 22 groups. Roof profiles separate the theatre lobby, stage and loading wing. Retail signs, service doors, garage screens and temporary uses remain approximate.",
+    "views": {
+      "main111": "111 Main",
+      "eccles": "Eccles Theater",
+      "tribune": "143 Main",
+      "eva": "Eva’s Bakery",
+      "herald": "Herald",
+      "walker": "Walker Center",
+      "brownstone": "100 South",
+      "grille": "Capital Grille",
+      "reserve": "Federal Reserve",
+      "workbox": "Orpheum",
+      "zim": "Zim’s",
+      "astra": "Astra Tower",
+      "walkerdeck": "200 South",
+      "regentlane": "Regent Street",
+      "backstage": "Stage door",
+      "maize": "Regent shops",
+      "orpheum": "Underpass"
+    }
   }
 }

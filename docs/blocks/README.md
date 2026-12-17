@@ -126,6 +126,16 @@ averaged 60.0 animation frames per second with a 19 ms 95th percentile.
 The walk averaged 60.2 with a 21 ms 95th percentile. Both ran at 1728 × 1117
 and 2× scale with adaptive resolution. Performance varies by device.
 
-**Next in the queue** is [Main Street to State Street, 100 South to 200 South](https://slcgta.dev/blocks/#central/central--123-1260). Its index contains 28 outlines and parts.
+## Regent Street · exterior reviewed December 16, 2026
+
+[Main to State, 100 South to 200 South](https://slcgta.dev/blocks/#central/central--123-1260) contains 28 outlines in 22 groups. The [survey and photographic references](regent/survey.md) cover the four perimeter streets and the interior approaches, including drive-through clearance beneath Regent Street Garage.
+
+| View from Main | View from State |
+| --- | --- |
+| [![Eccles Theater at twilight](views/eccles-night.jpg)](https://slcgta.dev/?view=eccles) | [![Orpheum building on State](views/workbox.jpg)](https://slcgta.dev/?view=workbox) |
+
+All 17 approaches were checked in Chrome with labels hidden by day and at twilight. The [Walker beacon](views/walker-beacon.jpg) is easiest to see by tilting the camera up. Starting from [Eccles](https://slcgta.dev/?view=eccles), a local 1728 × 1117 run at 2× scale with adaptive resolution averaged 59.7 fps driving and 60.2 fps on foot. The 95th percentile was 21 ms in each case. One driving frame took 62 ms. This short run measures one device.
+
+**Next in the queue** is [State Street to 200 East, 200 South to 300 South](https://slcgta.dev/blocks/#central/central-123-1498). Its index contains 41 outlines and parts.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

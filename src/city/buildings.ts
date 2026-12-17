@@ -2,6 +2,7 @@ import {templeSpires} from './details'
 import {fisherBrewing} from './fisher'
 import {landmark,gap} from '../game/breakables'
 import type {Obstacle} from '../game/collision'
+import {regentBlock} from './blocks/regent'
 import {bennettBlock} from './blocks/bennett'
 import {cityCreekEast} from './blocks/city-creek-east'
 import {socialHallBlock} from './blocks/social-hall'
@@ -256,6 +257,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const regent=central?regentBlock(heightAt):undefined
   const bennett=central?bennettBlock(heightAt):undefined
   const east=central?cityCreekEast(heightAt):undefined
   const block=central?socialHallBlock(heightAt):undefined
@@ -319,6 +321,25 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const ground = (low+high)*.5
     const bottom = partBases[offset] ? ground+partBases[offset]-.45 : low-2.5
     const top = Math.max(ground+h, high+1.2+rise)
+    const arts=regent?.model(pts,minX,minZ,maxX,maxZ)
+    if(arts){
+      const {maxY,target,rings}=arts
+      if(!arts.raised){
+        roof(batch,arts.roofPts,arts.roofY,paleRoof,0)
+        const box={minX,maxX,minZ,maxZ,maxY,footprint:pts,target}
+        batch.spans.push({first,end:batch.position.length/3,box,raised:false})
+        if(rings.length===1)obstacles.push(box)
+        else{
+          const members=rings.map(footprint=>{
+            const xs=footprint.map(p=>p.x),zs=footprint.map(p=>p.y)
+            return {minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs),maxY,footprint,target}
+          })
+          target.members=members
+          obstacles.push(...members)
+        }
+      }
+      continue
+    }
     const surveyed=block?.model(pts,minX,minZ,maxX,maxZ,ground,top)||east?.model(pts,minX,minZ,maxX,maxZ)
       ||bennett?.model(pts,minX,minZ,maxX,maxZ,ground,top)
     if(surveyed){
@@ -354,6 +375,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   }
 
   const details:T.Group[]=[]
+  if(regent)group.add(regent.build(dusk))
   for(const layer of [block,east,bennett])if(layer){
     const model=layer.build(dusk)
     group.add(model)

@@ -298,14 +298,16 @@ export function createStreetscape(roads: number[][][], names: string[], radii: n
         break
       }
       case 'rack': {
+        const regent=f.source&&x> -141&&x< -122&&z>1150&&z<1363
+        const rack=regent?0x9b2425:dark
         const count=Math.max(1,Math.ceil((f.capacity??2)/2))
         for(let i=0;i<count;i++){
           const u=(i-(count-1)/2)*.79
           for(const v of [-.32,.32]){
-            rod(u,.34,v,.054,.87,dark)
+            rod(u,.34,v,regent?.082:.054,.87,rack)
             rod(u,.04,v,.12,.076,metal)
           }
-          box(u,.77,0,.052,.695,.052,dark,0,true,Math.PI/2)
+          box(u,.77,0,regent?.081:.052,.695,regent?.081:.052,rack,0,true,Math.PI/2)
         }
         block(.13+(count-1)*.79,.79,.72)
         break

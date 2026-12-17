@@ -214,6 +214,31 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
           vec3 slab=vec3(.43,.41,.37)*(.92+.32*fleck-.24*seam)*contact;
           result=mix(result,slab,clamp(2.*min(detail.g,detail.b),0.,1.)*access);
         }
+        // Regent runs on concrete with brick borders and flush pavers
+        // across McCarthey Plaza. Preserve the crossing at Orpheum.
+        if(p.x> -144. && p.x< -121. && p.y>1155. && p.y<1363. && aerial>.5){
+          float side=abs(p.x+130.47+.0235*(p.y-1155.));
+          float plaza=step(1247.,p.y)*(1.-step(1281.,p.y));
+          float border=mix(3.51,5.12,plaza);
+          vec2 slab=abs(fract(p/vec2(2.3,2.96))-.5);
+          float joint=1.-smoothstep(.0,.014+aa*.29,min(slab.x,slab.y));
+          float strip=1.-smoothstep(.13,.17+aa,abs(side-border));
+          vec3 concrete=mix(vec3(.23,.22,.204),vec3(.36,.329,.29),plaza);
+          concrete*=contact*(1.+.35*fleck+.08*patches-.23*joint*(1.-smoothstep(.08,.4,aa)));
+          float edge=1.-smoothstep(border+.65,border+.85,side);
+          float gate=smoothstep(2.26,3.55,abs(p.y-1218.4));
+          result=mix(result,mix(concrete,vec3(.154,.069,.048),strip),edge*gate);
+        }
+        // The mapped concrete passage is 18 feet 4 inches wide. The
+        // tapered end joins the full State Street carriageway.
+        if(p.x> -131. && p.x< -16. && abs(p.y-1218.6)<5.3 && aerial>.5){
+          float center=1218.4+.00335*(p.x+125.);
+          float edge=abs(p.y-center);
+          float blend=smoothstep(-131.,-124.,p.x)*(1.-smoothstep(-22.,-16.,p.x));
+          vec3 slab=vec3(.21,.207,.20)*contact*(1.+.27*fleck-.25*paint(fract(p.x/3.)-.5,.009,aa*.22));
+          vec3 surface=mix(slab,walk*contact,smoothstep(2.79-aa,2.79+aa,edge));
+          result=mix(result,surface,blend*(1.-smoothstep(4.56,5.18,edge)));
+        }
         if(aerial<.5){
           // Survey view uses the actual street field, with 256 m development tiles.
           vec2 coord=p/256.;

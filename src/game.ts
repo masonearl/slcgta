@@ -28,7 +28,7 @@ export interface World {
   bounds?: Obstacle
 }
 
-export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number }
+export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number }
 export type Mode = 'drive' | 'walk' | 'drone'
 
 const { clamp, damp, lerp, smoothstep } = T.MathUtils
@@ -348,7 +348,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     placeCamera()
   }
 
-  function recenter(initialYaw?: number) {
+  function recenter(initialYaw?: number, initialTilt = 0) {
     orbit = manualLook = 0
     walking = false
     zoom = 1
@@ -356,7 +356,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     else {
       viewYaw = state.mode === 'drive' ? initialYaw ?? driveYaw : footYaw
       if (state.mode === 'drive') orbit = viewYaw - driveYaw
-      tilt = 0
+      tilt = initialTilt
       hero = state.mode === 'drive' && driveVelocity.lengthSq() < .2 ? 1 : 0
     }
     syncState()
@@ -384,7 +384,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     state.sliding=state.drifting=false
     steer = 0
     drive(0, 0, 0, false)
-    recenter(home.cameraYaw)
+    recenter(home.cameraYaw, home.cameraTilt)
   }
 
   function interact() {
