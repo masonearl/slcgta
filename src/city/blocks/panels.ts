@@ -130,24 +130,29 @@ export class Panels {
     // The sign atlas is shared by all addresses on the block.
     if(this.signs.length){
       const board=document.createElement('canvas')
-      board.width=512;board.height=80*this.signs.length
+      // Keep long shopping streets legible on small GPUs. Balance the
+      // columns so the final column wastes at most a few sign slots.
+      const columns=Math.min(4,Math.ceil(this.signs.length/25))
+      const rows=Math.ceil(this.signs.length/columns)
+      board.width=512*columns;board.height=80*rows
       const c=board.getContext('2d')!
       c.textAlign='center';c.textBaseline='middle'
       const vertices:number[]=[],uv:number[]=[]
       this.signs.forEach(({x,y,z,w,h,angle,name,bg,ink},i)=>{
-        c.fillStyle=bg;c.fillRect(0,i*80,512,80)
+        const col=Math.floor(i/rows),row=i%rows
+        c.fillStyle=bg;c.fillRect(col*512,row*80,512,80)
         c.font=this.font??(name==='harmons'?'bold 65px sans-serif':'bold 49px Georgia')
         c.fillStyle=ink
         const stretch=this.font?Math.min(8,Math.max(1,420/c.measureText(name).width)):1
         c.save()
-        c.translate(256,i*80+41)
+        c.translate(col*512+256,row*80+41)
         c.scale(stretch,1)
         c.fillText(name,0,0,474/stretch)
         c.restore()
         for(const k of [0,1,2,0,2,3]){
           const u=k===1||k===2?1:0,v=k>1?1:0
           vertices.push(x+(u-.5)*w*Math.cos(angle),y+(v-.5)*h,z-(u-.5)*w*Math.sin(angle))
-          uv.push(.006+.988*u,1-(i+.97-.94*v)/this.signs.length)
+          uv.push((col+.006+.988*u)/columns,1-(row+.97-.94*v)/rows)
         }
       })
       const atlas=new T.CanvasTexture(board)

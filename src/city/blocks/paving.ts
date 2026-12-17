@@ -1,4 +1,5 @@
 import {stalls} from './centre-parking'
+import exchange from './exchange-street.json'
 import centre from './city-centre-street.json'
 import gallivan from './gallivan-street.json'
 import edison from './edison-street.json'
@@ -186,9 +187,43 @@ export function socialPaving(trees:number[]){
   for(const z of stalls.rows){
     for(let j=0;j<=stalls.count;j++)c.fillRect(stalls.first+j*stalls.width,z,.17,stalls.depth)
   }
+  // Exchange Place ends at the court. Keep the turning head distinct
+  // from the pedestrian paving and from the narrow alley off Broadway.
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[-233,1633,219,11],[-233,1641,11,203],[-23,1640,9,204],
+      [-232,1842,215,6],[-225,1768,205,21],[-133,1785,21,58],[-176,1740,68,31]])
+    c.fillRect(x,z,w,h)
+  c.fillStyle='#ff00ff'
+  path(exchange.grass);c.fill()
+  c.strokeStyle='#008080';c.lineWidth=2.4
+  for(const walk of exchange.walks){path(walk);c.stroke()}
+  c.fillStyle='#ff0000';c.strokeStyle='#ff0000'
+  c.beginPath();c.arc(-169,1778.6,6.6,0,2*Math.PI);c.fill()
+  path(exchange.lot);c.fill()
+  c.fillRect(-182,1642,14,100);c.fillRect(-170,1673,8,69)
+  c.fillRect(-213,1685,43,22);c.fillRect(-196,1678,21,12)
+  c.fillRect(-183,1707,12,36);c.fillRect(-176,1790,21,16)
+  c.fillRect(-126,1643,40,74);c.fillRect(-62,1723,5,45)
+  c.fillRect(-112,1814,61,4)
+  c.fillRect(-172,1827,20,16)
+  c.fillRect(-90,1767,6.4,8);c.fillRect(-22,1708,9,6)
+  c.strokeStyle='#008080'
+  for(const line of [exchange.alley,exchange.drive]){
+    if(line===exchange.drive)c.strokeStyle='#ff0000'
+    c.lineWidth=5.4;path(line);c.stroke()
+  }
+  c.fillStyle='#ffff00'
+  for(let i=0;i<9;i++)for(const x of [-123,-105])c.fillRect(x,1716+i*2.93,5,.14)
+  c.fillStyle='#0000ff'
+  for(const area of exchange.works){path(area);c.fill()}
+  c.fillStyle='#008080'
+  path(exchange.plaza);c.fill()
+  c.fillStyle='#004747'
+  for(let i=0;i<8;i++)c.fillRect(-223+i*6.44,1772.6,.29,14)
+  for(const z of [1772.6,1774.1,1785,1786.5])c.fillRect(-223,z,46.3,.28)
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(!(x>6&&x<236&&z>1630&&z<1853)&&!((x>6&&x<236||x> -236&&x< -8)&&z>1381&&z<1615)&&
+    if(!((x>6&&x<236||x> -236&&x< -8)&&z>1630&&z<1853)&&!((x>6&&x<236||x> -236&&x< -8)&&z>1381&&z<1615)&&
        (x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151)))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)

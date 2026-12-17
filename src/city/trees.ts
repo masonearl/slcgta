@@ -1,3 +1,4 @@
+import exchangeTrees from './blocks/exchange-trees.json'
 import centreTrees from './blocks/city-centre-trees.json'
 import gallivanTrees from './blocks/gallivan-trees.json'
 import edisonTrees from './blocks/edison-trees.json'
@@ -64,7 +65,7 @@ export function createTrees(trees:number[],heightAt:GroundHeight) {
     if(!tiles.has(k)) tiles.set(k,[])
     tiles.get(k)!.push(x,z)
   }
-  const measured:Record<string,number>={...canopy,...eastTrees,...bennettTrees,...regentTrees,...edisonTrees,...gallivanTrees,...centreTrees}
+  const measured:Record<string,number>={...canopy,...eastTrees,...bennettTrees,...regentTrees,...edisonTrees,...gallivanTrees,...centreTrees,...exchangeTrees}
   const tmp = new T.Object3D()
   const color = new T.Color()
   for (const tile of tiles.values()) {

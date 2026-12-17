@@ -2,6 +2,7 @@ import {templeSpires} from './details'
 import {fisherBrewing} from './fisher'
 import {landmark,gap} from '../game/breakables'
 import type {Obstacle} from '../game/collision'
+import {exchangeBlock} from './blocks/exchange'
 import {cityCentreBlock} from './blocks/city-centre'
 import {gallivanBlock} from './blocks/gallivan'
 import {edisonBlock} from './blocks/edison'
@@ -260,6 +261,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const exchange=central?exchangeBlock(heightAt):undefined
   const centre=central?cityCentreBlock(heightAt):undefined
   const gallivan=central?gallivanBlock(heightAt):undefined
   const edison=central?edisonBlock(heightAt):undefined
@@ -329,6 +331,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const top = Math.max(ground+h, high+1.2+rise)
     const arts=regent?.model(pts,minX,minZ,maxX,maxZ)
       ||edison?.model(pts,minX,minZ,maxX,maxZ)
+      ||exchange?.model(pts,minX,minZ,maxX,maxZ)
       ||centre?.model(pts,minX,minZ,maxX,maxZ)
       ||gallivan?.model(pts,minX,minZ,maxX,maxZ)
     if(arts){
@@ -384,6 +387,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     if(!partBases[offset])obstacles.push(box)
   }
 
+  if(exchange)group.add(exchange.build(dusk,obstacles))
   if(centre)group.add(centre.build(dusk,obstacles))
   if(gallivan)group.add(gallivan.build(dusk,obstacles))
   if(edison)group.add(edison.build(dusk,obstacles))
@@ -413,5 +417,5 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     buildings.receiveShadow=true
     group.add(buildings)
   }
-  return { group, obstacles, dusk, temple }
+  return { group, obstacles, dusk, temple, exchangeSteps:exchange?.walkHeight }
 }

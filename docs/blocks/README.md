@@ -166,6 +166,14 @@ The skywalk approach in local Chrome at 1728 × 1117 and 2× scale with adaptive
 
 All 16 approaches were checked in Chrome with floating labels hidden by day and at twilight. A short [State Street](https://slcgta.dev/?view=lotus) run on one local machine at 1728 × 1117 and 2× scale with adaptive resolution took 3.98 seconds to load. Driving averaged 60.0 fps and walking 60.1 fps. Both had a 19 ms 95th percentile frame time.
 
-**Next in the queue** is [Main Street to State Street, 300 South to 400 South](https://slcgta.dev/blocks/#central/central--122-1742). Its index contains 27 outlines and parts.
+## Exchange Place · exterior reviewed December 16, 2026
+
+[Main Street to State Street, 300 South to 400 South](https://slcgta.dev/blocks/#central/central--122-1742) includes 27 footprints, 51 roof samples and 95 mapped trees. Drive [Cactus Street](https://slcgta.dev/?view=cactus) to the [Stock Exchange](https://slcgta.dev/?view=mining), climb the [entrance steps](https://slcgta.dev/?view=stockwalk) or [walk between the twin towers](https://slcgta.dev/?view=bostoncourt). The [street survey](exchange/survey.md) records each frontage, service side, roof change and unresolved detail.
+
+| Boston Building on Main | Stock Exchange from Cactus |
+| --- | --- |
+| [![Rounded corner and Main Street façade](views/exchange-boston.jpg)](https://slcgta.dev/?view=boston) | [![Car approaching the Stock Exchange](views/exchange-mining.jpg)](https://slcgta.dev/?view=mining) |
+
+**Next in the queue** is the [400 South strip between State and 200 East](https://slcgta.dev/blocks/#central/central-122-1865). Its zero outlines and two parallel 400 South boundaries suggest a median. Check the carriageways and rail alignment before counting it as a block.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

@@ -170,5 +170,34 @@
       "centrewalk": "Covered walk",
       "gasplaza": "South entrance"
     }
+  },
+  "central--122-1742": {
+    "model": "exchange",
+    "title": "Exchange Place · Main to State",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "27 outlines from Broadway to 400 South. Approach the Stock Exchange on Cactus Street and walk between the Boston and Newhouse towers. Historic trim, service doors, fire reconstruction, shop signs and garage gates are approximate.",
+    "views": {
+      "judge": "Judge Building",
+      "strada": "Broadway",
+      "judgealley": "Broadway alley",
+      "workhive": "The 324",
+      "sayonara": "State at Broadway",
+      "piehole": "Pie Hole",
+      "jackalope": "Plandome",
+      "xmission": "400 South",
+      "greenpig": "Green Pig Pub",
+      "quarters": "New Grand Hotel",
+      "newhouse": "Newhouse",
+      "boston": "Boston Building",
+      "felt": "Felt Building",
+      "mainshops": "Eva & White Horse",
+      "realty": "Newhouse Realty",
+      "mining": "Stock Exchange",
+      "club": "Commercial Club",
+      "cactus": "Cactus Street",
+      "bostoncourt": "Court · walk",
+      "stockwalk": "Portico · walk"
+    }
   }
 }
