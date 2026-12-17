@@ -74,16 +74,21 @@ def bake(key,limits):
             outside.append(i)
         else:
             cells[j][1]['buildings'].append(i)
-    # The two 400 South carriageways are just far enough apart for the
-    # TRAX median to survive the width filter. Exclude only this reviewed
-    # strip. If the shape or contents change it needs another review.
+    # The 400 South carriageways are far enough apart for these TRAX
+    # medians to survive the width filter. Only exclude reviewed, empty
+    # strips. Other zero-outline blocks can be parks or open space.
     if key=='central':
-        for i,(poly,entry) in enumerate(cells):
-            if entry['id']!='central-122-1865':continue
-            if entry['buildings'] or entry['streets']!=['200 East','400 South','State Street'] or not box(4,1852,242,1877).covers(poly):
-                raise ValueError('Recheck the State to 200 East Red Line median')
+        medians={
+            'central-122-1865': (['200 East','400 South','State Street'],box(4,1852,242,1877)),
+            'central--118-1864': (['400 South','Main Street','State Street'],box(-235,1852,-9,1876)),
+        }
+        for i in range(len(cells)-1,-1,-1):
+            poly,entry=cells[i]
+            if entry['id'] not in medians:continue
+            streets,bounds=medians[entry['id']]
+            if entry['buildings'] or entry['streets']!=streets or not bounds.covers(poly):
+                raise ValueError('Recheck the 400 South Red Line median '+entry['id'])
             del cells[i]
-            break
     print(key,len(cells),'closed blocks,',len(outside),'unassigned building parts')
     if key=='central':
         for _,entry in cells[:5]:

@@ -21,7 +21,7 @@ Work one perimeter at a time. The first block runs from State Street to 200 East
 
 | Area | Candidate blocks | Assigned outlines and parts | Outside a closed block |
 | --- | ---: | ---: | ---: |
-| Salt Lake City | 716 | 23,665 | 4,768 |
+| Salt Lake City | 715 | 23,665 | 4,768 |
 | Sugar House | 153 | 7,245 | 3,314 |
 | Millcreek | 133 | 6,008 | 2,751 |
 | Holladay | 265 | 8,615 | 2,404 |
@@ -183,6 +183,18 @@ All 16 approaches were checked in Chrome with floating labels hidden by day and 
 | [![City and County Building behind the west flagpole](views/washington-state.jpg)](https://slcgta.dev/?view=squarestate) | [![Driving past the east garden beds](views/washington-drive.jpg)](https://slcgta.dev/?view=squarein) |
 | [![Clustered columns and the glazed fanlight](views/washington-east.jpg)](https://slcgta.dev/?view=countyeast) | [![North portal from the path at night](views/washington-north.jpg)](https://slcgta.dev/?view=countynorth) |
 
-**Next in the queue** is the [400 South strip between Main and State](https://slcgta.dev/blocks/#central/central--118-1864). Check the boundaries and rail alignment before counting this zero-outline entry as a block.
+## Main to State · 400 South median checked December 16, 2026
+
+The atlas aerial layer and the December 16 OpenStreetMap extract place the 4,415 m² polygon `central--118-1864` between the [westbound roadway](https://www.openstreetmap.org/way/105826041) and [two](https://www.openstreetmap.org/way/105826044) [eastbound segments](https://www.openstreetmap.org/way/1463850646). The two [Red Line](https://www.openstreetmap.org/way/145012014) [tracks](https://www.openstreetmap.org/way/1025530504) run through it. Four curves connect at Main, on ways 254604495, 348041602, 405168455 and 911971319. The extract identifies crossings, two switches and traffic controls. No building, building part or mapped tree falls inside. There are no façades, entries, business signs or roofs to model here.
+
+The index now skips this empty median while preserving all 23,665 assigned parts and 4,768 unassigned outlines. The game roads, signal objects, collision geometry and train routes are unchanged. Exact signal hardware, track switch rendering and planting along the right of way remain unverified. This check establishes the building queue boundary only.
+
+| Eastbound from Main | Westbound from State |
+| --- | --- |
+| [![Driving east on 400 South past the tracks](views/400-eastbound.jpg)](https://slcgta.dev/?view=quarters) | [![Driving west on 400 South toward Main](views/400-westbound.jpg)](https://slcgta.dev/?view=xmission) |
+
+Checked both lanes and the [Main](https://slcgta.dev/?view=boston) and [State](https://slcgta.dev/?view=squarenw) approaches with place names hidden in daylight and twilight. Short local Chrome drives at 1,120 × 700 measured 18–19 ms at the 95th percentile. The rail collision and Exchange Place frontage tests passed.
+
+**Next in the queue** is the [block from Main to State between 400 and 500 South](https://slcgta.dev/blocks/#central/central--122-1989). It has 21 indexed outlines and parts awaiting the full exterior survey.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

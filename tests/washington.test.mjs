@@ -14,7 +14,12 @@ const profiles=read('docs/blocks/washington-heights.json')
 const roads=city.roads.map(p=>Array.from({length:p.length/2},(_,i)=>[p[i*2]/10,p[i*2+1]/10]))
 
 test('Washington Square follows Exchange Place and accounts for the whole civic building',()=>{
-  assert.ok(!atlas.blocks.some(b=>b.id==='central-122-1865'))
+  for(const id of ['central-122-1865','central--118-1864']){
+    assert.ok(!atlas.blocks.some(b=>b.id===id),'TRAX median in the building queue '+id)
+  }
+  const next=atlas.blocks[atlas.blocks.indexOf(block)+1]
+  assert.equal(next.id,'central--122-1989')
+  assert.equal(next.buildings.length,21)
   assert.equal(atlas.blocks[atlas.blocks.indexOf(block)-1].id,'central--122-1742')
   assert.deepEqual(block.streets,['200 East','400 South','500 South','State Street'])
   assert.equal(block.models.length,1)
