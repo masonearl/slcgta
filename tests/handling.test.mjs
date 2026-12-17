@@ -194,3 +194,28 @@ test('all four player vehicles roll by tire circumference, reverse and stop', as
     }
   }
 })
+
+test('a fast drift bends travel into the steering input from the first step, even on a direction change',async t=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},appType:'custom',cacheDir:'node_modules/.vite-drift-course',optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {createGame}=await server.ssrLoadModule('/src/game.ts')
+  const g=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles:[]},{x:0,z:0,yaw:0})
+  const s=g.state
+  const heading=()=>Math.atan2(s.carVelocity.x,-s.carVelocity.z)
+  for(const hz of [10,30,60,120])for(const speed of [15,30,45,60])for(const right of [-1,-.4,.4,1]){
+    g.reset()
+    s.carVelocity.z=-speed
+    for(let i=0;i<hz;i++){
+      const previous=heading()
+      g.update(1/hz,{forward:1,brake:true,right})
+      assert.ok(s.position.x*right>0 && (heading()-previous)*right>0,'moved against steering')
+      assert.ok((s.yaw-heading())*right>0,'rear must swing outside the arc')
+      assert.ok((heading()-s.cameraYaw)*right>=-1e-5,'camera passed the direction of travel')
+    }
+    for(let i=0;i<hz/2;i++){
+      const previous=heading()
+      g.update(1/hz,{forward:1,brake:true,right:-right})
+      assert.ok((heading()-previous)*right<0,'direction reversal should change curvature immediately')
+    }
+  }
+})

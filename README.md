@@ -167,7 +167,9 @@ The coupe uses a 2.77 m wheelbase, a nominal 1,550 kg mass, speed-dependent
 steering, power-limited acceleration, grade, drag and combined tire grip.
 A full stop on level ground takes about 28 m from 60 mph in the game.
 Player and traffic wheels roll with travel distance and tire size.
-Power plus handbrake and steering initiates a drift. Release the handbrake to regain grip. Fixed obstacles
+Hold **W + Space + A or D** for a powered drift. The car travels into
+the requested turn while the rear slides outward. The camera follows
+the path through the slide. Release Space to regain grip. Fixed obstacles
 use a spatial index, a three-circle chassis and mapped wall edges where
 available. Cars use oriented rectangles, mass-dependent momentum transfer,
 friction and yaw impulses. A struck vehicle can hit another car or a wall.
@@ -183,7 +185,11 @@ Large buildings and landmarks, including the Temple, stay solid.
 Reloading the area restores damaged scenery.
 Stronger impacts deform the corresponding panel on the player vehicle. Respawn
 with **R** to repair it. Dents are cosmetic. Walkers follow selected paths
-near the Capitol, City Creek and the arena and step aside around vehicles.
+near the Capitol, City Creek and the arena. Traffic yields to people in
+its lane. A low-speed bump makes a walker stumble. Faster contact knocks
+them down, slows the car and briefly shakes the camera. Walkers get up
+and return to their routes. The same reactions apply to drivers standing
+outside a crashed car. These are animated reactions with limited physics.
 
 The player car can leave the road at speed over a crest. It preserves vertical
 momentum, falls under gravity and settles after landing. Low-speed steering

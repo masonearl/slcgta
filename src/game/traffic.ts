@@ -207,6 +207,7 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
   const cellSize = 36
   const height = world.heightAt
   let trains:Hull[]=[]
+  let pedestrians:T.Group|undefined
 
   function display(car: Vehicle) {
     const { x, z, dx, dz } = car
@@ -247,6 +248,19 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
       if(side<2.43+across*4.45){
         queueGap=Math.min(queueGap,ahead)
         target=Math.min(target,Math.max(0,(ahead-9)*.95))
+      }
+    }
+    // Yield to people in this lane, including anyone knocked off a
+    // sidewalk. Do not stop Main Street for walkers on the upper deck.
+    if(pedestrians?.visible&&(state.position.x-x)**2+(state.position.z-z)**2<145**2){
+      for(const person of pedestrians.children){
+        if(!person.visible)continue
+        const p=person.position,rx=p.x-x,rz=p.z-z
+        const ahead=rx*dx+rz*dz
+        if(ahead<=0||ahead>27||Math.abs(rx*dz-rz*dx)>1.62)continue
+        if(Math.abs(p.y-height(p.x,p.z))>1.65)continue
+        queueGap=Math.min(queueGap,ahead)
+        target=Math.min(target,Math.max(0,(ahead-5.5)*.94))
       }
     }
     // A clear line of sight to the Capitol when waiting at the roundabout.
@@ -514,5 +528,6 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     if(contacted)return {strength,spin,nx,nz}
   }
   return { group, update, onIncident:incidents.onIncident, setDriver:incidents.setDriver,
+    setPedestrians(group:T.Group){pedestrians=group},
     setTrains(hulls:Hull[]){trains=hulls}, setBarrierSolver(solver:typeof pushOut){pushOut=solver} }
 }

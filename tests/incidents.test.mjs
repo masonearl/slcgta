@@ -117,3 +117,38 @@ test('the coupe can reverse clear of a struck parked vehicle, with no phantom ca
   tick(14)
   assert.deepEqual(types(), [])
 })
+
+test('a roadside driver reacts to a second vehicle and resumes the incident after recovery',()=>{
+  const {traffic,game,state,collide,tick,types}=loop()
+  collide()
+  tick(5.7)
+  const driver=traffic.group.getObjectByName('Roadside driver')
+  assert.ok(driver.visible)
+  const standing=driver.children[1].position.clone()
+  game.reset({x:standing.x,z:standing.z+2.52,yaw:0})
+  state.carVelocity.z=-9
+  traffic.update(1/60,state)
+  assert.equal(types().filter(t=>t==='pedestrian').length,1)
+  assert.ok(state.carVelocity.z> -9)
+  game.reset({x:372,z:329,yaw:0})
+  tick(1)
+  assert.ok(driver.children[1].position.distanceTo(standing)>1)
+  assert.ok(!driver.getObjectByName('Phone').visible)
+  tick(20)
+  assert.equal(driver.visible,false)
+  assert.deepEqual(types().filter(t=>t==='dispatch'),['dispatch'])
+})
+
+test('traffic yields to a street-level pedestrian, then resumes under the skybridge',()=>{
+  const {traffic,game,tick,sedans}=loop()
+  game.reset({x:365,z:330,yaw:0})
+  const people=new T.Group(),walker=new T.Group()
+  walker.position.set(382.14,0,330)
+  people.add(walker)
+  traffic.setPedestrians(people)
+  tick(4)
+  assert.ok(sedans().some(z=>z>335&&z<337),'driver should stop before the pedestrian')
+  walker.position.y=6.5
+  tick(2.6)
+  assert.ok(sedans().some(z=>z>320&&z<329),'traffic must pass below the deck')
+})

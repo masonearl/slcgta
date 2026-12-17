@@ -14,6 +14,7 @@ import {approach} from './arrival'
 import {atriumFloor,east,south} from './city/arena-entry'
 import {plazaLift} from './city/delta'
 import {roadEffects} from './game/effects'
+import type {PedestrianHit} from './game/pedestrianImpact'
 import {createTraffic} from './game/traffic'
 import { createCapitol, capitolFloor } from './capitol'
 import { createGrounds } from './grounds'
@@ -131,8 +132,9 @@ async function boot() {
   const game=createGame(scene,camera,world,startPoint??places[0],(source,clips)=>{
     traffic.setDriver(source,clips)
     void import('./game/pedestrians').then(({pedestrians})=>{
-      walkers=pedestrians(game,world,source,clips)
+      walkers=pedestrians(game,world,source,clips,personHit)
       sidewalk.add(walkers.group)
+      traffic.setPedestrians(walkers.group)
     }).catch(error=>console.warn('Pedestrians unavailable',error))
   })
   const rail=createRail(world)
@@ -153,7 +155,13 @@ async function boot() {
     reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
   },quality,points,labels.toggle,run,grid,world.heightAt)
-  traffic.onIncident(ui.incident)
+  let personImpact=0
+  function personHit(hit:PedestrianHit){
+    game.applyImpact(hit.spin)
+    personImpact=Math.max(personImpact,hit.strength)
+    ui.incident(hit)
+  }
+  traffic.onIncident(event=>event.type==='pedestrian'?personHit(event):ui.incident(event))
   const damage=destruction(world,city.lamps,ui.cargo.drop)
   world.strike=damage.strike
   effects.group.add(ui.cargo.group,damage.group)
@@ -180,6 +188,7 @@ async function boot() {
       const count=game.state.mode==='drone'?1:Math.max(1,Math.ceil(dt*Math.max(30,(game.state.speed+35)/1.14)))
       input.lookX/=count;input.lookY/=count;input.zoom/=count
       let impact=0,nx=0,nz=0
+      personImpact=0
       for(let i=0;i<count;i++){
         game.update(dt/count,input)
         if(game.state.mode==='drive'&&game.state.impact>impact){
@@ -190,6 +199,7 @@ async function boot() {
         street.update(dt/count)
         const train=central?rail.update(dt/count,game.state):undefined
         const vehicle=traffic.update(dt/count,game.state,i===count-1)
+        if(sidewalk.visible)walkers?.update(dt/count,i===count-1)
         for(const hit of [train,vehicle])if(hit){
           game.applyImpact(hit.spin)
           if(hit.strength>impact){impact=hit.strength;nx=hit.nx;nz=hit.nz}
@@ -206,12 +216,16 @@ async function boot() {
           ui.crash(impact)
           effects.strike(impact,nx,nz)
         }
+        // Softer feedback than a vehicle collision, without metal debris.
+        if(personImpact>0){
+          shock=Math.max(shock,Math.min(.39,personImpact*.024))
+          if(impact<=2.4)ui.crash(Math.min(8,personImpact*.52))
+        }
         if(shock>.002&&shake){
           camera.rotation.z+=shock*.028*Math.sin(now*.044)
           camera.position.y+=shock*.145*Math.sin(now*.067)
           shock*=Math.exp(-8*dt)
         }
-        if(sidewalk.visible)walkers?.update(dt)
         effects.update(dt)
         damage.update(dt,game.state)
         run.tick(dt)

@@ -2,9 +2,10 @@ import * as T from 'three'
 import type { createGame } from '../game'
 import type { collisionGrid } from './collision'
 import type { Hull } from './impact'
+import { pedestrianBody, type PedestrianBody, type PedestrianHit } from './pedestrianImpact'
 import { createWitness, type DriverSource } from './witness'
 
-export type TrafficIncident = {
+export type TrafficIncident = PedestrianHit | {
   type: 'horn' | 'exit' | 'call' | 'dispatch'
   x: number
   z: number
@@ -20,6 +21,7 @@ type Car = {
 type Case = {
   car: Car, slot: number, elapsed: number, settled: number, boxed: number, side: number,
   time: number, x: number, z: number, facing: number,
+  body: PedestrianBody, displaced: boolean,
   exited: boolean, called: boolean, dispatched: boolean, seated: boolean,
 }
 const { smoothstep } = T.MathUtils
@@ -57,7 +59,7 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
     listeners.add(listener)
     return () => { listeners.delete(listener) }
   }
-  function emit(type: TrafficIncident['type'], p: { x: number, z: number }) {
+  function emit(type: Exclude<TrafficIncident['type'],'pedestrian'>, p: { x: number, z: number }) {
     for (const send of listeners) send({ type, x: p.x, z: p.z })
   }
   function horn(car: Car) {
@@ -99,7 +101,8 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
     while (slots.has(slot)) slot++
     cases.set(car, {
       car, slot, elapsed: 0, settled: 0, boxed: 0, side: 0, time: 0,
-      x: car.x, z: car.z, facing: 0, exited: false, called: false, dispatched: false, seated: false,
+      x: car.x, z: car.z, facing: 0, body: pedestrianBody(), displaced: false,
+      exited: false, called: false, dispatched: false, seated: false,
     })
   }
 
@@ -186,7 +189,8 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
       if (!c.side && c.boxed < 2.16) return
       c.seated = !c.side
     }
-    const t = c.time += dt
+    // Pause the door/phone sequence while a displaced driver recovers.
+    const t = c.time += c.body.reacting ? 0 : dt
     const rise = smoothstep(t, .326, 1.114) * (1 - smoothstep(t, 13.253, 13.937))
     const open = smoothstep(t, 0, .446) * (1 - smoothstep(t, 1.254, 1.91)) +
       smoothstep(t, 12.391, 13.191) * (1 - smoothstep(t, 13.738, 14.417))
@@ -195,7 +199,23 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
     const forward = -.499 + .111 * Math.sin((leave - back) * Math.PI)
     c.x = car.x + car.dx * forward - car.dz * c.side * offset
     c.z = car.z + car.dz * forward + car.dx * c.side * offset
-    if (!c.seated && rise > .8) avoidPlayer(c, state)
+    if (!c.seated && rise > .8) {
+      const p=c.body.position
+      if (!c.displaced) p.set(c.x,height(c.x,c.z),c.z)
+      else if (!c.body.reacting) {
+        const dx=c.x-p.x,dz=c.z-p.z
+        const fraction=Math.min(1,dt*1.6/Math.max(.001,Math.hypot(dx,dz)))
+        p.x+=dx*fraction
+        p.z+=dz*fraction
+        p.y=height(p.x,p.z)
+      }
+      const hit=c.body.step(dt,state,height,pushOut)
+      if (hit) for (const send of listeners) send(hit)
+      c.displaced=c.body.reacting||Math.hypot(p.x-c.x,p.z-c.z)>.05
+      c.x=p.x
+      c.z=p.z
+      avoidPlayer(c,state)
+    }
     if (!c.seated && !c.exited && t >= .477) {
       c.exited = true
       emit('exit', c)
@@ -217,7 +237,7 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
     }
     if (!active) return
     const target = state.mode === 'walk' ? state.walkerPosition : state.carPosition
-    const direction = t < 1.48 ? Math.atan2(-car.dz * c.side, car.dx * c.side)
+    const direction = c.body.reacting ? c.body.facing : t < 1.48 ? Math.atan2(-car.dz * c.side, car.dx * c.side)
       : t < 11.281 ? Math.atan2(target.x - c.x, target.z - c.z)
       : Math.atan2(car.dz * c.side, -car.dx * c.side)
     const angle = direction - c.facing
@@ -229,7 +249,7 @@ export function incidentDirector(parent: T.Group, height: (x: number, z: number)
     }
     actors[slot].draw({
       car, x: c.x, y: height(c.x, c.z) + .011, z: c.z, ground: height(car.x, car.z),
-      time: t, step: 1.353 * (leave + back), facing: c.facing, side: c.side, open, rise,
+      reaction: c.body.reaction(), time: t, step: 1.353 * (leave + back), facing: c.facing, side: c.side, open, rise,
       walk: Math.min(1, 4.75 * (leave * (1 - leave) + back * (1 - back))),
     })
   }

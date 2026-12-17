@@ -447,3 +447,20 @@ for(const [view,name] of [['eccleswalk','Eccles Theater · Lobby'],['cityparking
     expect(errors).toEqual([])
   })
 }
+
+test('hold throttle and handbrake to drift either way and release to grip',async({page})=>{
+  await page.goto('/')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  const gear=page.locator('#gear')
+  for(const [direction,indicator] of [['a','↜'],['d','↝']]){
+    await page.keyboard.press('r')
+    await page.keyboard.down('w')
+    await page.keyboard.down(direction)
+    await page.keyboard.down('Space')
+    await expect(gear).toHaveText(indicator,{timeout:10_000})
+    await page.keyboard.up('Space')
+    await expect(gear).toHaveText('D')
+    await page.keyboard.up(direction)
+    await page.keyboard.up('w')
+  }
+})

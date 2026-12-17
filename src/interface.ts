@@ -91,7 +91,9 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   let lastHorn=-Infinity
   function incident(event:TrafficIncident){
     const range=Math.hypot(state.position.x-event.x,state.position.z-event.z)
-    if(event.type==='horn'){
+    if(event.type==='pedestrian'){
+      if(event.strength>=4)say('Pedestrian collision')
+    }else if(event.type==='horn'){
       if(range>55||performance.now()-lastHorn<2700)return
       sound.trafficHorn(range)
       if(range<24&&!el('notice').textContent)say('Beep beep! · Traffic is backing up')
@@ -563,7 +565,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }
     const displaySpeed=Math.round(speed*2.23694)
     el('speed').textContent=String(displaySpeed)
-    el('gear').textContent=state.drifting&&speed>3?'↝':state.reverse?'R':'D'
+    el('gear').textContent=state.drifting&&speed>3?(state.steering<0?'↜':'↝'):state.reverse?'R':'D'
     const level=displaySpeed?2+18*(speed%14)/14:2
     bars.forEach((item,i)=>item.classList.toggle('on',i<level))
     map.drawSmall(p,yaw,cameraYaw,state.mode==='drive'||grid.active?undefined:state.carPosition,run.target,state.mode==='drive')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { contactShadow, material, Parts, shoeShadows } from './geometry'
+import {impactPose, type PedestrianBody} from './pedestrianImpact'
 import { walkingStride } from './gait'
 
 export type DriverSource = { model: T.Group, clips: T.AnimationClip[] }
@@ -9,6 +10,7 @@ export type WitnessPose = {
   step: number, walk: number, rise: number, open: number, side: number,
   car: { x: number, z: number, dx: number, dz: number, style: number, color: T.Color },
   ground: number,
+  reaction?: ReturnType<PedestrianBody['reaction']>,
 }
 
 const { lerp, smoothstep } = T.MathUtils
@@ -93,6 +95,7 @@ function actor(source: DriverSource | undefined, index: number) {
     if (mat.name === 'Hair') mat.color.setHex(index % 2 ? 0x282329 : 0x864b32)
     if (mat.name === 'Eyelashes' || mat.name === 'Eyebrows') mat.alphaTest = .1
   })
+  const poseImpact=impactPose(model)
   const mixer = new T.AnimationMixer(model)
   const action = (name: string) => {
     const clip = source?.clips.find(clip => clip.name === name)
@@ -170,9 +173,11 @@ function actor(source: DriverSource | undefined, index: number) {
     root.rotation.y = p.facing
     for (const { joint, q } of base) joint.quaternion.copy(q)
     if (idle && walk && crouch) {
-      crouch.weight = 1 - p.rise
-      idle.weight = p.rise * (1 - p.walk)
-      walk.weight = p.rise * p.walk
+      crouch.time=p.reaction?.clipTime??.21
+      const standing=p.rise*(1-(p.reaction?.brace??0))
+      crouch.weight = 1 - standing
+      idle.weight = standing * (1 - p.walk)
+      walk.weight = standing * p.walk
       idle.paused = true
       idle.time = t % idle.getClip().duration
       walk.time = (p.step / walkingStride % 1) * walk.getClip().duration
@@ -189,6 +194,13 @@ function actor(source: DriverSource | undefined, index: number) {
     root.getWorldQuaternion(world)
     root.getWorldPosition(worldPos)
 
+    poseImpact(p.reaction)
+    shade.scale.z=1+Math.sin(p.reaction?.tilt??0)
+    if (p.reaction) {
+      phone.visible=false
+      contacts?.()
+      return
+    }
     // Look down to dial, bring the phone to the right ear, then put it away.
     const take = smoothstep(t, 3.31, 3.96) * (1 - smoothstep(t, 10.07, 10.624))
     const lift = smoothstep(t, 4.295, 4.978) * (1 - smoothstep(t, 9.684, 10.18))

@@ -71,10 +71,14 @@ export function tireSlip(v:number, acceleration:number, loose:boolean, dt:number
 // tail steps out without accelerating the car sideways on every tick.
 export function driftArc(speed:number,slip:number,steer:number,throttle:number,grade:number,dt:number) {
   const load=Math.min(1,speed/6)
-  const yawRate=steer*load*Math.min(1.68,16/Math.max(1,speed))
-  const target=-steer*load*.61
-  const angle=slip+(target-slip)*(1-Math.exp(-4.1*dt))
+  // Curve the velocity vector into the turn first. The chassis rotates
+  // farther to let the rear slide out. Adding slip directly to travel
+  // used to swing the entire car across the opposite lane at speed.
+  const turn=steer*load*Math.min(1.37,gripLimit/Math.max(1,speed))*dt
+  const target=-steer*load*Math.min(.52,10/Math.max(1,speed))
+  const change=Math.max(-1.48*dt,Math.min(1.48*dt,(target-slip)*(1-Math.exp(-3.9*dt))))
+  const angle=slip+change
   const thrust=throttle*Math.min(7.4,145/Math.max(1,speed))
   const acceleration=thrust-.21-.018*speed**2-.11*speed*Math.abs(steer)-gravity*grade
-  return {speed:Math.max(0,speed+Math.max(-6,acceleration)*dt),angle,yawRate,acceleration:Math.max(-6,acceleration)}
+  return {speed:Math.max(0,speed+Math.max(-6,acceleration)*dt),angle,turn,acceleration:Math.max(-6,acceleration)}
 }

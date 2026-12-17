@@ -174,12 +174,14 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       state.drifting=handbrake&&throttle>.15&&Math.abs(turn)>.18&&forward>=-.3
       if(state.drifting){
         const total=driveVelocity.length()
-        const arc=driftArc(total,total>.35?Math.atan2(lateral,forward):0,turn,throttle,grade,dt)
-        driveYaw+=arc.yawRate*dt
+        const prior=total>.35?Math.atan2(lateral,forward)-spin*dt:0
+        const arc=driftArc(total,prior,turn,throttle,grade,dt)
+        const course=driveYaw+prior+arc.turn
+        driveYaw=course-arc.angle
         spin=damp(spin,0,4,dt)
         slip=arc.speed*Math.sin(arc.angle)
         acceleration=arc.acceleration
-        driveVelocity.set(Math.sin(driveYaw+arc.angle)*arc.speed,0,-Math.cos(driveYaw+arc.angle)*arc.speed)
+        driveVelocity.set(Math.sin(course)*arc.speed,0,-Math.cos(course)*arc.speed)
       }else{
         // Tiny residuals after contact must not repeatedly select the
         // service brake when the driver has requested the opposite gear.
@@ -365,7 +367,11 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     if (state.mode === 'drive') {
       avatar.seated(dt, steer)
       if (driveVelocity.lengthSq() > .12 || dx || dy) hero = damp(hero, 0, dx || dy ? 11 : 2.8, dt)
-      viewYaw = dampAngle(viewYaw, driveYaw + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
+      // Follow the path through a slide. A camera tied only to the nose
+      // would swing past the turn, making the road appear to move backward.
+      const course=Math.atan2(driveVelocity.x,-driveVelocity.z)
+      const offset=state.sliding&&!state.reverse?clamp(angleDelta(driveYaw,course),-.6,.6):0
+      viewYaw = dampAngle(viewYaw, driveYaw + offset + orbit, dx || manualLook > 0 ? 36 : 7.3, dt)
     } else if (state.mode === 'walk' && manualLook === 0) {
       if (!walking || steady > .28) viewYaw = dampAngle(viewYaw, footYaw, 5.5, dt)
       if (walking) tilt = damp(tilt, 0, 3.4, dt)
