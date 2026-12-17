@@ -1,4 +1,3 @@
-import {faceMaterial} from './expression'
 import * as T from 'three'
 
 // Two embroidered insignia share one texture. Draw the mountain silhouette,
@@ -192,33 +191,16 @@ vec3 fabric(vec3 p, vec2 uv, vec3 source) {
 }
 `
 
-const jaw = /* glsl */ `
-vec3 fabric(vec3 p, vec2 uv, vec3 source) {
-  float x = abs(p.x);
-  float top = .783 + .056 * smoothstep(.023,.093,x);
-  float jaw = smoothstep(.717,.744,p.y) * (1. - smoothstep(top-.021,top,p.y));
-  float cheek = smoothstep(-.083,-.046,p.z) * (1. - smoothstep(.09,.106,x));
-  vec2 underLip = vec2(x/.036,(p.y-.785)/.016);
-  float beard = jaw * cheek * smoothstep(.79,1.2,length(underLip));
-  float fade = 1. - smoothstep(.0004,.0021, length(fwidth(p)));
-  vec3 cell = fract(floor(p*898.) * vec3(.1331,.1511,.1137));
-  cell += dot(cell, cell.yzx + 24.91);
-  float hair = fract((cell.x + cell.y) * cell.z) - .5;
-  return source * (1. - beard * (.43 + .437 * fade * hair));
-}
-`
-
 export function dressPlayer(model: T.Group) {
   model.traverse(o => {
     if (!(o instanceof T.SkinnedMesh)) return
     // SkeletonUtils clones share materials with their source. Insulate the
     // player's wardrobe before touching any properties used by pedestrians.
     const mat = o.material = o.material.clone() as T.MeshStandardMaterial
-    faceMaterial(mat)
-    if (mat.name !== 'Outfit' && mat.name !== 'Shoes' && mat.name !== 'Skin') return
+    if (mat.name !== 'Outfit' && mat.name !== 'Shoes') return
     const badge = mat.name === 'Outfit' ? insignia() : undefined
-    const surface = badge ? jacket : mat.name === 'Shoes' ? shoe : jaw
-    mat.roughness = badge ? .62 : mat.name === 'Shoes' ? .49 : .592
+    const surface = badge ? jacket : shoe
+    mat.roughness = badge ? .62 : .49
     mat.customProgramCacheKey = () => 'slc-driver-' + mat.name
     mat.onBeforeCompile = shader => {
       const varying = 'varying vec3 vCloth;\n'

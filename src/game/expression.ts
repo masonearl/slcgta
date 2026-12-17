@@ -5,6 +5,9 @@ const {clamp, damp, smoothstep} = T.MathUtils
 // All turns are in the character's frame (+Z forward). Keep the additive
 // layer separate from the mixer, which can skip writing unchanged tracks.
 export function expression(rig: T.Object3D, seed: number) {
+  // Smile, alarm and lateral hair lag. Each actor owns its uniforms, even
+  // when several copies of the same GLB are visible.
+  const response=new T.Vector3()
   const joints: {bone:T.Object3D, base:T.Quaternion}[] = []
   const rotation = new T.Quaternion(), angles = new T.Euler()
   function joint(name: string) {
@@ -30,6 +33,7 @@ export function expression(rig: T.Object3D, seed: number) {
   }
   function reset() {
     yaw=pitch=gaze=lean=interest=encounter=0
+    response.set(0,0,0)
   }
   function animate(dt:number, turn:number, bend:number, moving:number, attention=0, lookingDown=0, reaction=0) {
     time+=dt
@@ -45,6 +49,11 @@ export function expression(rig: T.Object3D, seed: number) {
     pitch=damp(pitch,lookingDown+.022*scan+.013*breath,6,dt)
     lean=damp(lean,bend,6.5,dt)
     const live=1-reaction
+    const greeting=interest*smoothstep(encounter,.08,.48)
+    response.x=damp(response.x,(.13+.09*breath+.64*greeting)*live,5,dt)
+    response.y=reaction
+    const sway=moving*Math.sin(time*5.3)*.36+(yaw-target)*1.55
+    response.z=damp(response.z,clamp(sway,-1,1),8,dt)
     const angle=yaw*live
     chest?.(.009*breath*live,.11*angle,-lean*.67*live)
     neck?.(pitch*.38*live,angle*.32,lean*.19*live)
@@ -54,8 +63,8 @@ export function expression(rig: T.Object3D, seed: number) {
     const blink=Math.max(reaction*.87,(1-smoothstep(blinkTime,.12,.19))*smoothstep(blinkTime,0,.105))
     for (const {eye,upper,lower,brow} of eyes) {
       eye?.(.015*breath,clamp(gaze-yaw*.83,-.26,.26)*live)
-      upper?.(.044+.536*blink,0)
-      lower?.(-.012-.128*blink,0)
+      upper?.(.026+.551*blink+.024*response.x,0)
+      lower?.(-.016-.124*blink-.035*response.x,0)
       brow?.(-.07*interest+.14*reaction,0)
     }
   }
@@ -71,35 +80,5 @@ export function expression(rig: T.Object3D, seed: number) {
     interest=damp(interest,near&&encounter<1.32+seed%3*.23?1:0,near?6:11,dt)
     animate(dt,turn*.38,turn*.13,1,clamp(angle,-.89,.89)*interest,interest*(driving?.15:.025),reaction)
   }
-  return {restore,reset,animate,passing}
-}
-
-// MakeHuman's UV atlas places each iris on the opposite diagonal. Shade
-// beneath the upper lid, soften the whites and give the cornea a tiny glint.
-export function faceMaterial(mat:T.MeshStandardMaterial) {
-  if(mat.name==='Eyes'){
-    mat.roughness=.31
-    mat.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        #include <map_fragment>
-        vec2 iris=vMapUv-(vMapUv.x>vMapUv.y ? vec2(.705,.296) : vec2(.293,.701));
-        float r=length(iris);
-        float shade=mix(.33,.72,smoothstep(-.075,.065,iris.y));
-        vec3 tint=diffuseColor.rgb;
-        float light=dot(tint,vec3(.25,.6,.15));
-        tint=mix(vec3(light),tint,.70)*shade;
-        tint*=mix(.52,1.,smoothstep(.112,.136,r));
-        tint=mix(vec3(.004,.003,.003),tint,smoothstep(.041,.048,r));
-        float glint=1.-smoothstep(.006,.016,distance(iris,vec2(-.035,-.035)));
-        diffuseColor.rgb=tint+vec3(.66,.73,.81)*glint;
-      `)
-    }
-  }
-  if(mat.name==='Eyebrows'||mat.name==='Eyelashes'){
-    mat.transparent=true
-    mat.depthWrite=false
-    mat.alphaTest=.045
-    mat.opacity=mat.name==='Eyebrows'?.69:.47
-  }
-  if(mat.name==='Skin')mat.roughness=.69
+  return {response,restore,reset,animate,passing}
 }

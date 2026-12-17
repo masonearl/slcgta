@@ -1,3 +1,4 @@
+import {styleHead} from './portrait'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { contactShadow, material, Parts, shoeShadows } from './geometry'
@@ -93,8 +94,8 @@ function actor(source: DriverSource | undefined, index: number) {
     if (mat.name === 'Outfit') mat.color.setHex(clothes[index]).multiplyScalar(2.7)
     if (mat.name === 'Skin') mat.color.setHex(index % 2 ? 0xc58b77 : 0xf5d4be)
     if (mat.name === 'Hair') mat.color.setHex(index % 2 ? 0x282329 : 0x864b32)
-    if (mat.name === 'Eyelashes' || mat.name === 'Eyebrows') mat.alphaTest = .1
   })
+  if(source)styleHead(model,new T.Vector3(0,.5,0))
   const poseImpact=impactPose(model)
   const mixer = new T.AnimationMixer(model)
   const action = (name: string) => {

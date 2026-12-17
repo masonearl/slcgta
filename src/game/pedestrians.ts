@@ -1,9 +1,10 @@
+import {styleHead} from './portrait'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {streetwear} from './apparel'
-import {expression,faceMaterial} from './expression'
+import {expression} from './expression'
 import type {createGame, World} from '../game'
 import {contactShadow,shoeShadows} from './geometry'
 import {walkingStride} from './gait'
@@ -65,9 +66,8 @@ function rigFor(source:Source,index:number){
       if(mat.name==='Hair')mat.color.set([0x48322e,0x926e49,0x282222,0x998b7b,0x422f24][index%5])
       if(mat.name==='Outfit')mat.color.set(dyes[index]).multiplyScalar(2.3)
     }
-    faceMaterial(mat)
     if(fitted)streetwear(mat,actor.name)
-    if(fitted&&mat.name==='Skin'&&(index===1||index===4))mat.color.multiplyScalar(2.15)
+    if(fitted&&mat.name==='Skin'&&(index===1||index===4))mat.color.multiplyScalar(index===1?2.82:2.52)
   })
   const mixer=new T.AnimationMixer(actor)
   const clip=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(source.animations,name)!).play()
@@ -76,6 +76,7 @@ function rigFor(source:Source,index:number){
   idle.time=index*.31
   const stride=(source.scene.userData.stride??walkingStride)*scale
   const face=expression(actor,index+1)
+  styleHead(actor,face.response)
   function dispose(){
     const skeletons=new Set<T.Skeleton>()
     actor.traverse(o=>{if(o instanceof T.SkinnedMesh)skeletons.add(o.skeleton)})

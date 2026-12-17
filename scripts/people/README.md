@@ -33,5 +33,15 @@ The scene's `stride` value is metres per cycle. The runtime advances this
 phase using each person's actual travel and keeps impact reactions separate.
 All six additional face joints inherit the original MakeHuman weights.
 
+The packer gives the head a 544 × 1024 region of the skin texture. The
+remaining UV islands share a smaller copy of the original atlas. The head
+island must contain the topmost skin vertex and fit the source crop.
+The game shades facial hair on the skin and adds close-up hair detail
+at runtime, so a standalone GLB viewer only shows the underlying hairstyle.
+
 When adding an adult, add a profile in `cast.json`, a walking style in
-`pack.mjs`, and a corresponding slot in `src/game/pedestrians.ts`.
+`pack.mjs`, and a corresponding slot in `src/game/pedestrians.ts`. Set
+the eye-to-mouth distance in `src/game/portrait.ts` and the shade and
+guides in `src/game/hair.ts`. Inspect the front, sides and back in bright
+light and shade. Check that the hairline stays attached through a turn
+and the base hair still reads clearly beyond nine metres.

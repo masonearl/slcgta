@@ -1,3 +1,4 @@
+import {styleHead} from './portrait'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -138,6 +139,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
   const contacts = shoeShadows(walker,scene)
   let gait = gaitClock(), jumping = false
   const face = expression(scene, 0)
+  styleHead(scene,face.response)
   let steering = 0, lastYaw = 0
 
   function seated(dt: number, steer: number) {

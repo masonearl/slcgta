@@ -25,6 +25,47 @@ const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
 const loader=new GLTFLoader()
 loader.register(()=>({name:'mock',loadMaterial:async()=>new T.MeshStandardMaterial()}))
 
+// Keep the face at twice the old linear resolution without a second material
+// or sampler. Find the scalp's connected UV island (it overlaps the arm and
+// hand bounding boxes). Never split a triangle across the two atlas regions.
+async function skinAtlas(part) {
+  const ids=part.getIndices().getArray()
+  const pos=part.getAttribute('POSITION').getArray()
+  const uv=part.getAttribute('TEXCOORD_0').getArray()
+  const roots=Int32Array.from({length:pos.length/3},(_,i)=>i)
+  function root(i){return roots[i]===i?i:roots[i]=root(roots[i])}
+  let crown=ids[0]
+  for(let i=0;i<ids.length;i+=3){
+    const a=ids[i],b=ids[i+1],c=ids[i+2]
+    roots[root(a)]=root(b)
+    roots[root(b)]=root(c)
+    for(const v of [a,b,c])if(pos[v*3+1]>pos[crown*3+1])crown=v
+  }
+  const box={left:1304,top:364,width:744,height:1392}
+  const texture=part.getMaterial().getBaseColorTexture()
+  const image=sharp(texture.getImage())
+  const {width,height}=await image.metadata()
+  if(width!==2048||height!==2048)throw Error('Unexpected MakeHuman skin dimensions')
+  const face=await image.clone().extract(box).resize(544,1024,{fit:'fill'}).png().toBuffer()
+  const body=await image.resize(480,480).png().toBuffer()
+  const atlas=await sharp({create:{width:1024,height:1024,channels:3,background:'#392921'}})
+    .composite([{input:face,top:0,left:0},{input:body,top:0,left:544}])
+    .webp({quality:90}).toBuffer()
+  texture.setImage(atlas).setMimeType('image/webp')
+  for(const v of new Set(ids)){
+    const u=uv[2*v],t=uv[2*v+1]
+    if(root(v)===root(crown)){
+      const x=(u*width-box.left)/box.width,y=(t*height-box.top)/box.height
+      if(Math.min(x,y,1-x,1-y)<0)throw Error('Head outside skin crop')
+      uv[2*v]=x*544/1024
+      uv[2*v+1]=y
+    }else{
+      uv[2*v]=(544+u*480)/1024
+      uv[2*v+1]=t*480/1024
+    }
+  }
+}
+
 for (const [name,style] of Object.entries(styles)) {
   if (process.argv[2]&&!process.argv.includes(name)) continue
   const bytes=await readFile(name+'.glb')
@@ -38,6 +79,12 @@ for (const [name,style] of Object.entries(styles)) {
   // position buffer, so only touch vertices referenced by each primitive.
   for(const part of root.listMeshes()[0].listPrimitives()){
     const material=part.getMaterial().getName()
+    // Facial stubble and the close cut are now shaded on the animated skin.
+    if(material==='Skin details'||material==='Beard'){
+      root.listMeshes()[0].removePrimitive(part)
+      continue
+    }
+    if(material==='Skin')await skinAtlas(part)
     const pos=part.getAttribute('POSITION').getArray()
     const indices=part.getIndices(), ids=indices.getArray()
     if(material==='Shoes'&&!['Piper','June'].includes(name)){
@@ -53,7 +100,11 @@ for (const [name,style] of Object.entries(styles)) {
       const hip=root.listNodes().find(n=>n.getName()==='Hips').getTranslation()[1]
       for(const id of new Set(ids)){
         const y=pos[id*3+1]-hip
-        if(y<.15)pos[id*3+1]+=.046*T.MathUtils.smoothstep(y,-.06,.054)
+        if(y>=.15)continue
+        const band=T.MathUtils.smoothstep(y,-.045,.025)
+        pos[id*3+1]+=.046*band
+        pos[id*3]+=.002*band*Math.sign(pos[id*3])
+        pos[id*3+2]+=.027*band*T.MathUtils.smoothstep(pos[id*3+2],.012,.104)
       }
     }
   }
@@ -70,7 +121,7 @@ for (const [name,style] of Object.entries(styles)) {
     c.getSampler().setInput(input).setOutput(output)
   }
   await doc.transform(prune(),dedup(),resample(),
-    textureCompress({encoder:sharp,targetFormat:'webp',resize:[768,768],quality:83}),
+    textureCompress({encoder:sharp,formats:/^image\/(png|jpeg)$/,targetFormat:'webp',resize:[768,768],quality:83}),
     meshopt({encoder:MeshoptEncoder,level:'medium'}))
   await io.write('../../public/game/people/'+name+'.glb',doc)
   console.log(name,stride.toFixed(3))
