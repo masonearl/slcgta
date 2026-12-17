@@ -435,12 +435,23 @@ export function createTraffic(scene: T.Scene, world: World, roads: number[][][],
     bins.clear()
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i]
+      if (firstFrame) {
+        if (car.cruise && car.lane.lights) {
+          car.progress = startingProgress(car.lane, car.progress)
+          locate(car)
+        }
+        // Street links can start in any lane, including beside a queued
+        // vehicle. Leave room for both bumpers and one braking distance.
+        // Do this once after signal placement, even when starting on foot.
+        const p = state.carPosition
+        const clearance = 6 + car.speed ** 2 / (2 * 8.9)
+        if ((car.x - p.x) ** 2 + (car.z - p.z) ** 2 < clearance ** 2) {
+          cars.splice(i--, 1)
+          continue
+        }
+      }
       if (car.cruise === 0 && !car.drift) continue
       if(!distantStep&&!firstFrame&&(car.x-camera.x)**2+(car.z-camera.z)**2>600**2)continue
-      if (firstFrame && car.lane.lights) {
-        car.progress = startingProgress(car.lane, car.progress)
-        locate(car)
-      }
       const id = cellId(Math.floor(car.x / cellSize), Math.floor(car.z / cellSize))
       car.nextInCell = bins.get(id) ?? -1
       bins.set(id, i)

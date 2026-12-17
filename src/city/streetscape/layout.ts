@@ -1,3 +1,4 @@
+import gallivan from '../blocks/gallivan-street.json'
 import edison from '../blocks/edison-street.json'
 import regent from '../blocks/regent-street.json'
 import bennett from '../blocks/bennett-street.json'
@@ -191,7 +192,8 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
   const hasSocial=segments.some(s=>s.name==='Social Hall Avenue'&&s.z>1000&&s.z<1040)
   const onBennett=(x:number,z:number)=>x>7&&x<236&&z>1146&&z<1374
   const onEdison=(x:number,z:number)=>x>6&&x<235&&z>1381&&z<1614
-  const surveyed=(x:number,z:number)=>hasSocial&&(onEdison(x,z)||onBennett(x,z)||
+  const onGallivan=(x:number,z:number)=>x> -235&&x< -8&&z>1380&&z<1615
+  const surveyed=(x:number,z:number)=>hasSocial&&(onGallivan(x,z)||onEdison(x,z)||onBennett(x,z)||
     (x> -237&&x< -8&&z>1146&&z<1374)||
     (z>901&&z<1129&&((x>7&&x<236)||(x> -236&&x< -9))))
   function curbPoint(x:number,z:number){
@@ -206,6 +208,11 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
       z+=(z-s.z-t*s.dz)*push
     }
     return {x,z}
+  }
+  if(hasSocial)for(const item of gallivan.fixtures){
+    const {x,z}=curbPoint(item.x,item.z)
+    const yaw=Math.atan2(item.dir[0],item.dir[1])
+    add({x,z,yaw,type:item.type as Fixture['type'],source:item.id,capacity:item.capacity},.38)
   }
   if(hasSocial)for(const item of edison.fixtures){
     const {x,z}=curbPoint(item.x,item.z)
@@ -361,6 +368,9 @@ export function layout(roads: number[][][], names: string[], radii: number[], av
         if (z<1134 && surveyed(x,z) && ((x>225 && (Math.abs(z-937)<9 || Math.abs(z-959)<5)) ||
           (z>1123 && (Math.abs(x-58.3)<5 || Math.abs(x-136)<5)) ||
           (z>1023 && z<1030 && [89.8,123.8,139.3].some(u=>Math.abs(x-u)<5)))) continue
+        if(onGallivan(x,z)&&((z<1398&&x> -154&&x< -89)||
+          (z>1601&&[-131.7,-76.6].some(u=>Math.abs(x-u)<5.2))||
+          (x< -224&&Math.abs(z-1484)<12)||(z>1516&&z<1528&&x> -72&&x< -28)))continue
         if(onEdison(x,z)&&((z<1399&&[79,104].some(u=>Math.abs(u-x)<5.9))||
           (z>1601&&Math.abs(x-106.1)<7.3)||(x>221&&[1444,1556].some(v=>Math.abs(v-z)<6.6))||
           (Math.abs(x-139)<5.7&&[1438,1444,1456,1477,1501,1513].some(v=>Math.abs(v-z)<5.4))))continue

@@ -268,6 +268,11 @@ test('inspect a block, switch areas and drive a street-level approach',async({pa
   await expect(page.locator('#items button')).toHaveCount(41)
   await expect(page.locator('#views a')).toHaveCount(19)
   await expect(page.locator('#views a[href="/?view=cinemas"]')).toBeVisible()
+  await page.click('#next')
+  await expect(page.locator('#name')).toContainText('Gallivan Center')
+  await expect(page.locator('#stats')).toContainText('33 outlines and parts · 33 lidar heights')
+  await expect(page.locator('#views a[href="/?view=skywalk"]')).toBeVisible()
+  await expect(page.locator('#views a[href="/?view=rink"]')).toBeVisible()
   await page.fill('#find','Tanner')
   await expect(page.locator('#name')).toHaveText('Social Hall')
   await page.click('#layer')
@@ -373,4 +378,16 @@ test('find the two bar entrances and drive past each frontage',async({page})=>{
     await expect(page.locator('#speed')).not.toHaveText('0')
     await page.keyboard.up('w')
   }
+})
+
+test('the Gallivan rink starts on foot and leaves the car on the street after reset',async({page})=>{
+  await page.goto('/?view=rink')
+  await expect(page.locator('#start')).toBeHidden({timeout:45_000})
+  await expect(page.locator('#hints')).toContainText('Walk')
+  await page.keyboard.press('v')
+  await expect(page.locator('#hints')).toContainText('Altitude')
+  await page.keyboard.press('r')
+  await expect(page.locator('#hints')).toContainText('Walk')
+  await page.keyboard.press('f')
+  await expect(page.locator('#hints')).toContainText('Walk')
 })

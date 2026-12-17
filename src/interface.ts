@@ -160,7 +160,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
   function reset(){
     run.cancel();grid.leave()
     game.reset()
-    resume();say('Vehicle respawned')
+    resume();say(state.mode==='walk'?'On foot · car parked on Gallivan Ave':'Vehicle respawned')
   }
   function headlights(){
     const active=game.toggleLights()

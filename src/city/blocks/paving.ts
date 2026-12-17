@@ -1,3 +1,4 @@
+import gallivan from './gallivan-street.json'
 import edison from './edison-street.json'
 import regent from './regent-street.json'
 import bennett from './bennett-street.json'
@@ -105,9 +106,57 @@ export function socialPaving(trees:number[]){
     for(let j=0;j<n;j++)c.fillRect(x,z+j*2.67,4.89,.15)
   }
   for(let j=0;j<=9;j++)c.fillRect(53+j*2.72,1599.7,.21,5.2)
+  // The plaza spans an underground garage. Keep the paved terrace separate
+  // from the two grass seating areas and from the roadway on Gallivan Ave.
+  c.fillStyle='#008080'
+  for(const [x,z,w,h] of [[-233,1387,219,16],[-233,1398,12,205],[-225,1463,50,49],
+      [-180,1397,139,132],[-24,1397,11,206],[-230,1599,217,14],[-176,1512,161,27],
+      [-185,1524,17,79],[-169,1540,9,63],[-71,1530,13,73]])
+    c.fillRect(x,z,w,h)
+  for(const area of gallivan.plazas){path(area);c.fill()}
+  c.lineWidth=3.2;c.strokeStyle='#008080'
+  for(const line of gallivan.walks){path(line);c.stroke()}
+  c.fillStyle='#ff00ff'
+  for(const area of gallivan.green){path(area);c.fill()}
+  c.fillStyle='#008080'
+  c.fillRect(-131,1441.4,35,2.21)
+  c.fillRect(-142.7,1421.7,14.6,22)
+  c.fillStyle='#005151'
+  for(const z of [1421.6,1441,1443.7,1469,1497.3])c.fillRect(-178,z,126,.53)
+  for(const x of [-166,-143,-130.1,-97,-66.7,-56])c.fillRect(x,1398,.49,119)
+  // Closely spaced tread lines follow the mapped stairs without inserting
+  // vertical collision walls across the walk.
+  for(const [a,...rest] of gallivan.stairs){
+    const b=rest[rest.length-1]
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1])
+    c.save();c.translate(a[0],a[1]);c.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
+    c.fillStyle='#008080';c.fillRect(0,-1.39,length,2.78)
+    c.fillStyle='#003232'
+    for(let u=0;u<length;u+=.52)c.fillRect(u,-1.39,.18,2.78)
+    c.restore()
+  }
+  c.fillStyle='#ff0000'
+  for(const [id,d] of [['3663415241',-1],['3663415242',1]] as const){
+    const [x,z]=gallivan.entries[id]
+    c.fillRect(x,z-2.13,d*31,4.26)
+  }
+  for(const area of gallivan.parking){path(area);c.fill()}
+  for(const line of gallivan.drives){
+    c.strokeStyle='#ff0000';c.lineWidth=5.92;path(line);c.stroke()
+  }
+  c.fillStyle='#ffffff'
+  path(gallivan.rink);c.fill()
+  c.save()
+  c.translate(-135.7,1432.5)
+  c.fillStyle='#002424'
+  for(let i=0;i<12;i++){
+    c.fillRect(-.11,-6.56,.22,5.24)
+    c.rotate(Math.PI/6)
+  }
+  c.restore()
   for(let i=0;i<trees.length;i+=2){
     const x=trees[i]*.1,z=trees[i+1]*.1
-    if(!(x>6&&x<236&&z>1381&&z<1615)&&
+    if(!((x>6&&x<236||x> -236&&x< -8)&&z>1381&&z<1615)&&
        (x< -235||x>233||(x> -10&&x<8)||z<904||z>1368||(z>1127&&z<1151)))continue
     c.fillStyle='#0000ff'
     c.fillRect(x-.71,z-.71,1.42,1.42)

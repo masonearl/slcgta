@@ -114,5 +114,33 @@
       "roctaco": "Roctaco",
       "floral": "Cramer House"
     }
+  },
+  "central--122-1497": {
+    "model": "gallivan",
+    "title": "Gallivan Center · Main to State",
+    "status": "Reviewed",
+    "date": "2026-12-16",
+    "notes": "33 mapped outlines in nine groups including One Utah Center, Wells Fargo Center and Brooks Arcade. Winter rink, plaza artwork, tenants, bridge clearance and rear elevations are approximations. Three links start on foot.",
+    "views": {
+      "oneutah": "One Utah Center",
+      "plazaentry": "Main entrance",
+      "wellscenter": "Wells Fargo",
+      "chase": "Chase",
+      "gallivan": "200 South",
+      "marriott": "Marriott",
+      "cityhotel": "State entrance",
+      "brooks": "Brooks Arcade",
+      "arcade": "Celtic Bank",
+      "gallery": "Broadway garage",
+      "spitz": "Spitz",
+      "wellssouth": "South tower",
+      "skywalk": "Glass bridge",
+      "gallivanave": "Gallivan Ave",
+      "scratch": "From Scratch",
+      "mamai": "Kafé Mamai",
+      "stage": "Stage · walk",
+      "rink": "Ice rink · walk",
+      "hall": "Hall · walk"
+    }
   }
 }

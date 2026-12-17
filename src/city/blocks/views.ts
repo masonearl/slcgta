@@ -1,8 +1,27 @@
 import type {Spawn} from '../../game'
 
 // Reproducible street-level approaches to each block. Restrict incoming
-// links to reviewed road positions, independent of save data.
+// links to reviewed road and pedestrian positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  oneutah:{x:-236.7,z:1502,yaw:0,cameraYaw:.448,cameraTilt:-.414},
+  plazaentry:{x:-235.9,z:1495,yaw:0,cameraYaw:1.07},
+  wellscenter:{x:-236.7,z:1566,yaw:0,cameraYaw:1.06,cameraTilt:-.06},
+  chase:{x:-221,z:1380,yaw:Math.PI/2,cameraYaw:2.35,cameraTilt:-.13},
+  gallivan:{x:-149,z:1380,yaw:Math.PI/2,cameraYaw:2.29},
+  marriott:{x:-76,z:1380,yaw:Math.PI/2,cameraYaw:2.31,cameraTilt:-.32},
+  cityhotel:{x:-7.6,z:1427,yaw:Math.PI,cameraYaw:-2.54,cameraTilt:-.21},
+  brooks:{x:-7.6,z:1537,yaw:Math.PI,cameraYaw:-2.46,cameraTilt:-.13},
+  arcade:{x:-5.8,z:1616,yaw:-Math.PI/2,cameraYaw:-.91,cameraTilt:-.108},
+  gallery:{x:-68,z:1616,yaw:-Math.PI/2,cameraYaw:-.93,cameraTilt:-.11},
+  spitz:{x:-129,z:1616,yaw:-Math.PI/2,cameraYaw:-.78},
+  wellssouth:{x:-168,z:1616,yaw:-Math.PI/2,cameraYaw:-.99,cameraTilt:-.31},
+  skywalk:{x:-176,z:1592,yaw:0,cameraYaw:.04,cameraTilt:-.036},
+  gallivanave:{x:-28,z:1529.5,yaw:-Math.PI/2,cameraYaw:-1.52},
+  scratch:{x:-98,z:1530,yaw:-Math.PI/2,cameraYaw:-2.42},
+  mamai:{x:-130,z:1529.4,yaw:Math.PI/2,cameraYaw:.98},
+  stage:{x:-83,z:1527.4,yaw:-Math.PI/2,onFoot:{x:-112,z:1443,yaw:Math.PI},cameraTilt:-.12},
+  rink:{x:-83,z:1527.4,yaw:-Math.PI/2,onFoot:{x:-80,z:1456,yaw:0},cameraTilt:-.07},
+  hall:{x:-83,z:1527.4,yaw:-Math.PI/2,onFoot:{x:-115,z:1434,yaw:.68},cameraTilt:-.11},
   parkside:{x:5.5,z:1442,yaw:0,cameraYaw:.65,cameraTilt:-.156},
   terrace:{x:4.5,z:1484,yaw:0,cameraYaw:.74},
   aster:{x:4.5,z:1541,yaw:0,cameraYaw:.68,cameraTilt:-.19},

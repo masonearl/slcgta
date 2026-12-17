@@ -146,6 +146,16 @@ All 17 approaches were checked in Chrome with labels hidden by day and at twilig
 
 A local Chrome run at 1728 × 1117 and 2× scale with adaptive resolution started at The Aster. Driving averaged 60.1 fps with a 19 ms 95th percentile frame and a 21 ms maximum. Walking averaged 60.2 fps with a 21 ms 95th percentile and a 23 ms maximum. The first load took 5.0 seconds. These short measurements apply to this device.
 
-**Next in the queue** is [Main Street to State Street, 200 South to 300 South](https://slcgta.dev/blocks/#central/central--122-1497). Its index contains 33 outlines and parts.
+## Gallivan Center · exterior reviewed December 16, 2026
+
+[Main Street to State Street, 200 South to 300 South](https://slcgta.dev/blocks/#central/central--122-1497) covers 33 outlines in nine groups. The [survey, photographic references and limits](gallivan/survey.md) describe the two Main Street towers, Brooks Arcade, Marriott, the garage, café row and plaza. Try the [stage](https://slcgta.dev/?view=stage), [hall](https://slcgta.dev/?view=hall) or [rink](https://slcgta.dev/?view=rink) on foot. The car stays on Gallivan Avenue.
+
+| Weechquootee Place | State and Broadway |
+| --- | --- |
+| [![Drive under the bridge](views/gallivan-skywalk.jpg)](https://slcgta.dev/?view=skywalk) | [![Brooks Arcade on the corner](views/gallivan-arcade.jpg)](https://slcgta.dev/?view=arcade) |
+
+The skywalk approach in local Chrome at 1728 × 1117 and 2× scale with adaptive resolution took 5.3 seconds to load. Driving averaged 60.0 fps with a 19 ms 95th percentile and 31 ms maximum. Walking averaged 60.2 fps with a 19 ms 95th percentile and 23 ms maximum. These short measurements apply to this device.
+
+**Next in the queue** is [State Street to 200 East, 300 South to 400 South](https://slcgta.dev/blocks/#central/central-123-1742). Its index contains 12 outlines and parts.
 
 Block boundaries, outline associations and tree positions are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The atlas uses the same [USDA photography and USGS relief sources](../../public/geo/README.md) as the game. Screenshots show the game with its own modeled geometry.

@@ -28,7 +28,7 @@ export interface World {
   bounds?: Obstacle
 }
 
-export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number }
+export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number; onFoot?: { x: number; z: number; yaw: number } }
 export type Mode = 'drive' | 'walk' | 'drone'
 
 const { clamp, damp, lerp, smoothstep } = T.MathUtils
@@ -384,6 +384,14 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     state.sliding=state.drifting=false
     steer = 0
     drive(0, 0, 0, false)
+    // Pedestrian atlas stops leave the car at a separate street position.
+    // Reuse normal exit and collision handling, including after a reset.
+    if (home.onFoot && interact()) {
+      const {x,z,yaw} = home.onFoot
+      walker.set(x, ground(x,z), z)
+      footYaw = yaw
+      moveFeet(0, 0, 0, false, false)
+    }
     recenter(home.cameraYaw, home.cameraTilt)
   }
 

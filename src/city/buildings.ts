@@ -2,6 +2,7 @@ import {templeSpires} from './details'
 import {fisherBrewing} from './fisher'
 import {landmark,gap} from '../game/breakables'
 import type {Obstacle} from '../game/collision'
+import {gallivanBlock} from './blocks/gallivan'
 import {edisonBlock} from './blocks/edison'
 import {regentBlock} from './blocks/regent'
 import {bennettBlock} from './blocks/bennett'
@@ -258,6 +259,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   const civicRoof = new T.Color(0x606665)
   const paleRoof = new T.Color(0x9b9894)
 
+  const gallivan=central?gallivanBlock(heightAt):undefined
   const edison=central?edisonBlock(heightAt):undefined
   const regent=central?regentBlock(heightAt):undefined
   const bennett=central?bennettBlock(heightAt):undefined
@@ -325,6 +327,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
     const top = Math.max(ground+h, high+1.2+rise)
     const arts=regent?.model(pts,minX,minZ,maxX,maxZ)
       ||edison?.model(pts,minX,minZ,maxX,maxZ)
+      ||gallivan?.model(pts,minX,minZ,maxX,maxZ)
     if(arts){
       const {maxY,target,rings}=arts
       if(!arts.raised){
@@ -378,6 +381,7 @@ export function createBuildings(features:number[][], heightAt:GroundHeight,
   }
 
   const details:T.Group[]=[]
+  if(gallivan)group.add(gallivan.build(dusk,obstacles))
   if(edison)group.add(edison.build(dusk,obstacles))
   if(regent)group.add(regent.build(dusk))
   for(const layer of [block,east,bennett])if(layer){

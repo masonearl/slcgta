@@ -41,6 +41,23 @@ test('a struck car transfers momentum to a second car, which stops at the wall',
       }
       return impact
     }
+    // Starting on the same seeded lane must leave the player's spot
+    // clear. This includes a parked player during a pedestrian start.
+    const initial=positions()
+    for(const p of [initial.find(p=>Math.abs(p.z+5.81)<1),initial.find(p=>Math.abs(p.x-382.14)<.01)]){
+      assert.ok(p)
+      const scene2=new T.Scene()
+      const player=createGame(scene2,new T.PerspectiveCamera(),world,{x:p.x,z:p.z,yaw:0,onFoot:{x:p.x-12,z:p.z,yaw:0}})
+      const other=createTraffic(scene2,world,[[[0,0],[0,450],[380,450],[380,0],[0,0]]],['Main Street'],[7])
+      assert.equal(other.update(0,player.state),undefined)
+      for(let j=0;j<6;j+=2){
+        const mesh=other.group.children[j]
+        for(let i=0;i<mesh.count;i++){
+          const a=mesh.instanceMatrix.array
+          assert.ok(Math.hypot(a[16*i+12]-p.x,a[16*i+14]-p.z)>=6)
+        }
+      }
+    }
     const curb=()=>positions().filter(p=>Math.abs(p.z+5.81)<1).map(p=>p.x)
     assert.ok(curb().some(x=>Math.abs(x-143.55)<.05))
     assert.ok(curb().some(x=>Math.abs(x-101.36)<.05))
