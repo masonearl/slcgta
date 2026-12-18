@@ -3,7 +3,7 @@ import * as T from 'three'
 // Cosmetic deformation only. Use immutable rest positions to keep impact
 // zones bounded. A reset restores the exact source mesh without a reload.
 export function crumple(body:T.Group) {
-  const original=new Map<T.BufferGeometry,Float32Array>()
+  const original=new Map<T.BufferGeometry,{positions:Float32Array,normals?:Float32Array}>()
   const dents=[0,0,0,0] // nose, tail, right door, left door
   function strike(right:number,forward:number,closing:number) {
     if(closing<6)return
@@ -15,8 +15,11 @@ export function crumple(body:T.Group) {
       if(!(item instanceof T.Mesh))continue
       const geo:T.BufferGeometry=item.geometry
       const points=geo.getAttribute('position')
-      if(!original.has(geo))original.set(geo,new Float32Array(points.array))
-      const data=original.get(geo)!
+      if(!original.has(geo)){
+        const normals=geo.getAttribute('normal')
+        original.set(geo,{positions:new Float32Array(points.array),normals:normals&&new Float32Array(normals.array)})
+      }
+      const data=original.get(geo)!.positions
       for(let i=0;i<points.count;i++){
         const x=data[3*i],y=data[3*i+1],z=data[3*i+2]
         const end=T.MathUtils.smoothstep(Math.abs(z),1.62,2.34)*dents[z>0?1:0]
@@ -33,11 +36,17 @@ export function crumple(body:T.Group) {
     }
   }
   function repair(){
-    for(const [geo,data] of original){
+    for(const [geo,{positions,normals}] of original){
       const points=geo.getAttribute('position')
-      points.array.set(data)
+      points.array.set(positions)
       points.needsUpdate=true
-      geo.computeVertexNormals()
+      // The merged panels are non-indexed. Recomputing here would leave
+      // every section faceted after even a minor repair.
+      if(normals){
+        const normal=geo.getAttribute('normal')
+        normal.array.set(normals)
+        normal.needsUpdate=true
+      }else geo.deleteAttribute('normal')
     }
     original.clear()
     dents.fill(0)

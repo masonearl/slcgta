@@ -56,6 +56,9 @@ test('cosmetic damage follows the direction of the hit and repairs exactly',()=>
   const panel=new BufferGeometry()
   const pos=new Float32BufferAttribute([0,.6,-2.3, 0,.7,2.3, .95,.48,.22],3)
   panel.setAttribute('position',pos)
+  const smooth=new Float32BufferAttribute([0,0,-1, 0,0,1, 1,0,0],3)
+  panel.setAttribute('normal',smooth)
+  const normals=smooth.array.slice()
   const body=new Group()
   body.add(new Mesh(panel))
   const mesh=crumple(body),before=pos.array.slice()
@@ -67,8 +70,10 @@ test('cosmetic damage follows the direction of the hit and repairs exactly',()=>
   assert.equal(pos.getX(2),before[6])
   mesh.strike(1,0,18)
   assert.ok(pos.getX(2)<before[6])
+  assert.notDeepEqual(panel.getAttribute('normal').array,normals)
   mesh.repair()
   assert.deepEqual(pos.array,before)
+  assert.deepEqual(panel.getAttribute('normal').array,normals)
 })
 
 import {steeringRate} from '../src/game/dynamics.ts'

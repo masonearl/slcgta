@@ -5,84 +5,143 @@ import { Parts, material, type Point } from './geometry'
 export const axle = 1.385
 export const radius = .348
 
-// Revolve a radial profile around a wheel's local X axis. Rounded shoulders,
-// deep water channels and side-wall beads stay readable at ground level.
-function rubber(p: Parts, mat: T.Material) {
-  const tread = [
-    [-.143, .264], [-.145, .304], [-.139, .327], [-.124, .342], [-.109, .345],
-    [-.081, .347], [-.078, .34], [-.069, .34], [-.067, .347], [-.032, radius],
-    [-.03, .341], [-.021, .341], [-.02, radius], [.02, radius], [.021, .341],
-    [.03, .341], [.032, radius], [.067, .347], [.069, .34], [.078, .34],
-    [.081, .347], [.109, .345], [.124, .342], [.139, .327], [.145, .304],
-    [.145, .286], [.147, .284], [.147, .279], [.143, .274], [.135, .263],
+// One small linear height/albedo tile for all four tires. Roll it with the
+// rubber, including the notches across the shoulders. Let mipmaps take out
+// the fine sipes first when the wheel gets small on screen.
+function tireRubber() {
+  const size=256, pixels=new Uint8Array(size*size*4)
+  const gap=(v:number)=>Math.abs(v-Math.round(v))
+  const {smoothstep}=T.MathUtils
+  for(let j=0;j<size;j++){
+    const across=(j+.5)/size-.5
+    const width=Math.abs(across)
+    for(let i=0;i<size;i++){
+      const along=(i+.5)/size
+      const slot=along*7+(across<0?.46:0)
+      const shoulder=gap(slot+width*1.94)
+      const block=gap(slot-width*3.2-.25)
+      const line=width<.054 ? 1 : width<.17 ? block : shoulder
+      const cut=1-smoothstep(line,.045,.098)
+      const fine=1-smoothstep(gap(slot+width*2.32+.36),.009,.034)
+      const channel=1-smoothstep(Math.min(Math.abs(width-.054),Math.abs(width-.17)),.009,.016)
+      const tread=(.9-.74*Math.max(channel,cut)-.24*fine)
+      const flank=.58+.085*Math.cos(width*210)+.09*smoothstep(gap(along*45),.12,.32)
+      const value=255*T.MathUtils.clamp(T.MathUtils.lerp(tread,flank,smoothstep(width,.304,.354)),.08,1)
+      const k=(j*size+i)*4
+      pixels[k]=pixels[k+1]=pixels[k+2]=value
+      pixels[k+3]=255
+    }
+  }
+  const map=new T.DataTexture(pixels,size,size)
+  map.wrapS=T.RepeatWrapping
+  map.repeat.x=8
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.anisotropy=4
+  map.needsUpdate=true
+  return new T.MeshStandardMaterial({name:'Tread',color:0x373a3e,roughness:.84,map,bumpMap:map,bumpScale:.004})
+}
+
+function rubber(p: Parts) {
+  // True longitudinal channels with the texture running across the lips.
+  // The third component is the distance across the *unrolled* tire.
+  const section=[
+    [0,radius,0],[.02,radius,.043],[.022,.34,.047],[.029,.34,.061],[.031,radius,.065],
+    [.073,.347,.158],[.075,.339,.163],[.082,.339,.177],[.084,.347,.182],
+    [.112,.344,.241],[.126,.34,.275],[.137,.329,.307],
+    [.144,.314,.353],[.146,.296,.403],[.145,.284,.449],[.137,.267,.5],
   ]
-  p.add(new T.LatheGeometry(tread.map(([x, r]) => new T.Vector2(r, x)), 44).rotateZ(-Math.PI / 2), mat)
+  const profile=[...section.slice(1).reverse().map(([x,r,t])=>[-x,r,-t]),...section]
+  const skin=new T.LatheGeometry(profile.map(([x,r])=>new T.Vector2(r,x)),56)
+  const uv=skin.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setY(i,.5+profile[i%profile.length][2])
+  p.add(skin.rotateZ(-Math.PI/2),tireRubber())
 }
 
 export function wheelAssembly() {
-  const tire = material(0x18191d, .822)
-  const black = material(0x191a1d, .352, .38)
-  const spoke = material(0xc7c9ce, .32, .53)
-  const rotor = material(0x656368, .47, .56)
-  const rim = material(0xe4e6e7, .23, .64)
-  const p = new Parts()
-  const disc = (mat: T.Material, r: number, depth: number, x: number) =>
-    p.add(new T.CylinderGeometry(r, r, depth, 40).rotateZ(Math.PI / 2), mat, x)
-  const ring = (mat: T.Material, r: number, thickness: number, x: number) =>
-    p.add(new T.TorusGeometry(r, thickness, 6, 40).rotateY(Math.PI / 2), mat, x)
-  rubber(p, tire)
-  disc(black, .269, .134, .008)
-  ring(black, .26, .014, .135)
-  ring(rim, .266, .0036, .149)
-  ring(rim, .252, .0018, .148)
-  ring(tire, .308, .0021, .144)
-  disc(rotor, .211, .014, .091)
-  disc(black, .124, .02, .101)
-  for (let i = 0; i < 32; i++) {
-    const a = i * Math.PI / 16
-    const r = i % 2 ? .192 : .175
-    p.add(new T.CircleGeometry(.0063, 5).rotateY(Math.PI / 2), black, .099, r * Math.cos(a), r * Math.sin(a))
+  const black=material(0x272a2f,.38,.35)
+  const spoke=material(0x666e76,.33,.58)
+  const rotor=material(0x888689,.48,.54)
+  const rim=material(0xe5e9ee,.24,.56)
+  const p=new Parts()
+  const disc=(mat:T.Material,r:number,depth:number,x:number)=>
+    p.add(new T.CylinderGeometry(r,r,depth,r>.15?48:24).rotateZ(Math.PI/2),mat,x)
+  const ring=(mat:T.Material,r:number,thickness:number,x:number)=>
+    p.add(new T.TorusGeometry(r,thickness,5,r>.22?48:r>.08?32:20).rotateY(Math.PI/2),mat,x)
+  rubber(p)
+  disc(black,.269,.134,.008)
+  // Barrel, stepped machined bead, molded sidewall ridges.
+  p.add(new T.CylinderGeometry(.259,.259,.094,52,1,true).rotateZ(Math.PI/2),black,.106)
+  ring(spoke,.255,.013,.14)
+  ring(rim,.264,.0038,.151)
+  ring(black,.28,.0025,.145)
+  ring(black,.313,.0016,.143)
+  disc(rotor,.214,.014,.091)
+  disc(black,.11,.024,.103)
+  ring(spoke,.205,.002,.099)
+  ring(spoke,.126,.0025,.1)
+  for(let i=0;i<16;i++)for(let j=0;j<3;j++){
+    const angle=i*Math.PI/8+j*.081,r=.197-.023*j
+    p.add(new T.CircleGeometry(.005,6).rotateY(Math.PI/2),black,.099,r*Math.cos(angle),r*Math.sin(angle))
   }
-  for (let i = 0; i < 10; i++) {
-    // Pair spokes into five split arms. A single polished rim marker,
-    // sidewall lettering bars and tread give the eye a full-turn reference.
-    const angle = Math.floor(i/2)*Math.PI*2/5 + (i%2 ? .187 : -.187)
-    p.add(new T.BoxGeometry(.029, .22, .031).rotateZ(-.05).rotateX(.078).translate(.149, .151, 0).rotateX(angle), spoke)
-    p.add(new T.BoxGeometry(.007, .22, .007).rotateZ(-.05).translate(.163, .151, 0).rotateX(angle), rim)
-    p.add(new T.BoxGeometry(.024, .15, .015).rotateX(-.31).translate(.148, .185, -.026).rotateX(angle), black)
-    if (i % 2 === 0) {
-      p.add(new T.CylinderGeometry(.009, .009, .014, 6).rotateZ(Math.PI / 2), rim,
-        .172, .043 * Math.cos(angle), .043 * Math.sin(angle))
+  // Forged Y spokes. Each section specifies radius, offset from the
+  // spoke axis, half width and axial depth. The bright bevels form a
+  // continuous highlight out to the rim even under diffuse lighting.
+  for(let i=0;i<5;i++){
+    const angle=i*Math.PI*.4,cos=Math.cos(angle),sin=Math.sin(angle)
+    const point=(x:number,r:number,t:number):Point=>[x,cos*r-sin*t,sin*r+cos*t]
+    for(const sign of [-1,1]){
+      const path=[
+        [.051,.014,.017,.163],[.088,.015,.016,.17],[.135,.026,.013,.183],
+        [.204,.052,.011,.179],[.25,.061,.015,.157]
+      ]
+      const rows=path.map(([r,t,w,x])=>{
+        const mid=t*sign
+        return [point(.133,r,mid-w),point(x-.006,r,mid-w),point(x,r,mid-w+.005),
+          point(x,r,mid+w-.005),point(x-.006,r,mid+w),point(.133,r,mid+w)].reverse()
+      })
+      p.surface(spoke,rows.map(row=>row.slice(0,2)))
+      p.surface(rim,rows.map(row=>row.slice(1,5)))
+      p.surface(spoke,rows.map(row=>row.slice(4)))
     }
+    // Recessed six-sided fasteners, not painted dots on the centre cap.
+    const bolt=angle+Math.PI/5
+    const y=.044*Math.cos(bolt),z=.044*Math.sin(bolt)
+    p.add(new T.CylinderGeometry(.014,.014,.008,12).rotateZ(Math.PI/2),black,.165,y,z)
+    p.add(new T.CylinderGeometry(.009,.009,.012,6).rotateZ(Math.PI/2),rim,.17,y,z)
   }
-  p.box(rim,.012,.016,.085,.154,.261,0)
-  for(let i=0;i<7;i++){
-    const a=(i-3)*.066
-    p.add(new T.BoxGeometry(.005,.019,i===3?.007:.014).translate(.146,.294,0).rotateX(a),spoke)
-  }
-  for(let i=0;i<36;i++){
-    const a=i*Math.PI/18
-    for(const side of [-1,1])
-      p.add(new T.BoxGeometry(.117,.003,.011).rotateY(side*.32).translate(.056*side,.347,0).rotateX(a),black)
-  }
-  disc(black, .066, .03, .15)
-  disc(rim, .028, .009, .167)
-  disc(black, .022, .008, .17)
+  disc(spoke,.067,.028,.149)
+  disc(black,.033,.011,.165)
+  ring(rim,.028,.002,.171)
+  disc(spoke,.018,.009,.17)
+  // Valve stem and paired balance marks make wheel rotation unambiguous.
+  p.add(new T.CylinderGeometry(.006,.007,.031,8),black,.145,-.228)
+  for(const a of [.61,.648])p.add(new T.BoxGeometry(.006,.012,.006).translate(.154,.255,0).rotateX(a),rim)
   return p.build()
 }
 
 export function wheelHubs() {
   const wheel = wheelAssembly()
-  const caliper = material(0xae2715, .333, .43)
-  const pad = new RoundedBoxGeometry(.034, .156, .079, 2, .013)
+  const pad=new Parts()
+  const ceramic=material(0xe54a22),clip=material(0xb1b5b9),carbon=material(0x25282e)
+  pad.box(ceramic,.037,.176,.084,.111,.01,.176,.014)
+  for(const s of [-1,1]){
+    pad.box(ceramic,.039,.051,.073,.111,.01+.052*s,.172,.009)
+    pad.box(carbon,.004,.013,.042,.132,.01+.054*s,.171)
+    pad.box(clip,.005,.016,.006,.133,.01+.054*s,.179)
+  }
+  pad.box(carbon,.003,.053,.04,.131,.01,.185)
+  for(const s of [-1,1])pad.box(clip,.004,.005,.064,.133,.01+.016*s,.18)
+  const caliper=pad.fabric(new T.MeshStandardMaterial({vertexColors:true,metalness:.26,roughness:.36}))
+  caliper.name='Fixed brake caliper'
   const hubs = new T.Group()
   const wheels: T.Group[] = []
   for (const z of [-axle, axle]) for (const s of [-1, 1]) {
     const hub = new T.Group()
     const rolling = wheel.clone()
     rolling.name = 'Rolling tire'
-    const brake = new T.Mesh(pad, caliper)
-    brake.position.set(.113, .021, .178)
+    const brake=caliper.clone()
     hub.scale.x = s
     hub.position.set(s * .827, radius, z)
     hub.add(rolling, brake)

@@ -1,3 +1,4 @@
+import {fascias} from './fascias'
 import {coachwork,models,type Model} from './garage'
 import * as T from 'three'
 import { Parts, contactShadow, material, type Point } from './geometry'
@@ -35,7 +36,7 @@ function plate() {
   return new T.MeshStandardMaterial({ map })
 }
 
-function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Material) {
+function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Material, panelGap:T.Material) {
   // Cross sections along the wheelbase. Width, shoulder height and deck height
   // vary independently to keep the fenders proud of the hood.
   const sections = [
@@ -64,17 +65,24 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
     if (rows.length && z - rows[rows.length - 1][0][2] < .004) continue
     const [w, y, top] = profile(z)
     const { smoothstep } = T.MathUtils
-    const cockpit = smoothstep(z, -1.131, -.89) * (1 - smoothstep(z, 1.52, 1.866))
+    const cockpit = smoothstep(z, -1.051, -.875) * (1 - smoothstep(z, 1.52, 1.866))
     const deck = T.MathUtils.lerp(top, .583, cockpit)
     const d = Math.abs(Math.abs(z) - axle)
-    const lower = z > 1.8 ? .168 + .187 * T.MathUtils.smoothstep(z, 1.8, 2.09) : d <= arch + .0001 ? radius + Math.sqrt(Math.max(0, arch * arch - d * d)) :
+    // Return into the diffuser without a pointed flap behind the rear wheel.
+    const lower = z > axle+arch ? .324-.047*smoothstep(z,1.77,1.86)+.078*smoothstep(z,1.86,2.11) : d <= arch + .0001 ? radius + Math.sqrt(Math.max(0, arch * arch - d * d)) :
       d < arch + .044 ? T.MathUtils.lerp(radius, .168, (d - arch) / .044) : .168
     const span = y - lower
+    const door=1-smoothstep(Math.abs(z),.7,1)
+    const hood=smoothstep(z,-2.22,-1.81)*(1-smoothstep(z,-1.29,-1.09))
     const half = [
-      [w * .935, lower], [w * .962, lower + .024], [w * .974, lower + span * .33],
-      [w * .998, lower + span * .7], [w, lower + span * .78], [w * .984, lower + span * .95],
+      [w * .935, lower], [w * .962, lower + .024],
+      [w * .97+.019*door, lower + span*.18], [w * .966, lower + span*.225],
+      [w * .974-.035*door, lower + span * .33], [w * .99-.024*door,lower+span*.54],
+      [w * .998, lower + span * .7], [w, lower + span * .78],
+      [w * .998, lower + span*.8], [w * .984, lower + span * .95],
       [w * .951, y], [w * .899, y + .014], [w * .796, T.MathUtils.lerp(y, deck, .52) + .015],
       [w * .667, deck], [w * .623, deck - .011], [w * .512, deck - .002],
+      [w * .43,deck+.004+.031*hood],[w * .388,deck+.006+.034*hood],[w*.31,deck+.009+.021*hood],
     ]
     rows.push([...half.map(([x, h]): Point => [-x, h, z]), [0, deck + .01, z],
       ...half.reverse().map(([x, h]): Point => [x, h, z])])
@@ -93,8 +101,13 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
         const z = center + Math.cos(angle) * arch
         archPoints.push([side * profile(z)[0] * .967, radius + Math.sin(angle) * arch + .014, z])
       }
-      p.line(paint, .018, archPoints, 24)
-      p.surface(trim, [archPoints, archPoints.map(([, y, z]): Point => [side * .572, y, z])])
+      // Folded lips over recessed black wheel liners.
+      p.surface(paint,archPoints.map(([x,y,z])=>{
+        const out=x+side*.019
+        return [[x-side*.016,y-.015,z],[out,y-.005,z],[out,y+.005,z],[x-side*.011,y+.022,z]]
+      }))
+      p.add(new T.CircleGeometry(arch,24,0,Math.PI).rotateY(Math.PI/2),trim,side*.578,radius,center)
+      p.surface(trim, [archPoints, archPoints.map(([, y, z]): Point => [side * .572, y-.044, z])])
     }
     // Follow the loft at each crease so the cut line stays flush against the door.
     const seam: Point[] = []
@@ -105,17 +118,65 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
     for (let i = 0; i <= 12; i++) crease(.768 - i * .128, .95, .984)
     crease(-.779, .78, 1)
     crease(-.782, .7, .998)
-    crease(-.756, .33, .974)
-    crease(-.716, .17, .9675)
-    for (let i = 0; i <= 12; i++) crease(-.631 + i * .102, .095, .964)
-    crease(.681, .17, .9675)
-    crease(.738, .33, .974)
+    crease(-.772,.54,.969)
+    crease(-.756,.33,.942)
+    crease(-.732,.225,.966)
+    crease(-.716,.18,.989)
+    for (let i = 0; i <= 12; i++) crease(-.631 + i * .102, .095, .974)
+    crease(.681,.18,.989)
+    crease(.705,.225,.966)
+    crease(.738,.33,.94)
+    crease(.762,.54,.968)
     crease(.772, .7, .998)
     crease(.774, .78, 1)
     seam.push(seam[0])
-    p.line(trim, .004, seam, 120)
-    p.box(trim, .023, .03, .184, side * .949, .694, .535, .012)
-    p.box(trim, .118, .064, 1.889, side * .868, .162, 0, .021)
+    p.line(panelGap, .0084, seam, 112)
+    p.box(trim,.028,.034,.184,side*.949,.694,.535,.012)
+    p.box(paint,.013,.019,.135,side*.961,.69,.548,.006)
+    // Sill sweeps upward to meet the rear air inlet.
+    const skirt=[[-.97,.933,.2],[-.72,.942,.189],[-.1,.94,.179],[.59,.962,.2],[.78,.979,.263],[.94,.987,.315]]
+    p.surface(trim,skirt.map(([z,w])=>[[side*(w-.095),.147,z],[side*w,.14,z],
+      [side*w,.158,z],[side*(w-.04),.166,z]]))
+    p.surface(paint,skirt.map(([z,w,h])=>[[side*w,.158,z],[side*(w-.009),.173,z],
+      [side*(w-.028),h+.018,z],[side*(w-.095),h,z]]))
+    // Build the inlet on the door's curved vertical profile. Keep the
+    // ribs attached to the same section at every viewing angle.
+    function scoop(z:number,offset=0):Point[]{
+      const [width,y]=profile(z)
+      const t=T.MathUtils.smoothstep(z,.7,1)
+      const local=(a:number,b:number):Point=>[side*(width*a+offset+.005),.168+(y-.168)*b,z]
+      const f=(z-.76)/.173
+      return [local(.976-.035*(1-t),.326),local(.98-.027*(1-t),.355+.088*f),
+        local(.991-.024*(1-t),.37+.17*f),local(.999-.034*(1-f),.39+.28*f)]
+    }
+    p.surface(trim,[.76,.804,.844,.89,.933].map(z=>scoop(z)))
+    for(const z of [.822,.864,.906]){
+      const rib=scoop(z,.004)
+      p.surface(paint,[rib,scoop(z+.009,.006)])
+    }
+
+    // The bonnet shut line and cooling louvres sample the same splines
+    // as the sheet metal so the seam stays flush through the fender rise.
+    const line:Point[]=[]
+    for(let j=0;j<=23;j++){
+      const z=-2.235+j*.047
+      const [w,y,top]=profile(z)
+      line.push([side*w*.796,T.MathUtils.lerp(y,top,.52)+.016,z])
+    }
+    p.line(panelGap,.0084,line,26)
+    p.line(panelGap,.007,[[0,.653,-2.255],[side*.415,.641,-2.255],[side*.54,.644,-2.255],[side*.63,.629,-2.24]],10)
+    const slot:Point[][]=[]
+    for(let i=0;i<=12;i++){
+      const z=-1.815+i*.038
+      const [w,,top]=profile(z)
+      const t=.875+.125*Math.sin(Math.PI*i/12)
+      slot.push([[side*w*(.564-.058*t),top+.004,z],[side*w*(.564+.058*t),top-.006,z]])
+    }
+    p.surface(trim,slot)
+    for(let i=1;i<12;i+=2){
+      const [a,b]=slot[i]
+      p.surface(paint,[[a,b], [a,b].map(([x,y,z])=>[x,y+.012,z+.014])])
+    }
   }
 
   const roof = [
@@ -145,7 +206,7 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
   p.line(trim, .013, canopy[9])
   for (const s of [-1, 1]) {
     const edge = s === -1 ? left : right
-    p.line(paint, .039, edge, 32)
+    p.line(paint, .031, edge, 36)
     const sill = roof.map(([z, w, base]): Point => [s * w, base - .004, z])
     const side = edge.map(([x, y, z], i): Point[] => [
       [x, y, z], [s * Math.min(Math.abs(x) + .039, roof[i][1]), y - .045, z], sill[i],
@@ -156,68 +217,23 @@ function bodyShell(p: Parts, paint: T.Material, glass: T.Material, trim: T.Mater
     p.line(trim, .033, [[s * .818, .852, .448], [s * .736, 1.091, .456], [s * .646, 1.299, .471]])
     p.line(paint, .029, [edge[7], [s * .755, 1.04, 1.014], sill[7]])
     p.line(trim, .022, [[s * .803, .818, -.579], [s * .951, .908, -.563], [s * 1.002, .936, -.549]])
-    p.oval(paint, .131, .062, .083, s * 1.028, .95, -.592)
+    p.oval(trim, .14, .054, .083, s * 1.028, .94, -.592)
+    p.oval(paint, .137, .049, .086, s * 1.028, .96, -.592)
+    p.line(panel,.006,[[s*1.008,.945,-.673],[s*1.092,.946,-.668],[s*1.16,.948,-.621]],6)
     p.oval(trim, .121, .055, .028, s * 1.028, .946, -.539)
     p.oval(panel, .104, .041, .014, s * 1.028, .95, -.52)
-  }
-}
-
-function fascias(p: Parts, paint: T.Material, trim: T.Material, lamp: T.Material, tails: T.Material, reverse: T.Material,tag:T.Material) {
-  const chrome = material(0xc2c8ce, .21, .92)
-  const voids = material(0x08090b, .93)
-  // Rear diffuser, exhausts, spoiler and wraparound LED strips.
-  p.box(trim, 1.18, .2, .351, 0, .296, 2.121, .052)
-  p.box(trim, 1.109, .057, .276, 0, .18, 2.165, .026)
-  for (const s of [-1, 1]) {
-    p.surface(trim, [[.551, .18, 2.296], [.6, .302, 2.293], [.724, .328, 2.263], [.875, .35, 2.221]].map(
-      ([x, y, z]): Point[] => [[s * x, y, z], [s * x, y + .057, z], [s * x, y + .065, z - .36], [s * x, y, z - .38]]))
-    p.surface(paint, [[.179, .361, 2.27], [.298, .338, 2.301], [.709, .365, 2.314], [.85, .391, 2.281], [.917, .428, 2.154], [.949, .453, 1.999]].map(
-      ([x, y, z]): Point[] => [[s * x, y, z], [s * x, y + .031, z + .013],
-        [s * x, y + .12, z - .011], [s * x, y + .19, z - .092]]))
-    p.line(trim, .016, [[s * .286, .342, 2.312], [s * .687, .36, 2.317], [s * .865, .386, 2.285], [s * .914, .424, 2.149]])
-  }
-  for (let i = -2; i <= 2; i++) p.box(trim, .026, .139, .22, i * .119, .154, 2.238, .01)
-  p.box(trim, 1.783, .188, .113, 0, .748, 2.232, .041)
-  p.box(trim, 1.773, .051, .176, 0, .941, 2.216, .024)
-  p.box(paint, 1.821, .026, .178, 0, .962, 2.225, .012)
-  p.box(trim, .553, .243, .09, 0, .511, 2.244, .035)
-  p.box(tag, .389, .193, .016, 0, .504, 2.292, .008)
-  p.box(trim, 1.746, .095, .329, 0, .142, -2.156, .028)
-  p.box(trim, 1.081, .267, .11, 0, .311, -2.221, .056)
-  for (let i = 0; i < 4; i++) p.box(voids, .984, .022, .04, 0, .245 + i * .046, -2.266, .007)
-  for (const s of [-1, 1]) {
-    p.line(chrome, .009, [[0, .719, 2.298], [s * .033, .75, 2.298], [s * .069, .774, 2.298]], 3)
-    p.box(tails, .785, .022, .015, s * .477, .782, 2.291, .007)
-    p.box(tails, .314, .017, .015, s * .695, .697, 2.291, .006)
-    for (let i = 0; i < 6; i++) {
-      p.box(tails, .026, .058, .012, s * (.565 + .052 * i), .74, 2.296, .004, s * -.474)
-    }
-    p.box(reverse, .221, .012, .014, s * .358, .709, 2.287)
-    p.line(trim, .04, [[s * .838, .752, 2.246], [s * .925, .76, 2.156], [s * .965, .803, 1.976]])
-    p.line(tails, .011, [[s * .86, .782, 2.287], [s * .95, .794, 2.154], [s * .991, .82, 1.978]])
-    p.box(trim, .219, .052, .063, s * .67, .44, 2.294, .022)
-    p.box(tails, .178, .015, .016, s * .67, .441, 2.323, .006)
-    for (const x of [.366, .509]) {
-      p.add(new T.CylinderGeometry(.069, .069, .149, 24).rotateX(Math.PI / 2), chrome, s * x, .261, 2.268)
-      p.add(new T.CylinderGeometry(.059, .059, .01, 24).rotateX(Math.PI / 2), voids, s * x, .261, 2.341)
-    }
-    p.box(trim, .218, .222, .156, s * .692, .314, -2.205, .047)
-    p.box(trim, .351, .1, .104, s * .625, .54, -2.234, .035, s * .141)
-    p.box(lamp, .312, .019, .022, s * .625, .562, -2.286, .009, s * .141)
-    for (const x of [.585, .704]) p.oval(lamp, .035, .024, .012, s * x, .53 + (x - .585) * .14, -2.288)
-    p.line(lamp, .012, [[s * .781, .582, -2.29], [s * .859, .61, -2.226], [s * .921, .696, -2.028]])
   }
 }
 
 export function createCar() {
   const root = new T.Group()
   const paint = new T.MeshPhysicalMaterial({
-    color: paintColor, roughness: .29, metalness: .31, clearcoat: .91, clearcoatRoughness: .12,
+    color: paintColor, roughness: .251, metalness: .39, clearcoat: .98, clearcoatRoughness: .083,
     side: T.DoubleSide,
   })
   const glass = new T.MeshPhysicalMaterial({
     color: 0x14212c, metalness: .34, roughness: .078, transparent: true,
-    opacity: .619, depthWrite: false, clearcoat: .75, clearcoatRoughness: .064,
+    opacity: .553, depthWrite: false, clearcoat: .75, clearcoatRoughness: .064,
   })
   glass.name = 'Window'
   glass.envMapIntensity = .58
@@ -236,17 +252,20 @@ export function createCar() {
   function build(model:Model){
     const p=new Parts()
     if(model==='sport'){
-      bodyShell(p, paint, glass, trim)
+      // Keep panel gaps continuous on the lower-resolution phone canvas
+      // without enabling multisampling for the whole city.
+      const panelGap=new T.MeshBasicMaterial({color:0x161217,transparent:true,opacity:.55,depthWrite:false})
+      bodyShell(p, paint, glass, trim, panelGap)
       fascias(p, paint, trim, lamp, tails, reverse,tag)
     }else coachwork(p,model,paint,glass,trim,lamp,tails,reverse,tag)
     const shell=[...p.build().children]
-    for(const mesh of shell)if(mesh instanceof T.Mesh&&mesh.material===glass)mesh.castShadow=false
+    for(const mesh of shell)if(mesh instanceof T.Mesh&&mesh.material.transparent)mesh.castShadow=false
     shells.set(model,shell)
     return shell
   }
   const wheels = wheelHubs()
   root.add(wheels.hubs)
-  const shadow = contactShadow(2.92, 5.882, 5, .81)
+  const shadow = contactShadow(2.92, 5.882, 5, .86, true)
   root.add(body, shadow)
   const beam = new T.SpotLight(0xffefd4, 850, 43, .52, .65, 1.65)
   beam.position.set(0, .584, -2.33)

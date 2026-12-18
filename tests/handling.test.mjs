@@ -174,6 +174,18 @@ test('all four player vehicles roll by tire circumference, reverse and stop', as
   const g=createGame(new T.Scene(),new T.PerspectiveCamera(),{heightAt:()=>0,obstacles:[]},{x:0,z:0,yaw:0})
   const tires=g.carRoot.getObjectsByProperty('name','Rolling tire')
   assert.equal(tires.length,4)
+  const brakes=g.carRoot.getObjectsByProperty('name','Fixed brake caliper')
+  assert.equal(brakes.length,4)
+  const resting=brakes.map(brake=>brake.quaternion.clone())
+  const treads=tires.map(tire=>tire.children.find(mesh=>mesh.material.name==='Tread'))
+  const {map}=treads[0].material
+  assert.ok(map.generateMipmaps)
+  treads.forEach((tread,i)=>{
+    assert.equal(tread.geometry,treads[0].geometry)
+    assert.equal(tread.material.map,map)
+    assert.equal(tread.material.bumpMap,map)
+    assert.equal(brakes[i].parent,tires[i].parent,'caliper steers with the hub')
+  })
   for(const model of ['sport','trail','pickup','electric']){
     g.reset()
     g.setVehicle(model)
@@ -186,6 +198,7 @@ test('all four player vehicles roll by tire circumference, reverse and stop', as
       tires.forEach((tire,i)=>{
         const r=tire.parent.position.y
         assert.ok(Math.abs((tire.rotation.x-rolls[i])*r-dz)<.0001)
+        assert.ok(brakes[i].quaternion.equals(resting[i]),'calipers stay fixed as the rotor turns')
       })
       for(let i=0;i<60;i++)g.update(1/60,{brake:true})
       const stopped=tires[0].rotation.x

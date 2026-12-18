@@ -84,13 +84,18 @@ export class Parts {
 }
 
 // Soft contact occlusion remains under moving objects even when dynamic shadows are disabled.
-export function contactShadow(width: number, length: number, power: number, alpha: number) {
+export function contactShadow(width: number, length: number, power: number, alpha: number, wheels=false) {
   const n = 64
   const values = new Uint8Array(n * n * 4)
   for (let i = 0; i < n * n; i++) {
     const x = (i % n + .5) * 2 / n - 1
     const y = (Math.floor(i / n) + .5) * 2 / n - 1
-    values[i * 4 + 3] = 255 * Math.max(0, 1 - Math.abs(x) ** power - Math.abs(y) ** power) ** 2
+    const body=Math.max(0,1-Math.abs(x)**power-Math.abs(y)**power)**2
+    // Bake four denser contact patches into the existing projected shadow.
+    // Coordinates are relative to the rectangle, so scaling the car scales
+    // the occlusion too. The game hides the whole layer during jumps.
+    const tire=wheels?Math.exp(-(((Math.abs(x)-.572)/.118)**2+((Math.abs(y)-.47)/.066)**2)):0
+    values[i*4+3]=255*Math.min(1,body+.47*tire)
   }
   const map = new T.DataTexture(values, n, n)
   map.magFilter = map.minFilter = T.LinearFilter

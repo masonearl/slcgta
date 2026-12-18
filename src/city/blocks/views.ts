@@ -3,6 +3,7 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road and pedestrian positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  coupe:{x:1.5,z:191,yaw:-2.54,cameraYaw:-.008,cameraTilt:-.052},
   cityshops:{x:-9,z:1040,yaw:-Math.PI/2,onFoot:{x:-150.35,z:1033.12,yaw:-.17}},
   citylifts:{x:-9,z:1040,yaw:-Math.PI/2,onFoot:{x:-194.5,z:1030.96,yaw:-Math.PI/2}},
   stadiumlot:{x:3144,z:1943.5,yaw:Math.PI/2,onFoot:{x:3089.325,z:1899.3,yaw:-Math.PI/2}},

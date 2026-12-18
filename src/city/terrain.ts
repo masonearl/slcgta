@@ -138,9 +138,28 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         float c = abs(streets.g);
         float j = streets.b;
         float aa = clamp(length(fwidth(p))*.42,.012,2.);
-        vec3 asphalt = vec3(.069,.073,.077) * (1.+.44*fleck+.2*patches+.1*n1);
-        asphalt *= 1. - .14*paint(e-1.25,.31,aa) - .1*paint(e-2.8,.32,aa);
+        // Separate coarse resurfacing, local aggregate and paint. Follow
+        // the surveyed road field for wear, curb pans and the gutter seam.
         float fade = smoothstep(-.1,1.1,j);
+        float closeUp = 1.-smoothstep(.05,.31,aa);
+        vec2 pavementUV = p*.238+vec2(patches*.005,n1*.05);
+        vec3 grit=texture2D(aggregate,pavementUV).rgb;
+        float wear=texture2D(aggregate,p.yx/17.3).r;
+        float stone=clamp(.97+2.3*(grit.r-.42)+.33*fleck,.54,1.58);
+        float polish=paint(e-1.37,.255,aa+.21)+paint(e-2.93,.27,aa+.21);
+        vec3 asphalt=vec3(.067,.074,.083)*stone*(.7+.7*wear+.24*patches+.12*n1);
+        asphalt*=1.-fade*.19*polish;
+        // Light concrete drainage strip, shadow at the curb reveal and
+        // scored joints. Fade out sub-pixel seams before the horizon.
+        vec2 seamsXY=abs(fract(p/3.67)-.5)*3.67;
+        float joint=paint(min(seamsXY.x,seamsXY.y),.012,aa);
+        float gutter=1.-smoothstep(.345-aa,.36+aa,e);
+        vec3 curb=vec3(.232,.217,.188)*(.83+.17*stone+.135*patches);
+        curb*=1.-.45*joint-.48*paint(e-.047,.035,aa);
+        asphalt=mix(asphalt,curb,gutter*fade);
+        asphalt*=1.-fade*.61*paint(e-.367,.022,aa);
+        float loss=closeUp*clamp((.42-grit.r)*2.8+(.42-wear)*1.35,.0,.74);
+
         float yellow = paint(c-.146,.065,aa) * fade * smoothstep(.5,1.,e);
         float shoulder = paint(e-.67,.067,aa) * fade;
         float dashes = smoothstep(.04,.10,fract((p.x+p.y)*.102)) *
@@ -150,15 +169,13 @@ function surface(roadRect:T.Vector4,streets:T.Texture, ranges:T.Texture, valley:
         float crossing = (1.-smoothstep(1.16-aa,1.16+aa,abs(j-.36))) *
                          (1.-smoothstep(.21-aa,.21+aa,abs(fract(c*.95)-.5))) *
                          step(.98,e) * (1.-smoothstep(.14,.32,aa)) * (1.-step(7.6,c));
-        asphalt = mix(asphalt,vec3(.74,.51,.079),yellow);
-        asphalt = mix(asphalt,vec3(.73,.715,.653),min(1.,shoulder+lane+stopLine+crossing));
-        vec2 pavementUV = p*.193+vec2(patches*.005,n1*.05);
-        vec3 grit=texture2D(aggregate,pavementUV).rgb;
-        float wear=texture2D(aggregate,p.yx/17.3).r;
-        asphalt*=clamp(pow(grit*2.34,vec3(1.68))*(wear+.56),.28,1.88);
+        float chalk=(1.-loss)*(.83+.17*stone);
+        asphalt=mix(asphalt,vec3(.83,.51,.065)*chalk,yellow);
+        asphalt=mix(asphalt,vec3(.715,.708,.663)*chalk,min(1.,shoulder+lane+stopLine+crossing));
         vec3 walk = vec3(.302,.277,.245)*(1.+.29*fleck+.15*patches);
         float seams = .75 * min(1.,paint(e+2.25,.02,aa)+paint(e+.27,.025,aa));
-        walk *= 1.-seams-.43*paint(e-.05,.06,aa);
+        walk *= 1.-seams-.46*paint(e-.014,.028,aa)-.29*joint*closeUp;
+        walk += .055*paint(e+.085,.05,aa);
         // Salt Lake Temple. The paving belongs to the same sloping
         // surface as the lower treads. Keep the broad stair approaches
         // clear of the planting and frame the apron with a darker edge.
