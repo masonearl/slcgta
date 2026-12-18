@@ -3,6 +3,8 @@ import type {Spawn} from '../../game'
 // Reproducible street-level approaches to each block. Restrict incoming
 // links to reviewed road and pedestrian positions, independent of save data.
 const approaches:Record<string,Spawn>={
+  cityshops:{x:-9,z:1040,yaw:-Math.PI/2,onFoot:{x:-150.35,z:1033.12,yaw:-.17}},
+  citylifts:{x:-9,z:1040,yaw:-Math.PI/2,onFoot:{x:-194.5,z:1030.96,yaw:-Math.PI/2}},
   stadiumlot:{x:3144,z:1943.5,yaw:Math.PI/2,onFoot:{x:3089.325,z:1899.3,yaw:-Math.PI/2}},
   squarestate:{x:5.8,z:1976.5,yaw:0,cameraYaw:1.627,cameraTilt:-.208},
   squarenorth:{x:119,z:1875.4,yaw:Math.PI/2,cameraYaw:3.13,cameraTilt:-.204},
@@ -144,7 +146,7 @@ const approaches:Record<string,Spawn>={
   zcmi:{x:-235.6,z:993,yaw:0,cameraYaw:.62},
   mercantile:{x:-250.1,z:950,yaw:Math.PI,cameraYaw:2.14},
   cityparking:{x:-28,z:1038.18,yaw:-Math.PI/2},
-  creekwalk:{x:-236,z:1046,yaw:0,onFoot:{x:-190,z:1033.9,yaw:-Math.PI/2}},
+  creekwalk:{x:-236,z:1046,yaw:0,onFoot:{x:-214,z:1033.9,yaw:-Math.PI/2,upper:true}},
   stars:{x:-272.5,z:787.2,yaw:-Math.PI/2,onFoot:{x:-280.7,z:784.14,yaw:-Math.PI/2}},
   eccleswalk:{x:-237.6,z:1239,yaw:0,cameraTilt:-.32,onFoot:{x:-229,z:1223,yaw:Math.PI/2}},
   mainbridge:{x:-235.8,z:1063,yaw:0,cameraYaw:-.17,cameraTilt:-.142},

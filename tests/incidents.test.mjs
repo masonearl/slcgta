@@ -65,7 +65,10 @@ test('after impact, a driver steps out, uses a phone, then gets back in before t
   assert.ok(driver.visible)
   assert.deepEqual(types(), ['horn', 'exit'])
   const stopped = sedans()[0]
-  tick(4)
+  const jaw=driver.getObjectByName('Jaw'),rest=jaw.quaternion.clone()
+  let range=0
+  for(let i=0;i<80;i++){tick(.05);range=Math.max(range,jaw.quaternion.angleTo(rest))}
+  assert.ok(range>.018,'jaw moves during the call')
   assert.deepEqual(types(), ['horn', 'exit', 'call'])
   const phone = driver.getObjectByName('Phone')
   const head = driver.getObjectByName('Head')

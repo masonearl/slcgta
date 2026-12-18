@@ -4,7 +4,7 @@ import * as T from 'three'
 
 export type Location = { x:number;z:number }
 export type Destination=Location & {
-  name:string;category:string;address?:string;mall?:boolean;directory?:boolean;menu?:string;site?:string
+  name:string;category:string;address?:string;shopY?:number;mall?:boolean;directory?:boolean;menu?:string;site?:string
 }
 type SearchData={places:Destination[]}
 export async function fetchDirectory(){
@@ -19,7 +19,7 @@ export async function fetchDirectory(){
   }
   if(central)places.push(
     {name:'City Creek East Parking',address:'State Street · Underground garage',category:'Buildings',mall:true,x:-34,z:1038.18},
-    {name:'City Creek Skybridge',address:'Main Street · Pedestrian bridge',category:'Landmarks',mall:true,x:-190,z:1033.9})
+    {name:'City Creek Skybridge',address:'Main Street · Pedestrian bridge',category:'Landmarks',mall:true,x:-197,z:1030.96})
   if(central)for(const [name,[x,z]] of Object.entries(rail.stations)){
     const lines=[...new Set(rail.services.filter(s=>s.stops.includes(name)).map(s=>s.line))].sort()
     places.push({name:name+' Station',x,z,category:'TRAX',address:'TRAX · '+lines.join(' / ')})
@@ -130,7 +130,7 @@ export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground
       }
   }
   const labels=data.map(d=>{
-    const min=ground(d.x,d.z)+4
+    const min=(d.shopY??ground(d.x,d.z))+4
     const buildings=indexed.get(Math.floor(d.x/100)*1024+Math.floor(d.z/100))??[]
     const roof=buildings.find(b=>b.minX<=d.x&&b.maxX>=d.x&&b.minZ<=d.z&&b.maxZ>=d.z)?.maxY
     const large=['Landmarks','Buildings','Hotels','Parks'].includes(d.category)
@@ -155,6 +155,9 @@ export function placeLabels(camera:T.PerspectiveCamera,data:Destination[],ground
     for(const l of labels){
       const {d,large,y}=l
       const target=d===selected
+      // Read the physical fascia inside the mall instead of projecting
+      // labels from other levels through balconies and display windows.
+      if(!target&&d.mall&&!large&&!drone&&pos.x> -409&&pos.x< -20&&pos.z>930&&pos.z<1100)continue
       const dist=Math.hypot(d.x-pos.x,d.z-pos.z)
       if(!target&&!drone&&Math.abs(pos.x+245)<18&&pos.z>920&&pos.z<1120&&!large&&dist>20)continue
       if(!target&&dist>(large?drone?450:155:drone?128:62))continue

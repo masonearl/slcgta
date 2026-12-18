@@ -43,7 +43,7 @@
   "outfitTint": "#ffffff",
   "detail": "medium",
   "rig": "game",
-  "faceBones": false,
+  "faceBones": true,
   "restPose": "A",
   "animations": true,
   "weapon": "none"

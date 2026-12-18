@@ -10,6 +10,7 @@ export type Obstacle = {
   minZ: number
   maxX: number
   maxZ: number
+  minY?: number
   maxY?: number
   vehiclesOnly?: boolean
   footprint?: T.Vector2[]
@@ -62,6 +63,7 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
     for (const b of nearby(p)) {
       if (b.removed || (b.vehiclesOnly && r < .8)) continue
       if (b.maxY !== undefined && b.maxY < p.y) continue
+      if (b.minY !== undefined && b.minY > p.y+1.2) continue
       const x = p.x + dx, z = p.z + dz
       const rx = x - clamp(x, b.minX, b.maxX)
       const rz = z - clamp(z, b.minZ, b.maxZ)
@@ -132,6 +134,7 @@ export function collisionGrid(obstacles: Obstacle[], bounds: Obstacle) {
     let length = desired
     for (const b of nearby(p)) {
       if (b.removed || b.vehiclesOnly || (b.maxY !== undefined && b.maxY < p.y + height - .2)) continue
+      if (b.minY !== undefined && b.minY > p.y + height) continue
       const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9)
       const x1 = (b.minX - .14 - p.x) * ix, x2 = (b.maxX + .14 - p.x) * ix
       const z1 = (b.minZ - .14 - p.z) * iz, z2 = (b.maxZ + .14 - p.z) * iz

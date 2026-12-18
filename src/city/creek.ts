@@ -1,3 +1,9 @@
+import type {Obstacle} from '../game/collision'
+import {creekWater} from './creek-water'
+import {treeTexture} from './trees'
+import {galleryFloor,stream,tributary,crossings,along} from './gallery'
+import type {Door} from './retail'
+import {eastGallery} from './east-gallery'
 import network from './network.json'
 import * as T from 'three'
 import type { GroundHeight } from './terrain'
@@ -7,27 +13,53 @@ type Point = [number,number]
 
 const center = 1033.9
 const halfWidth = 3.7
-function bridgeProfile(ground:GroundHeight) {
-  const deck=ground(-243,center)+6.45
-  const west=ground(-296,center)+.085, east=ground(-190,center)+.085
-  return (x:number) => x< -270.3 ? T.MathUtils.lerp(west,deck,(x+296)/25.7)
-    : x> -215.1 ? T.MathUtils.lerp(deck,east,(x+215.1)/25.1) : deck
+// Animate all four sets of treads together in one draw call. The support
+// under the feet is continuous so neither the camera nor gait bobs per step.
+function escalatorTreads(gallery:ReturnType<typeof galleryFloor>){
+  const count=37
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({metalness:.45,roughness:.4}),gallery.lifts.length*count*2)
+  const shape=new T.Matrix4(),tip=new T.Color(0xe6bb51),tread=new T.Color(0x44484c)
+  mesh.name='City Creek · moving escalators'
+  let clock=0
+  function tick(dt:number){
+    clock+=dt
+    let k=0
+    for(const lift of gallery.lifts){
+      const span=lift.b[0]-lift.a[0],step=Math.abs(span)/count
+      const phase=T.MathUtils.euclideanModulo(clock*lift.speed/span*count,1)
+      for(let i=0;i<count;i++){
+        const t=(i+phase)/count
+        const x=lift.a[0]+span*t,z=lift.a[1],y=lift.y(t)
+        mesh.setMatrixAt(k++,shape.makeScale(step+.002,.25,lift.width-.15).setPosition(x,y-.125,z))
+        mesh.setMatrixAt(k++,shape.makeScale(.031,.018,lift.width-.15).setPosition(x-Math.sign(span)*step*.44,y+.005,z))
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  tick(0)
+  for(let i=0;i<mesh.count;i++)mesh.setColorAt(i,i%2?tip:tread)
+  return {mesh,tick}
 }
 
-export function mallLayer(ground:GroundHeight, shops:Store[]) {
+export function mallLayer(ground:GroundHeight, shops:Store[],obstacles:Obstacle[]=[]) {
   const group = new T.Group()
   group.name='City Creek Center'
-  const bridge=bridgeProfile(ground)
+  const deck=ground(-243,center)+6.45
+  const gallery=galleryFloor(ground,deck)
+  const treads=escalatorTreads(gallery)
+  group.add(treads.mesh)
+  function carry(x:number,z:number,y:number){return group.visible&&group.parent?.visible?gallery.carry(x,z,y):0}
   function walkHeightAt(x:number,z:number,previousY:number) {
-    if(group.parent?.visible && group.visible && x>=-296 && x<=-190 && Math.abs(z-center)<=halfWidth) {
-      const deck=bridge(x)
+    if(group.parent?.visible && group.visible && x>=-399 && x< -133 && z>=965 && z<=1051) {
+      const y=gallery.height(x,z,previousY)
+      if(y!==undefined)return y
       // Crossing Main on foot below the span must leave the player at grade.
-      if(previousY>deck-.57) return deck
+      if(x>=-270.3&&x<=-215.1&&Math.abs(z-center)<=halfWidth&&previousY>deck-.57)return deck
     }
     if(Math.abs(x+244.7)<2.53&&z>1021.75&&z<1109.25)return ground(x,z)+.38
     return ground(x,z)
   }
-  const signs: {name:string,x:number,z:number,level:number}[]=[]
+  const signs:Door[]=[]
   const masonry=new T.MeshStandardMaterial({roughness:.76})
   const metal=new T.MeshStandardMaterial({roughness:.34,metalness:.42})
   const displayGlass=new T.MeshStandardMaterial({roughness:.16,metalness:.56})
@@ -44,6 +76,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   }
   const stone=pool(masonry), steel=pool(metal), pane=pool(displayGlass)
   const clear=pool(glazing), glow=pool(illuminated)
+  const lamp=pool(illuminated,new T.SphereGeometry(1,10,6))
   const basin=pool(masonry,new T.CylinderGeometry(1,1,1,36))
   const water=pool(new T.MeshStandardMaterial({roughness:.12,metalness:.44}),new T.CylinderGeometry(1,1,1,36))
   const shrub=pool(new T.MeshLambertMaterial(),new T.IcosahedronGeometry(1,1))
@@ -78,10 +111,15 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   function label(name:string,x:number,y:number,z:number,yaw:number,width:number,height:number) {
     if(count>=128) return
     const col=count%4,row=Math.floor(count/4),k=4*count
-    const text=name.toUpperCase()
+    const anchor=name==="Macy’s",panel=anchor&&height>1
+    const text=anchor?'macy’s':name.toUpperCase()
     ctx.fillStyle=name.startsWith('C I T Y')?'#796347':'#282828';ctx.fillRect(512*col,64*row,512,64)
-    ctx.fillStyle='#fff2d5'
-    ctx.font='600 40px Arial, sans-serif'
+    if(anchor){
+      ctx.fillStyle=panel?'#ffe5ae':'#27292e';ctx.fillRect(512*col,64*row,512,64)
+      ctx.fillStyle='#b83a3a';ctx.font='54px Georgia';ctx.fillText('★',col*512+136,row*64+33)
+    }
+    ctx.fillStyle=panel?'#402b26':'#fff2d5'
+    ctx.font=anchor?'58px Arial, sans-serif':/Luxor|Morgan|Express|Freebird/i.test(name)?'600 47px Georgia, serif':'600 42px Arial, sans-serif'
     ctx.fillText(text,col*512+256,row*64+34,467)
     const dx=width*Math.cos(yaw)/2,dz=-width*Math.sin(yaw)/2
     labelPos.push(x-dx,y-height/2,z-dz,x+dx,y-height/2,z+dz,x+dx,y+height/2,z+dz,x-dx,y+height/2,z-dz)
@@ -126,8 +164,8 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   const tile=stoneTile.getContext('2d')!
   tile.fillStyle='#928674';tile.fillRect(0,0,256,256)
   for(let i=0;i<4;i++) for(let j=0;j<8;j++) {
-    const tone=177+Math.floor(random()*26)
-    tile.fillStyle='rgb('+tone+','+(tone-9)+','+(tone-25)+')'
+    const tone=177+Math.floor(random()*25)
+    tile.fillStyle='rgb('+tone+','+(tone-13)+','+(tone-34)+')'
     tile.fillRect(64*i+1,32*j+1,63,31)
   }
   const pavingMap=new T.CanvasTexture(stoneTile)
@@ -142,29 +180,31 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   pavers.receiveShadow=true
   group.add(pavers)
 
-  // The Main Street crossing follows OSM way 425370854. Inclined approaches
-  // make both ends reachable on foot without a simulated elevator.
-  const spans=[-296,-270.3,-215.1,-190]
+  // The Main Street crossing follows OSM way 425370854. The east landing
+  // connects to paired escalators and upper shopping balconies.
+  const spans=[-270.3,-215.1]
   for(let i=1;i<spans.length;i++) {
-    const a=spans[i-1],b=spans[i],ya=bridge(a),yb=bridge(b)
+    const a=spans[i-1],b=spans[i],ya=deck,yb=deck
     const width=2*halfWidth
     beam(stone,0xbeb3a0,[a,center],[b,center],ya-.19,yb-.19,.38,width)
     // Narrow anti-slip joints and brass guide strips along both approaches.
     for(let x=a+.63;x<b-.12;x+=i===2?1.8:.63) {
-      block(stone,0x887b68,x,bridge(x)+.015,center,.043,.021,width-.36)
+      block(stone,0x887b68,x,deck+.015,center,.043,.021,width-.36)
     }
     for(const s of [-1,1]) {
       const z=center+s*(halfWidth-.075)
+      obstacles.push({minX:a,maxX:b,minZ:z-.044,maxZ:z+.044,minY:deck,maxY:deck+1.21})
       beam(steel,0xb8a586,[a,z-s*.38],[b,z-s*.38],ya+.013,yb+.013,.018,.145)
       beam(steel,0x384348,[a,z],[b,z],ya-.32,yb-.32,.62,.23)
       beam(clear,0x8faeae,[a,z],[b,z],ya+.61,yb+.61,1.19,.08)
       beam(steel,0x546368,[a,z],[b,z],ya+1.20,yb+1.20,.09,.1)
-      for(let x=a;x<b;x+=1.86) block(steel,0x525c60,x,bridge(x)+.59,z,.065,1.25,.065)
+      for(let x=a;x<b;x+=1.86) block(steel,0x525c60,x,deck+.59,z,.065,1.25,.065)
     }
   }
   for(const x of [-262,-224]) {
     for(const s of [-1,1]) {
       const z=center+s*3.54,y=ground(x,z)
+      obstacles.push({minX:x-.325,maxX:x+.325,minZ:z-.325,maxZ:z+.325,maxY:deck-.2})
       block(stone,0xcac1b2,x,y+3.1,z,.65,6.25,.65)
     }
   }
@@ -181,10 +221,15 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       const x=T.MathUtils.lerp(x0,x1,k/steps),z=T.MathUtils.lerp(z0,z1,k/steps)
       for(let j=0;j<8;j++) {
         const a=arch(j),b=arch(j+1)
-        beam(steel,0x66777a,[x,z+a.offset],[x,z+b.offset],a.y,b.y,.185,.2)
+        beam(steel,0x51483f,[x,z+a.offset],[x,z+b.offset],a.y,b.y,.26,.22)
+        if(k%3===0){
+          beam(steel,0x8b715a,[x,z+a.offset],[x,z+b.offset],a.y-.26,b.y-.26,.29,.27)
+          if(j%2===0)block(steel,0x463c32,x,a.y-.11,z+a.offset,.37,.65,.11)
+        }
       }
       for(const s of [-1,1]) {
-        const at=z+radius*s,base=radius>5 ? ground(x,at)+5.68 : bridge(x)
+        if(x>-187.7&&x< -168&&s<0)continue
+        const at=z+radius*s,base=radius>5 ? ground(x,at)+5.68 : deck
         const t=radius>5 ? .31 : .135
         block(steel,0x627173,x,(base+y0)*.5,at,t,y0-base,t)
       }
@@ -201,10 +246,11 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     }
   }
   canopy(-338,1024,-269,1034,8.56,11.7,3.35,5.2)
-  canopy(-217,1034,-146,1040,8.55,11.7,3.35,5.2)
+  canopy(-217,1034,-188,1034.8,8.55,12.1,3.3,3.65)
+  canopy(-188,1034.8,-139,1040.6,8.7,12.1,3.3,3.65)
   // The gallery vaults stop before the Main Street crossing. The bridge
   // itself has straight curtain walls and a raised projecting glass lantern.
-  const deck=bridge(-243),mid=-242.7
+  const mid=-242.7
   const frame=0x4d443d, brass=0x946f47
   for(let i=0;i<30;i++){
     const x=mid+(i-14.5)*1.84
@@ -249,6 +295,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
     const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0])+(side<0?Math.PI:0)
     const nx=Math.sin(yaw),nz=Math.cos(yaw),tx=nz,tz=-nx
     const x0=(a[0]+b[0])/2,z0=(a[1]+b[1])/2
+    const east=x0> -225&&x0< -133&&z0>1001&&z0<1052&&upper.length>0
     for(let level=0;level<2;level++) {
       const names=level===0?lower:upper
       if(!names.length) continue
@@ -257,8 +304,8 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       for(const [i,tenant] of names.entries()) {
         const x=T.MathUtils.lerp(a[0],b[0],(i+.5)/names.length)
         const z=T.MathUtils.lerp(a[1],b[1],(i+.5)/names.length)
-        const y=ground(x,z)+.03+level*tall
-        const tone=palette[Math.floor(random()*palette.length)]
+        const y=level?deck:ground(x,z)+.03
+        const tone=east?(level?0xad7855:0xdfcbb0):palette[Math.floor(random()*palette.length)]
         const strong=0x302f2c
         function box(batch:Batch,color:number,u:number,v:number,d:number,width:number,h:number,depth:number) {
           block(batch,color,x+tx*u+nx*d,y+v,z+tz*u+nz*d,width,h,depth,yaw)
@@ -280,7 +327,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
           if(!court && wing>1.1) {
             const finish= [0xaf9474,0xb4a189,0x796659,0xc8bda3][(i+level)%4]
             const zoneW=wing*.94
-            const showcase=wing>2.1 && level===0 && !/Cafe|Ebar|Cheesecake|Brio|Subway|Dawgs|Bowls/.test(tenant)
+            const showcase=(wing>2.1||east) && level===0 && !/Cafe|Ebar|Cheesecake|Brio|Subway|Dawgs|Bowls/.test(tenant)
             box(stone,finish,u,.20,.809,zoneW,.34,.38)
             box(stone,0x7d6758,u,2.82,.65,zoneW,.11,.28)
             box(clear,0x6294aa,u,1.59,1.0,zoneW,2.96,.04)
@@ -290,7 +337,20 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
               for(let j=0;j<stock;j++) {
                 const center=u+((j+.5)/stock-.5)*zoneW
                 const col=merchandise[Math.floor(random()*merchandise.length)]
-                if((i+count)%3===1 || /Store|House|Gap|LOFT|Cotton/i.test(tenant)) {
+                if(tenant==='Rocket Fizz'||tenant==="claire's"||tenant==='Luxor Fragrances'){
+                  const soda=tenant==='Rocket Fizz',jewels=tenant==="claire's"
+                  const colors=soda?[0xc42a23,0xed9b28,0x29af9c,0xe76460]:jewels?[0xbc78c4,0xdd9adc,0xe7d3ef,0xb2c8ff]:[0xdcb16d,0xdccba3,0x949aa3,0x473b33]
+                  for(let r=0;r<4;r++){
+                    const h=.47+r*.51
+                    box(stone,jewels?0xe8d3dc:finish,center,h,.82,zoneW/stock,.051,.32)
+                    for(const k of [-1,1]){
+                      const a=center+k*.135,c=colors[(r+j+(k+1)/2)%4]
+                      box(stone,c,a,h+.146,.83,soda?.13:.207,.236,.14)
+                      box(steel,0xeec977,a,h+.308,.83,.081,.085,.077)
+                      box(glow,0xffead1,a,h+.143,.912,.093,.067,.018)
+                    }
+                  }
+                }else if((i+count)%3===1 || /Store|House|Gap|LOFT|Cotton/i.test(tenant)) {
                   const tag=tenant==='Apple Store'
                   box(stone,tag ? 0xe7e3d9 : finish,center,.61,.829,.45,.58,.28)
                   if(tag) {
@@ -327,7 +387,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
         }
         box(steel,0x494641,0,top*.695,.691,w-.3,.11,.078)
         box(steel,0x77786f,0,top+.05,.661,w-.12,.103,.35)
-        box(steel,strong,0,top+.583,.681,w-.24,1.04,.21)
+        box(steel,east&&!level?0xb48d68:strong,0,top+.583,.681,w-.24,1.04,.21)
         box(steel,0xbeb29d,0,tall-.065,.77,w+.025,.16,.57)
         if(!level && !court) {
           box(steel,0x6a635b,0,top-.4,1.092,w-.46,.125,1.28)
@@ -349,22 +409,40 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
             box(stone,cuisines[(i+1+k)%5],dx,1.27,1.06,.39,.084,.31)
           }
         }
-        if(tenants.has(tenant)) {
-          const size=Math.min(w-.65,Math.max(3.85,tenant.length*.47))
-          label(tenant,x+nx*.796,y+top+.58,z+nz*.796,yaw,size,.826)
-          signs.push({name:tenant,x:x+nx*2.45,z:z+nz*2.45,level})
+        if(east){
+          // Deep limestone reveals, warm transoms, darker exposed metal.
+          const accent=/Rocket|Cotton On Body/.test(tenant)?0x944132:/Luxor|Express|Lush/.test(tenant)?0x242124:0x604131
+          if(!level){
+            box(stone,accent,0,3.53,1.026,w-.34,.79,.19)
+            box(steel,0xc59455,0,3.12,1.04,w-.31,.04,.21)
+            box(glow,0xffd58b,0,3.04,1.05,w-.51,.046,.08)
+            if(tenant==="Macy's"){
+              for(let k=-2;k<=2;k++){
+                box(pane,0x35545a,k*1.53,1.49,1.16,1.49,2.96,.14)
+                box(steel,0x8c6b3b,k*1.53-.74,1.49,1.24,.082,2.98,.09)
+                box(steel,0xd2bd7d,k*1.53+.52,1.12,1.27,.04,.58,.042)
+              }
+            }
+            label(tenant,x+nx*1.133,y+3.53,z+nz*1.133,yaw,Math.min(w-.6,Math.max(2.45,tenant.length*.31)),.64)
+          }
+          for(const sign of [-1,1]){
+            const u=sign*(w/2-.2)
+            box(stone,tone,u,tall*.5,.84,.36,tall,.46)
+            for(const h of [.24,tall-.3])box(stone,0xd8c3a5,u,h,.87,.49,.38,.54)
+            if(level)box(stone,0xc18d64,u,tall*.5,.95,.58,tall-.77,.35)
+          }
         }
-      }
-    }
-    // The projecting upper gallery doubles as weather cover at street level.
-    if(upper.length) {
-      const y=ground(x0,z0)
-      const deck=5.73
-      block(stone,0xbeb2a0,x0+nx*1.42,y+deck-.15,z0+nz*1.42,length,.33,2.6,yaw)
-      block(steel,0x455156,x0+nx*2.71,y+deck+1.08,z0+nz*2.71,length,.084,.089,yaw)
-      block(clear,0x5899ae,x0+nx*2.7,y+deck+.52,z0+nz*2.7,length,1.05,.047,yaw)
-      for(let t=-length/2;t<=length/2;t+=1.68) {
-        block(steel,0x596160,x0+nx*2.69+t*tx,y+deck+.55,z0+nz*2.69+t*tz,.042,1.1,.047,yaw)
+        const retail=!court&&!/Ebar|Dazs|Cafe|Éclair|Bowls|Brio|Cheesecake|Subway/.test(tenant)
+        if(tenants.has(tenant)||retail) {
+          const size=Math.min(w-.65,Math.max(3.85,tenant.length*.47))
+          if(!east||level)label(tenant,x+nx*.796,y+top+.58,z+nz*.796,yaw,size,.826)
+          if(retail){
+            const a=new T.Vector2(x+nx-tx*w/2,z+nz-tz*w/2),b=new T.Vector2(x+nx+tx*w/2,z+nz+tz*w/2)
+            obstacles.push({minX:Math.min(a.x,b.x),minZ:Math.min(a.y,b.y),maxX:Math.max(a.x,b.x),maxZ:Math.max(a.y,b.y),
+              minY:y-.45,maxY:y+tall,walls:[[a,b]],footprint:[a,b]})
+          }
+          signs.push({name:tenant,x:x+nx*2.2,z:z+nz*2.2,y,level,retail})
+        }
       }
     }
   }
@@ -408,7 +486,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
 
   // OSM City Creek channels, pools and Richards Street fountain. Frequent
   // low footbridges let visitors cross between the two sides of each arcade.
-  const channel=pool(new T.MeshStandardMaterial({roughness:.17,metalness:.46}))
+  const channel=creekWater(ground)
   const pebbles=pool(masonry,new T.IcosahedronGeometry(1,0))
   function bushes(x:number,z:number,d:number) {
     const y=ground(x,z)
@@ -422,23 +500,24 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       if(i%3===0) block(shrub,0xb27a72,xx,y+.8,zz,.14,.1,.13)
     }
   }
-  function brook(points:Point[],width:number) {
+  function brook(points:Point[],width:number,east=false) {
     const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,ground(x,z),z)))
     const n=Math.ceil(curve.getLength()/.96)
     const pieces=curve.getSpacedPoints(n)
+    channel.reach(pieces,width)
     for(let i=0;i<n;i++) {
       const a=pieces[i],b=pieces[i+1]
       const dx=b.x-a.x,dz=b.z-a.z
       const inv=1/Math.hypot(dx,dz)
       const x=(a.x+b.x)/2,z=(a.z+b.z)/2
-      beam(channel,0x338c91,[a.x-dx*.063,a.z-dz*.063],[b.x+dx*.063,b.z+dz*.063],a.y+.12,b.y+.12,.10,width)
+      if(east&&crossings.some(span=>along(span,x,z,.59)>=0))continue
       for(const s of [-1,1]) {
         const edge=width*.5+random()*.13
         const u=x+dz*inv*edge*s,v=z-dx*inv*edge*s
         const stoneTone=random()<.4 ? 0x908777 : random()<.5 ? 0xaf9d86 : 0x84796d
         block(pebbles,stoneTone,u,ground(u,v)+.16,v,.61+random()*.23,.18+random()*.16,
           .3+random()*.14,-Math.atan2(dz,dx))
-        if((i+(s===1?1:0))%5===1) {
+        if(!east&&(i+(s===1?1:0))%5===1) {
           block(shrub,0x627a36,u,ground(u,v)+.31,v,.36,.25,.42)
         }
       }
@@ -447,8 +526,22 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   brook([[-366,1022],[-357,1021],[-346,1024],[-333,1026],[-323,1029],[-311,1028],[-299,1032],[-281,1032],[-266,1035]],2.45)
   brook([[-367,921],[-366,941],[-366,962],[-366,986],[-365,999]],2.1)
   brook([[-365,1029],[-359,1049],[-359,1070],[-357,1094]],1.94)
-  brook([[-177,1008],[-182,1013],[-182,1020],[-180,1028],[-182,1036]],2.35)
-  for(const [x,z] of [[-329,1027],[-313,1029],[-293,1032],[-181,1025]]) {
+  brook(stream,1.96,true)
+  brook(tributary,2.35,true)
+  group.add(channel.mesh())
+  const blades=new T.BufferGeometry()
+  const leaves:number[]=[]
+  for(let i=0;i<19;i++){
+    const a=2.4*i,dx=Math.sin(a),dz=Math.cos(a),w=.092+random()*.15
+    const r=.18+.73*random()
+    leaves.push(-dz*w,0,dx*w,dx*r,1.4-r*.88,dz*r,dz*w,0,-dx*w)
+  }
+  blades.setAttribute('position',new T.Float32BufferAttribute(leaves,3))
+  blades.computeVertexNormals()
+  const grasses=pool(new T.MeshLambertMaterial({side:T.DoubleSide}),blades)
+  const tree=pool(new T.MeshLambertMaterial({map:treeTexture(random),alphaTest:.42,side:T.DoubleSide}),new T.PlaneGeometry())
+  eastGallery(ground,deck,gallery,obstacles,{block,beam,stone,steel,pane,clear,glow,lamp,shrub,basin,pebbles,label,random,tree,grasses})
+  for(const [x,z] of [[-329,1027],[-313,1029],[-293,1032]]) {
     const y=ground(x,z)
     const yaw=x> -200 ? Math.PI*.5 : -.12
     for(let i=-7;i<=7;i++) {
@@ -479,7 +572,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   fountain(-364.5,966.8,3.12,9)
   for(const [x,z] of [[-377,1020],[-373,1008],[-357,1029],[-352,1018],
     [-344,1021],[-342,1027],[-313,1022],[-305,1036],[-278,1029],
-    [-198,1040],[-188,1032],[-171,1038],[-165,1035],[-154,1041],[-143,1039],
+
     [-122,1031],[-113,1012],[-112,967],[-76,1036],[-45,1034],[-37,1041]]) bushes(x,z,.68+random()*.4)
 
   // The rolling stock and rail meshes share the same OSM centerlines.
@@ -517,7 +610,7 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
       mesh.setMatrixAt(i,batch.poses[i])
       mesh.setColorAt(i,batch.colors[i])
     }
-    mesh.castShadow=batch===steel||batch===stone||batch===shrub
+    mesh.castShadow=batch===steel||batch===stone||batch===shrub||batch===tree
     mesh.receiveShadow=true
     group.add(mesh)
   }
@@ -529,5 +622,5 @@ export function mallLayer(ground:GroundHeight, shops:Store[]) {
   letters.colorSpace=T.SRGBColorSpace
   letters.anisotropy=4
   group.add(new T.Mesh(labels,new T.MeshBasicMaterial({map:letters,toneMapped:false})))
-  return {group,walkHeightAt,signs}
+  return {group,walkHeightAt,signs,carry,tick:treads.tick}
 }

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Backpack,Book,BrickWall,Cable,CarFront,Coins,createElement,Image,Layers,Logs,Map,Mountain,Package,Pin,Ticket,X} from 'lucide'
 import type {createGame} from '../game'
 import {district} from '../regions'
-import {capacity,items,keys,leaveScrap,limits,restore,salvage,sites,storageKey,take,transfer,weight,
+import {balance,buy,refund,type Product,capacity,items,keys,leaveScrap,limits,restore,salvage,sites,storageKey,take,transfer,weight,
   type Container,type Item,type Stack} from './inventory'
 import './cargo.css'
 
@@ -15,7 +15,7 @@ export type CargoTask={
   prompt():string
   action():void
 }
-const icons={pin:Pin,pass:Coins,ticket:Ticket,book:Book,map:Map,postcard:Image,patch:Mountain,brick:BrickWall,planks:Logs,wire:Cable,metal:Layers}
+const icons:Partial<Record<Item,typeof Package>>={pin:Pin,pass:Coins,ticket:Ticket,book:Book,map:Map,postcard:Image,patch:Mountain,brick:BrickWall,planks:Logs,wire:Cable,metal:Layers}
 const maxScrap=20
 const kg=(n:number)=>(n/10).toFixed(1)+' kg'
 const distance=(d:number)=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
@@ -39,7 +39,7 @@ export function createCargo(game:ReturnType<typeof createGame>,ground:(x:number,
   function setPad(connected:boolean){pad=connected}
   function assign(next?:CargoTask){
     task=next
-    if(dialog.open)render()
+    if(dialog.open&&!dialog.classList.contains('retail'))render()
   }
   const accessible=()=>group.visible&&(state.mode==='drive'||state.nearCar)
   const foot=()=>group.visible&&state.mode==='walk'
@@ -116,9 +116,62 @@ export function createCargo(game:ReturnType<typeof createGame>,ground:(x:number,
   document.querySelector('#hud')!.append(prompt)
 
   function close(){if(dialog.open)dialog.close()}
+  function shop(name:string,goods:Product[],leave:()=>void){
+    if(dialog.open)return
+    document.dispatchEvent(new Event('cargoopen'))
+    dialog.classList.add('retail')
+    title.textContent=name
+    function show(note='',focus?:Product){
+      const header=element('div','','cargo-header')
+      header.append(element('h3','Game cash  $'+balance(inventory)),element('small','Bag '+kg(weight(inventory,'bag'))+' / 12 kg'))
+      contents.replaceChildren(header)
+      for(const item of goods){
+        const {price,name:label,weight:unit,tint}=items[item]
+        const row=element('div','','cargo-item'),text=element('span'),count=inventory.bag[item]??0
+        const icon=createElement(Package)
+        icon.style.color='#'+tint.toString(16)
+        text.append(element('b',label),element('small',kg(unit)+' · '+count+' in bag'))
+        row.append(icon,text)
+        const fits=capacity(inventory,'bag',item)>0,afford=balance(inventory)>=price
+        const add=element('button',!fits?'Bag full':!afford?'Need $'+(price-balance(inventory)):'Buy $'+price)
+        add.disabled=!fits||!afford
+        add.dataset.product=item
+        add.setAttribute('aria-label','Buy '+label+' for $'+price)
+        add.onclick=()=>{
+          if(!buy(inventory,item))return
+          save()
+          show(label+' added to your backpack',item)
+        }
+        row.append(add)
+        if(count){
+          const back=element('button','Return')
+          back.setAttribute('aria-label','Return '+label+' for $'+price)
+          back.onclick=()=>{
+            if(!refund(inventory,item))return
+            save()
+            show(label+' returned · +$'+price,item)
+          }
+          row.append(back)
+        }
+        contents.append(row)
+      }
+      const actions=element('div','','row')
+      const browse=element('button','Keep browsing'),exit=element('button','Exit store')
+      browse.onclick=close
+      exit.onclick=()=>{close();leave()}
+      actions.append(browse,exit)
+      contents.append(actions)
+      status.textContent=(!stored?'Session only · ':'')+(note||'Prices and products are fictional. Purchases go in your backpack.')
+      if(focus)(contents.querySelector<HTMLButtonElement>('[data-product="'+focus+'"]:enabled')??browse).focus()
+    }
+    show()
+    dialog.showModal()
+  }
   function toggle(){
     if(dialog.open){close();return}
     document.dispatchEvent(new Event('cargoopen'))
+    dialog.classList.remove('retail')
+    title.textContent='Inventory'
     render()
     dialog.showModal()
   }
@@ -156,7 +209,7 @@ export function createCargo(game:ReturnType<typeof createGame>,ground:(x:number,
         const count=inventory[side][item]??0
         if(!count)continue
         const {name,tint,weight:unit}=items[item],row=element('div','','cargo-item')
-        const text=element('span'),icon=createElement(icons[item])
+        const text=element('span'),icon=createElement(icons[item]??Package)
         icon.style.color='#'+tint.toString(16)
         text.append(element('b',name),element('small','×'+count+' · '+kg(unit*count)))
         row.append(icon,text)
@@ -179,7 +232,7 @@ export function createCargo(game:ReturnType<typeof createGame>,ground:(x:number,
             row.append(button)
           }
         }
-        if(bag&&salvage.includes(item)&&foot()){
+        if(bag&&salvage.includes(item)&&foot()&&!state.interior){
           const button=element('button','Drop')
           button.dataset.action='drop-'+item
           button.setAttribute('aria-label','Drop 1 '+name)
@@ -320,5 +373,5 @@ export function createCargo(game:ReturnType<typeof createGame>,ground:(x:number,
     if(label.textContent!==text)label.textContent=text
     if(hint.textContent!==clue)hint.textContent=clue
   }
-  return {group,ground,area:district.key,assign,setPad,update,action,drop,toggle,close,get opened(){return dialog.open}}
+  return {group,ground,shop,area:district.key,assign,setPad,update,action,drop,toggle,close,get opened(){return dialog.open}}
 }

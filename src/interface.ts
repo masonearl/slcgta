@@ -1,3 +1,5 @@
+import {nearestDoor,type Door} from './city/retail'
+import {boutique} from './city/boutique'
 import {makeRoom,roomNames,type RoomId} from './city/interiors'
 import {models,type Model} from './game/garage'
 import {createMission} from './game/mission'
@@ -57,7 +59,7 @@ function compass(yaw:number,pin:number|undefined) {
 }
 
 type Game=ReturnType<typeof createGame>
-export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>,ground:(x:number,z:number)=>number,traffic:ReturnType<typeof createTraffic>){
+export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:number)=>void,quality:(key:string)=>void,points:Destination[],names:()=>boolean,run:ReturnType<typeof sprint>,grid:ReturnType<typeof survey>,ground:(x:number,z:number)=>number,traffic:ReturnType<typeof createTraffic>,storefronts:Door[]=[]){
   createIcons({icons:{Sun,VolumeX,Maximize,Menu,Map:MapIcon,MapPin,Plane,LogOut,RotateCcw,Camera,X}})
   const sound=audio()
   const state=game.state
@@ -364,6 +366,16 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(!paints['Wasatch Violet'])addPaint('Wasatch Violet',paints['Wasatch Violet']='#814ecf')
   })
   const rooms=new Map<RoomId,ReturnType<typeof makeRoom>>()
+  const doors=storefronts.filter(s=>s.retail)
+  const shopDoor=()=>state.mode==='walk'&&!state.interior&&!grid.active?nearestDoor(doors,state.position):undefined
+  const shopping=()=>!!state.interior?.products
+  function exitShop(){
+    game.changeInterior()
+    previousRoad=-1
+    clear()
+    visit.hidden=true
+    say('Back in City Creek')
+  }
   const visit=button('visit')
   const unlock=()=>{
     if(!paints[starPaint])addPaint(starPaint,paints[starPaint]='#63d5df')
@@ -381,7 +393,15 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     }
   }
   function enter(){
-    if(state.interior){
+    const door=shopDoor()
+    if(door){
+      game.changeInterior(boutique(door))
+      say(door.name+' · Browse the store or open the shop')
+    }else if(state.interior?.products){
+      const {name}=state.interior
+      cargo.shop(name,state.interior.products,exitShop)
+      return true
+    }else if(state.interior){
       if(state.interior===rooms.get('parking')&&state.mode==='walk'){
         say('Return to your car to exit the garage')
         return true
@@ -400,7 +420,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     visit.hidden=true
     return true
   }
-  visit.onclick=()=>traffic.vehicleAction(game)?use():enter()
+  visit.onclick=()=>!shopDoor()&&traffic.vehicleAction(game)?use():enter()
   const padControl=controller({
     menu:()=>{if(photo)capture();else openMenu()},map:openMap,use,center:()=>game.recenter(),
     fly:()=>game.toggleDrone(),reset,lights:headlights,action:()=>enter()||cargo.action()?undefined:food.nearby?food.open():arena.nearby()?arena.open():openMap,seat:arena.change,
@@ -509,7 +529,7 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     const hints=indoor?
       [[padControl.connected?(car?(ps?'R2/L2':'RT/LT'):'LS'):'WASD',car?'Drive':'Walk'],
         ...(garage?[[padControl.connected?(ps?'△':'Y'):'F',car?'Exit car':'Enter car']]:[]),
-        ...(!garage||car?[[padControl.connected?'→':'E','Exit to street']]:[]),
+        ...(!garage||car?[[padControl.connected?'→':'E',shopping()?'Shop':'Exit to street']]:[]),
         [padControl.connected?'Menu':'Esc','Menu']]:
       padControl.connected?
       [[car?(ps?'R2/L2':'RT/LT'):'LS',car?'Drive':drone?'Fly':'Walk'],[ps?'△':'Y',car?'Exit':'Enter'],['↑','Drone'],[ps?'Options':'Menu','Controls']]:
@@ -553,9 +573,10 @@ export function controls(game:Game,map:ReturnType<typeof mapView>,setTime:(i:num
     if(photo)return
     const room=doorway()
     const key=padControl.connected?'→':'E'
-    const prompt=state.interior?state.interior===rooms.get('parking')&&state.mode==='walk'?'Return to car to exit':'Exit to street':
+    const door=shopDoor()
+    const prompt=door?'Enter '+door.name:shopping()?'Shop · '+state.interior!.name:state.interior?state.interior===rooms.get('parking')&&state.mode==='walk'?'Return to car to exit':'Exit to street':
       room==='stars'?'Open the Star Vault':room?'Enter '+roomNames[room]:''
-    const action=traffic.vehicleAction(game)
+    const action=door?undefined:traffic.vehicleAction(game)
     const control=padControl.connected?(padControl.dualSense?'△':'Y'):'F'
     const caption=action?control+' · '+action:key+' · '+prompt
     if(visit.textContent!==caption)visit.textContent=caption

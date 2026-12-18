@@ -139,7 +139,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
   const contacts = shoeShadows(walker,scene)
   let gait = gaitClock(), jumping = false
   const face = expression(scene, 0)
-  styleHead(scene,face.response)
+  styleHead(scene,face.response,face.motion)
   let steering = 0, lastYaw = 0
 
   function seated(dt: number, steer: number) {
@@ -157,7 +157,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     steering = T.MathUtils.damp(steering, steer, 14, dt)
     drive.time = 2.04 + steering * 1.45
     mixer.update(dt)
-    face.animate(dt, -.65 * steering, -.067 * steering, 1)
+    face.animate(dt, -.65 * steering, -.067 * steering, 0)
   }
 
   function onFoot(dt: number, speed: number, altitude: number) {
@@ -190,7 +190,7 @@ export async function loadDriver(body: T.Group, walker: T.Group, onLoaded?:(mode
     const delta = walker.rotation.y - lastYaw
     lastYaw = walker.rotation.y
     const turn = dt ? T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) / (dt * 4), -1, 1) : 0
-    face.animate(dt, turn * .49, turn * (.085 + .14 * running), stride)
+    face.animate(dt, turn * .49, turn * (.085 + .14 * running), stride,0,0,0,phase)
     contacts(altitude)
   }
 

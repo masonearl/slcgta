@@ -12,7 +12,7 @@ import type { GroundHeight } from './terrain'
 
 // Generate the foliage once. A layered silhouette gives the background canopy
 // fine detail without individual leaf meshes on every street.
-function treeTexture(random:()=>number) {
+export function treeTexture(random:()=>number) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 384
   const ctx = canvas.getContext('2d')!

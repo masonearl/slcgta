@@ -1,3 +1,4 @@
+import {expression} from './expression'
 import {styleHead} from './portrait'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -95,7 +96,9 @@ function actor(source: DriverSource | undefined, index: number) {
     if (mat.name === 'Skin') mat.color.setHex(index % 2 ? 0xc58b77 : 0xf5d4be)
     if (mat.name === 'Hair') mat.color.setHex(index % 2 ? 0x282329 : 0x864b32)
   })
-  if(source)styleHead(model,new T.Vector3(0,.5,0))
+  const face=source?expression(model,index+10):undefined
+  if(face)styleHead(model,face.response,face.motion)
+  let lastTime=0
   const poseImpact=impactPose(model)
   const mixer = new T.AnimationMixer(model)
   const action = (name: string) => {
@@ -170,6 +173,10 @@ function actor(source: DriverSource | undefined, index: number) {
 
   function animate(p: WitnessPose) {
     const t = p.time
+    const dt=T.MathUtils.clamp(t-lastTime,0,.1)
+    face?.restore()
+    if(t<lastTime||t-lastTime>.5)face?.reset()
+    lastTime=t
     root.position.set(p.x, p.y, p.z)
     root.rotation.y = p.facing
     for (const { joint, q } of base) joint.quaternion.copy(q)
@@ -195,6 +202,15 @@ function actor(source: DriverSource | undefined, index: number) {
     root.getWorldQuaternion(world)
     root.getWorldPosition(worldPos)
 
+    // Look down to dial, then alternate short phrases and listening.
+    const take = smoothstep(t, 3.31, 3.96) * (1 - smoothstep(t, 10.07, 10.624))
+    const lift = smoothstep(t, 4.295, 4.978) * (1 - smoothstep(t, 9.684, 10.18))
+    const protest = smoothstep(t, 1.961, 2.438) * (1 - smoothstep(t, 3.079, 3.554))
+    const speaking = lift * (.56 + .316 * Math.sin(t * 4.614))
+    const gesture = protest + speaking
+    const syllable=.5+.31*Math.sin(25*t)+.19*Math.sin(39*t)
+    const phrase=protest+lift*smoothstep(Math.sin(3*t+1),-.65,.31)
+    face?.animate(dt,0,0,p.walk,0,.12*take*(1-lift),p.reaction?.brace??0,p.step/walkingStride,phrase*syllable)
     poseImpact(p.reaction)
     shade.scale.z=1+Math.sin(p.reaction?.tilt??0)
     if (p.reaction) {
@@ -202,12 +218,6 @@ function actor(source: DriverSource | undefined, index: number) {
       contacts?.()
       return
     }
-    // Look down to dial, bring the phone to the right ear, then put it away.
-    const take = smoothstep(t, 3.31, 3.96) * (1 - smoothstep(t, 10.07, 10.624))
-    const lift = smoothstep(t, 4.295, 4.978) * (1 - smoothstep(t, 9.684, 10.18))
-    const protest = smoothstep(t, 1.961, 2.438) * (1 - smoothstep(t, 3.079, 3.554))
-    const speaking = lift * (.56 + .316 * Math.sin(t * 4.614))
-    const gesture = protest + speaking
     head.rotateX(.426 * take * (1 - lift) + .054 * gesture * Math.cos(t * 7.72))
     head.rotateY(.152 * Math.sin(t * 3.784) * gesture)
     head.rotateZ(.109 * lift)

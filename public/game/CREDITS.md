@@ -7,8 +7,9 @@ under [CC0 1.0](https://static.makehumancommunity.org/about/license.html). See a
 [generator's asset license](https://github.com/TuriaArt/3d-gen-TU/blob/3d78dcad462feeeb64db7fe667a7c34105a10a45/scripts/ASSETS_LICENSE.txt).
 Credit to Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community.
 
-To reproduce the character, set up the generator's standard CC0 dataset and load
-`driver.params.json`. Export an animated GLB with the embedded game rig, no root
+To rebuild the player, follow the [character export steps](../../scripts/people/README.md)
+with the `Driver` argument to both scripts. The generator uses `driver.params.json`
+and exports the embedded game rig with face joints, no root
 motion and the Idle, Walk, Run, Jump and Drive car clips. The web asset uses
 glTF Transform to prune, deduplicate and resample, with WebP textures at up to
 1024 px (quality 91) and medium Meshopt compression.

@@ -8,16 +8,16 @@ export const times = [
   {name:'Twilight',clock:'9:05 PM',color:0xafd2ff,from:[119,132,185],power:.45,fill:.47,environment:.18,haze:0x515777,sky:0x545584,horizon:0xc18e9b},
   {name:'Morning',clock:'8:30 AM',color:0xffdfa2,from:[260,144,113],power:3.16,fill:1.32,environment:.47,haze:0xb6d3e5,sky:0xfff1ed,horizon:0xfbe3cd},
 ]
-export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer) {
+export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer,mobile=false) {
   sky.colorSpace=T.SRGBColorSpace
   sky.mapping=T.EquirectangularReflectionMapping
   sky.wrapS=T.RepeatWrapping
   // Keep a small specular probe, using the full-size image on the dome.
   const probe = new T.PMREMGenerator(renderer)
   const preview=document.createElement('canvas')
-  preview.width=1024
-  preview.height=512
-  preview.getContext('2d')!.drawImage(sky.image as HTMLImageElement,0,0,1024,512)
+  preview.width=mobile?512:1024
+  preview.height=preview.width/2
+  preview.getContext('2d')!.drawImage(sky.image as HTMLImageElement,0,0,preview.width,preview.height)
   const small=new T.CanvasTexture(preview)
   small.mapping=T.EquirectangularReflectionMapping
   small.colorSpace=T.SRGBColorSpace
@@ -66,7 +66,7 @@ export function lightCity(scene:T.Scene, sky:T.Texture, renderer:T.WebGLRenderer
   scene.add(globe)
   const sun = new T.DirectionalLight()
   sun.castShadow=true
-  sun.shadow.mapSize.setScalar(innerWidth<740?1024:2048)
+  sun.shadow.mapSize.setScalar(mobile||innerWidth<740?1024:2048)
   sun.shadow.normalBias=.10
   sun.shadow.bias=-.00018
   sun.shadow.radius=2

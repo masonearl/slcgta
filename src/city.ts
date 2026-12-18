@@ -42,30 +42,19 @@ async function read(path:string) {
   return response
 }
 
-export async function createCity(photo:Promise<Ortho>) {
+export async function createCity(photo:Promise<Ortho>,mobile=false) {
+  const shared=mobile?'/mobile/':import.meta.env.BASE_URL+'geo/'
+  const terrain=mobile&&central?shared:dataPath
   const [map,dem,streets,ranges,valley,shadows,fronts,ortho] = await Promise.all([
     read('slc.json').then(r=>r.json() as Promise<MapData>),
     read('terrain.bin').then(r=>r.arrayBuffer()),
-    new T.TextureLoader().loadAsync(dataPath+'streets.png'),
-    new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/ranges.webp'),
-    new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'geo/valley.jpg'),
-    new T.TextureLoader().loadAsync(dataPath+'shadows.webp'),
+    new T.TextureLoader().loadAsync(terrain+'streets.png'),
+    new T.TextureLoader().loadAsync(shared+'ranges.webp'),
+    new T.TextureLoader().loadAsync(shared+'valley.jpg'),
+    new T.TextureLoader().loadAsync(terrain+'shadows.webp'),
     read('fronts.json').then(r=>r.json() as Promise<Front[]>),
     photo,
   ])
-  // Distant textures need fewer texels on small displays. Keep the street
-  // field at full resolution because it encodes sub-metre signed distances.
-  if (window.innerWidth < 760) {
-    const backgrounds:T.Texture[] = [ranges,valley,shadows]
-    for(const texture of backgrounds) {
-      const source=texture.image as HTMLImageElement
-      const small=document.createElement('canvas')
-      small.width=source.width/2
-      small.height=source.height/2
-      small.getContext('2d')!.drawImage(source,0,0,small.width,small.height)
-      texture.image=small
-    }
-  }
   valley.colorSpace=T.SRGBColorSpace
   streets.anisotropy=4
   ranges.colorSpace=T.SRGBColorSpace
@@ -132,7 +121,7 @@ export async function createCity(photo:Promise<Ortho>) {
   const trees = createTrees(map.trees.concat(map.streetTrees),heightAt)
   const group = new T.Group()
   group.name='Salt Lake City'
-  const mall=central?mallLayer(heightAt,map.shops):{walkHeightAt:heightAt,group:new T.Group(),signs:[]}
+  const mall=central?mallLayer(heightAt,map.shops,obstacles):{walkHeightAt:heightAt,group:new T.Group(),signs:[],carry:undefined,tick:undefined}
   if(central)buildings.add(landmark(obstacles,()=>createEagleGate(heightAt,obstacles)),mall.group,createUtah(heightAt,obstacles))
   const stairs=central?templeWalk(heightAt,mall.walkHeightAt):mall.walkHeightAt
   const walkHeightAt=(x:number,z:number,y:number)=>countySteps?.(x,z)??exchangeSteps?.(x,z)??(temple?.removed?mall.walkHeightAt(x,z,y):stairs(x,z,y))
@@ -149,5 +138,5 @@ export async function createCity(photo:Promise<Ortho>) {
     lamps.setNight(active)
   }
   return {group,land,buildings,trees,lamps:lamps.group,night,furniture,setAerial,heightAt,obstacles,
-    walkHeightAt, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
+    walkHeightAt, carry:mall.carry, tickMall:mall.tick, storefronts:mall.signs, roads, roadNames:map.roadNames, roadRadii:map.roadRadii}
 }

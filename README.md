@@ -74,7 +74,14 @@ interiors and the rest of the valley remain future work.
 
 - Press **M** to find City Creek Center. Exit the car with **F**, walk through
   the shopping passages and visit the food court or cross Main Street on
-  the skybridge. Shops, exhibits and upper floors are scenery.
+  the skybridge. At the [east escalators](https://slcgta.dev/?view=citylifts),
+  face the bridge and step onto the right belt to go up. Use the other to descend.
+- [Start outside Claire’s](https://slcgta.dev/?view=cityshops). On foot press
+  **E**, tap the door prompt or use **D-pad right** to enter. Repeat inside
+  to shop, return items or exit. Game cash starts at $250. Purchases go
+  in the backpack. Take them to your car to store them in the trunk. Cash
+  and inventory save in this browser when local storage is available.
+  Products, prices and shop layouts are fictional. Food venues retain their menus.
 - Jump to **TRAX · City Center** to see trains under the City Creek bridge.
   The map's TRAX category includes 19 station locations. The Blue, Green
   and Red lines use mapped tracks and UTA stop order in both directions
@@ -160,6 +167,12 @@ pixel count on high-density displays. Press **K** for Performance mode to
 disable dynamic shadows and reduce the resolution further. High mode adds
 local reflections on the car and full-rate shadows. The choice is saved
 on the current device. All graphics modes use the same physics and routes.
+
+Touch devices load smaller sky and terrain textures in either orientation.
+Mobile Adaptive starts without dynamic shadows, multisample antialiasing
+or a second offscreen warm-up view. High restores shadows and reflections.
+After a new terrain bake, run `sh scripts/mobile-textures.sh` with FFmpeg
+and cwebp installed to regenerate the checked-in maps under `public/mobile`.
 
 ## Driving simulation
 

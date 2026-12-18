@@ -38,8 +38,8 @@ function footways(){
     line([[-228,side>0?914:878],[-27,side>0?914:878]],4)
     line([[-462,side>0?914:878],[-261,side>0?914:878]],4)
   }
-  line([[-18,1038],[-50,1038],[-79,1044],[-99,1046],[-106,1049],[-118,1048],[-147,1040],[-174,1035],
-    [-190,1033.9],[-242,1033.9],[-296,1033.9],[-327,1026],[-365,1014],[-365,915]],15)
+  line([[-18,1038],[-50,1038],[-79,1044],[-99,1046],[-106,1049],[-118,1048],[-147,1043.5],[-173,1040.8],[-194,1038],[-196,1030.96],
+    [-214,1030.96],[-214,1033.9],[-242,1033.9],[-272,1033.9],[-272,1031.3],[-289,1031.3],[-296,1033.9],[-327,1026],[-365,1014],[-365,915]],15)
   line([[-18,980],[-79,980],[-113,980],[-114,1038]],5)
   return routes
 }
@@ -76,7 +76,7 @@ function rigFor(source:Source,index:number){
   idle.time=index*.31
   const stride=(source.scene.userData.stride??walkingStride)*scale
   const face=expression(actor,index+1)
-  styleHead(actor,face.response)
+  styleHead(actor,face.response,face.motion)
   function dispose(){
     const skeletons=new Set<T.Skeleton>()
     actor.traverse(o=>{if(o instanceof T.SkinnedMesh)skeletons.add(o.skeleton)})
@@ -120,7 +120,7 @@ function person(source:Source,index:number) {
     walk.time=phase*walk.getClip().duration
     face.restore()
     mixer.update(dt)
-    face.passing(dt,wrapper,eye,driving,turn,brace.weight)
+    face.passing(dt,wrapper,eye,driving,turn,brace.weight,phase,weight)
     poseImpact(pose)
     shadow.scale.z=1+Math.sin(pose?.tilt??0)
     shadow.material.opacity=.18+.26*(pose?.rest??0)
@@ -161,7 +161,12 @@ export function pedestrians(game:Game,world:World,template:T.Group,clips:T.Anima
   }))
   const point=new T.Vector3(),zero=new T.Vector3()
   const used=new Set<typeof people[number]>()
-  const floor=(x:number,z:number)=>world.walkHeightAt?.(x,z,Infinity)??world.heightAt(x,z)
+  // In the east galleria this route stays at grade under the transverse
+  // bridges until the escalator. Only the westbound approach climbs to Main.
+  const floor=(x:number,z:number)=>{
+    const below=(x> -198&&x< -134||x< -288.35&&x> -399)&&z>1012&&z<1052
+    return world.walkHeightAt?.(x,z,below?world.heightAt(x,z):Infinity)??world.heightAt(x,z)
+  }
   function follow(dt:number){
     const {position:eye,carPosition:car,mode}=game.state
     used.clear()

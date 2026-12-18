@@ -88,6 +88,8 @@ test('hair follows animated heads, shares a bounded mesh and costs no draw at di
     const load=()=>loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
     const {scene,animations}=await load()
     scene.name=name
+    for(const key of ['LeftEye','RightEye','LeftUpperLid','RightUpperLid','LeftLowerLid','RightLowerLid','LeftBrow','RightBrow','Jaw'])
+      assert.ok(scene.getObjectByName(key)?.isBone,name+' '+key)
     styleHead(scene,new T.Vector3())
     const head=scene.getObjectByName('Head'),lod=scene.getObjectByName('Hair detail')
     assert.equal(lod.parent,head)
@@ -116,4 +118,23 @@ test('hair follows animated heads, shares a bounded mesh and costs no draw at di
     assert.equal(other.getObjectByName('Hair detail').levels[0].object.geometry,g)
   }
   assert.equal(distinct.size,cast.length+1)
+})
+
+test('close focus converges then releases, hair springs settle and rig reuse clears motion',()=>{
+  const root=new T.Group(),target=new T.Vector3(0,0,1)
+  const eyes=['LeftEye','RightEye'].map(name=>{const o=new T.Bone();o.name=name;root.add(o);return o})
+  const face=expression(root,2)
+  const focus=()=>Math.abs(eyes[0].rotation.y-eyes[1].rotation.y)
+  const step=(phase,speed)=>{face.restore();face.passing(1/60,root,target,false,0,0,phase,speed)}
+  for(let i=0;i<35;i++)step(.25,1)
+  assert.ok(focus()>.043&&face.response.z>.3)
+  for(let i=0;i<30;i++)step(.75,1)
+  assert.ok(face.response.z<-.3)
+  target.z=12
+  for(let i=0;i<120;i++)step(0,0)
+  assert.ok(focus()<.002&&Math.abs(face.response.z)<.003&&Math.abs(face.motion.z)<.003)
+  face.animate(.1,0,0,0,0,0,0,0,1)
+  assert.ok(face.motion.w>.5)
+  face.reset()
+  assert.equal(face.motion.length(),0)
 })

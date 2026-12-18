@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Product} from './game/inventory'
 import { driftArc, drivetrain, gravity, tireSlip, steeringRate, steeringLock, cornerThrottle } from './game/dynamics'
 import { crumple } from './game/damage'
 import { createAvatar } from './game/avatar'
@@ -23,6 +24,7 @@ export interface GameInput {
 export interface World {
   heightAt: (x: number, z: number) => number
   walkHeightAt?: (x: number, z: number, previousY: number) => number
+  carry?:(x:number,z:number,y:number)=>number
   strike?: Strike
   obstacles: Obstacle[]
   bounds?: Obstacle
@@ -36,8 +38,10 @@ export type Interior = {
   bounds:Obstacle
   start:Spawn
   update?:(dt:number,x:number,z:number)=>void
+  products?:Product[]
+  dispose?:()=>void
 }
-export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number; onFoot?: { x: number; z: number; yaw: number } }
+export type Spawn = { x: number; z: number; yaw: number; cameraYaw?: number; cameraTilt?: number; onFoot?: { x: number; z: number; yaw: number; upper?:boolean } }
 export type Mode = 'drive' | 'walk' | 'drone'
 
 const { clamp, damp, lerp, smoothstep } = T.MathUtils
@@ -55,7 +59,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   const bounds = world.bounds ?? { minX: -2120, maxX: 5200, minZ: -1620, maxZ: 4200 }
   const surface = collisionGrid(world.obstacles, bounds)
   let {pushOut,cameraDistance}=surface
-  let exitPoint:Spawn|undefined
+  let exitPoint:(Spawn & {y:number})|undefined
   const car = createCar(), avatar = createAvatar(car.body, onCharacter)
   const damage = crumple(car.body)
   scene.add(car.root, avatar.root)
@@ -237,6 +241,8 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     walkVelocity.x = damp(walkVelocity.x, speed * x, onGround ? 15 : 4, dt)
     walkVelocity.z = damp(walkVelocity.z, speed * z, onGround ? 15 : 4, dt)
     walkVelocity.y -= gravity * dt
+    const carried=onGround&&!state.interior&&!jump?(world.carry?.(walker.x,walker.z,walker.y)??0)*dt:0
+    walker.x+=carried
     walker.addScaledVector(walkVelocity, dt)
     const bumper=car.spec.length-car.spec.width-.07, clearance=car.spec.width+.311
     if(car.root.parent===avatar.root.parent&&Math.abs(vehicle.y-walker.y)<2.4)for (const offset of [-bumper, 0, bumper]) {
@@ -256,7 +262,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     }
     avatar.root.rotation.y = -footYaw
     // Travel after collision drives the feet, including glancing along walls.
-    const distance = Math.hypot(walker.x - startX, walker.z - startZ)
+    const distance = Math.hypot(walker.x - startX - carried, walker.z - startZ)
     avatar.update(dt, dt ? Math.min(speed, distance / dt) : 0, walker.y - level)
   }
 
@@ -400,8 +406,9 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
   function changeInterior(room?:Interior){
     if(state.mode==='drone'||state.airborne&&room||!!room===!!state.interior)return
     const driving=state.mode==='drive'
-    if(room)exitPoint={x:state.position.x,z:state.position.z,yaw:state.yaw+Math.PI}
+    if(room)exitPoint={y:state.position.y,x:state.position.x,z:state.position.z,yaw:state.yaw+Math.PI}
     const destination=room?.start??exitPoint!
+    const previous=state.interior
     state.interior=room
     const layer=room?collisionGrid(room.obstacles,room.bounds):surface
     pushOut=layer.pushOut
@@ -411,6 +418,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     const parent=room?.scene??scene
     parent.add(avatar.root)
     if(driving)parent.add(car.root)
+    previous?.dispose?.()
     const {x,z,yaw}=destination
     driveVelocity.set(0,0,0)
     walkVelocity.set(0,0,0)
@@ -422,7 +430,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
       drive(0,0,0,false)
     }else{
       footYaw=yaw
-      walker.set(x,footGround(x,z,room?ground(x,z):Infinity),z)
+      walker.set(x,footGround(x,z,room?ground(x,z):exitPoint!.y),z)
       moveFeet(0,0,0,false,false)
     }
     recenter(undefined,room?.start.cameraTilt)
@@ -456,7 +464,7 @@ export function createGame(scene: T.Scene, camera: T.PerspectiveCamera, world: W
     // Reuse normal exit and collision handling, including after a reset.
     if (home.onFoot && interact()) {
       const {x,z,yaw} = home.onFoot
-      walker.set(x, ground(x,z), z)
+      walker.set(x,home.onFoot.upper?footGround(x,z,Infinity):ground(x,z),z)
       footYaw = yaw
       moveFeet(0, 0, 0, false, false)
     }

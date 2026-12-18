@@ -11,6 +11,26 @@ export const items = {
   planks:   {name:'Pine boards',       weight:9,  tint:0xe2bc80},
   wire:     {name:'Copper wire',       weight:5,  tint:0xf6a15e},
   metal:    {name:'Scrap metal',       weight:12, tint:0xa5c5dd},
+  soda:     {name:'Cherry soda',       weight:4, tint:0xff7663,price:4},
+  candy:    {name:'Saltwater taffy',   weight:2, tint:0xffacdd,price:7},
+  tee:      {name:'Cotton tee',        weight:2, tint:0xabe4ff,price:19},
+  hoodie:   {name:'Fleece hoodie',     weight:6, tint:0xb9bef5,price:46},
+  socks:    {name:'Crew socks',        weight:1, tint:0xffce95,price:9},
+  trainers: {name:'Canvas sneakers',   weight:8, tint:0xc7e5ff,price:59},
+  boots:    {name:'Leather boots',     weight:12,tint:0xd39765,price:92},
+  hoops:    {name:'Gold hoops',        weight:1, tint:0xffda81,price:32},
+  clips:    {name:'Pearl hair clips',  weight:1, tint:0xffb8eb,price:8},
+  chain:    {name:'Silver necklace',   weight:1, tint:0xd4deef,price:75},
+  cream:    {name:'Rose hand cream',   weight:2, tint:0xffb99d,price:12},
+  scent:    {name:'Cedar cologne',     weight:3, tint:0xe2b379,price:38},
+  earbuds:  {name:'Wireless earbuds',  weight:1, tint:0xbbf9df,price:68},
+  charger:  {name:'Pocket charger',    weight:2, tint:0x79d9e5,price:23},
+  shades:   {name:'Sunglasses',        weight:1, tint:0xddaf77,price:29},
+  pouch:    {name:'Travel pouch',      weight:2, tint:0x89caa9,price:16},
+  bear:     {name:'Plush bear',        weight:4, tint:0xf7c29c,price:22},
+  puzzle:   {name:'Skyline puzzle',    weight:5, tint:0x89bcee,price:15},
+  mug:      {name:'Stoneware mug',     weight:4, tint:0xd4edcd,price:11},
+  candle:   {name:'Juniper candle',    weight:5, tint:0xffcc99,price:18},
 }
 export type Item = keyof typeof items
 export const salvage:Item[] = ['brick','planks','wire','metal']
@@ -18,7 +38,7 @@ export const keys = Object.keys(items) as Item[]
 export const limits = {bag:120,trunk:600}
 export type Container = keyof typeof limits
 export type Stack = {item:Item, count:number}
-export type Inventory = Record<Container,Partial<Record<Item,number>>> & {found:string[]}
+export type Inventory = Record<Container,Partial<Record<Item,number>>> & {found:string[],cash?:number}
 
 // Fictional collectibles in public areas near the fast-travel stops. Stable
 // IDs let one browser save span the independently-loaded neighborhoods.
@@ -83,6 +103,7 @@ export function restore(raw:string|null):Inventory {
   if(!raw||raw.length>8192)return inventory
   try{
     const data=JSON.parse(raw)
+    if(Number.isSafeInteger(data?.cash)&&data.cash>=0&&data.cash<=startingCash)inventory.cash=data.cash
     for(const side of ['bag','trunk'] as const)for(const item of keys){
       const count=data?.[side]?.[item]
       if(Number.isSafeInteger(count)&&count>0&&count<=capacity(inventory,side,item))
@@ -99,4 +120,23 @@ export function restore(raw:string|null):Inventory {
     }
   }catch{}
   return inventory
+}
+
+// Only local game currency. Store balance and goods together in the existing
+// save, including zero balances. Untouched older saves keep their original shape.
+export const startingCash=250
+export const balance=(inv:Inventory)=>inv.cash??startingCash
+export type Product={ [K in Item]:typeof items[K] extends {price:number}?K:never }[Item]
+export function buy(inv:Inventory,item:Product){
+  const cash=balance(inv),cost=items[item].price
+  if(cash<cost||!take(inv,{item,count:1}))return false
+  inv.cash=cash-cost
+  return true
+}
+export function refund(inv:Inventory,item:Product){
+  const next=balance(inv)+items[item].price
+  if(!inv.bag[item]||next>startingCash)return false
+  change(inv,'bag',item,-1)
+  inv.cash=next
+  return true
 }

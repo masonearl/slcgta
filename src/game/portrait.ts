@@ -38,19 +38,25 @@ const pose=/* glsl */`
   vFace=p;
   vec3 offset=vec3(0.);
   float x=abs(p.x);
+  float arch=motion.y*2.6+sign(p.x)*motion.x*1.12;
   #ifdef BROW
     float lift=1.-smoothstep(12.,41.,x);
-    offset.y=(profile.w>0.?1.:3.6)*lift-.68+.5*sign(p.x)*response.x;
+    offset.y=(profile.w>0.?1.:3.6)*lift-.68+arch;
     offset.z=.65*lift;
   #else
+    vec2 above=vec2((x-30.)/25.,(p.y-16.)/10.);
+    offset.y=arch*exp(-dot(above,above))*smoothstep(53.,80.,p.z);
     if (p.y<0. && p.y> -123. && p.z>40.) {
-      float smile=(.54+response.x*.55)*(1.-response.y)-.26*response.y;
+      float smile=(.46+response.x*.95+.24*sign(p.x)*motion.x)*(1.-response.y)-.26*response.y;
       vec2 d=vec2(x-25.,p.y+profile.y);
       float corner=exp(-dot(d*d,vec2(.0046,.0032)));
       float cheek=exp(-dot((d-vec2(10.,32.))*(d-vec2(10.,32.)),vec2(.0025,.002)));
       offset=vec3(sign(p.x)*2.45,4.05+.38*sign(p.x),-1.6)*corner;
-      offset+=vec3(0.,1.66,1.3)*cheek;
+      offset+=vec3(0.,2.26,1.73)*cheek;
       offset*=smile*smoothstep(40.,78.,p.z);
+      // Round the lips with the jaw opening. Keep the corners anchored.
+      float speak=motion.w*exp(-.0016*x*x-.005*d.y*d.y)*smoothstep(70.,88.,p.z);
+      offset+=speak*vec3(-.12*p.x,.08*d.y,2.65);
     }
   #endif
   transformed+=bindFromHead*offset;
@@ -72,6 +78,10 @@ const complexion=/* glsl */`
   float flush=front*(.82*cheek+.56*nose)+smoothstep(66.,81.,x)*spot(vec2(p.z,p.y+24.)/vec2(31.,39.));
   skin*=1.+flush*vec3(.079,-.126,-.086)+lips*vec3(.045,-.042,-.01);
   skin*=1.+resolution*grain*.09;
+  // A slight fold at the outside of the eye rises with the cheek.
+  float crease=p.y+7.5-.012*(x-34.)*(x-34.);
+  float fold=spot(vec2((x-46.)/10.,crease/1.2));
+  skin*=1.-.17*fold*front*resolution*response.x;
   // Preserve shadow detail in the eye sockets under the overhead sun.
   float socket=spot(vec2(x-30.,p.y)/vec2(22.,16.));
   skin+=front*socket*vec3(.013,.008,.005);
@@ -96,7 +106,7 @@ const complexion=/* glsl */`
   diffuseColor.rgb=skin;
 `
 
-function skin(mat:T.MeshStandardMaterial, matrix:T.Matrix4, profile:T.Vector4, response:T.Vector3, cropped:boolean) {
+function skin(mat:T.MeshStandardMaterial, matrix:T.Matrix4, profile:T.Vector4, response:T.Vector3, motion:T.Vector4, cropped:boolean) {
   const brow=mat.name==='Eyebrows'
   if(brow){
     mat.transparent=true
@@ -112,7 +122,8 @@ function skin(mat:T.MeshStandardMaterial, matrix:T.Matrix4, profile:T.Vector4, r
     shader.uniforms.cropped={value:cropped}
     shader.uniforms.profile={value:profile}
     shader.uniforms.response={value:response}
-    const common='uniform vec4 profile; varying vec3 vFace;\n'
+    shader.uniforms.motion={value:motion}
+    const common='uniform vec4 profile,motion; varying vec3 vFace;\n'
     shader.vertexShader=(brow?'#define BROW\n':'')+common+`
       uniform vec3 response;
       uniform mat4 headFromBind;
@@ -120,6 +131,7 @@ function skin(mat:T.MeshStandardMaterial, matrix:T.Matrix4, profile:T.Vector4, r
     `+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+pose)
     if(brow)return
     shader.fragmentShader=common+`
+      uniform vec3 response;
       uniform bool cropped;
       float spot(vec2 d){return exp(-dot(d,d));}
       float skinHash(vec3 v){
@@ -143,7 +155,7 @@ function skin(mat:T.MeshStandardMaterial, matrix:T.Matrix4, profile:T.Vector4, r
   }
 }
 
-export function styleHead(model:T.Object3D,response:T.Vector3){
+export function styleHead(model:T.Object3D,response:T.Vector3,motion=new T.Vector4(0,0,0,0)){
   const head=model.getObjectByName('Head')
   if(!head)return
   const eye=model.getObjectByName('LeftEye')
@@ -166,8 +178,8 @@ export function styleHead(model:T.Object3D,response:T.Vector3){
     const matrix=new T.Matrix4().makeScale(1000,1000,1000)
       .multiply(obj.skeleton.boneInverses[index]).multiply(obj.bindMatrix)
     if(mat.name==='Hair'||(model.name==='Miles'&&mat.name==='Skin'))shell={geometry:obj.geometry,matrix}
-    if(mat.name==='Hair')comb(mat,model.name,matrix,response)
-    else skin(mat,matrix,profile,response,model.name==='Miles')
+    if(mat.name==='Hair')comb(mat,model.name,matrix,response,motion)
+    else skin(mat,matrix,profile,response,motion,model.name==='Miles')
   })
-  if(shell)addLocks(head,model.name,shell.geometry,shell.matrix)
+  if(shell)addLocks(head,model.name,shell.geometry,shell.matrix,response,motion)
 }

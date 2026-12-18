@@ -39,11 +39,14 @@ function errorScreen(reason:string) {
   retry.onclick=()=>location.reload()
 }
 async function boot() {
-  if (!canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})) {
+  // Test the shorter side so that landscape starts use the same budget.
+  const mobile=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<900
+  const options:WebGLContextAttributes={antialias:!mobile,alpha:false,powerPreference:mobile?'default':'high-performance'}
+  if (!canvas.getContext('webgl2',options)) {
     errorScreen('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
     return
   }
-  const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:false,logarithmicDepthBuffer:true,powerPreference:'high-performance'})
+  const renderer = new T.WebGLRenderer({canvas,...options,logarithmicDepthBuffer:true})
   canvas.addEventListener('webglcontextlost',()=>errorScreen('Graphics context lost. Reload to restart.'))
   renderer.outputColorSpace=T.SRGBColorSpace
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -66,7 +69,7 @@ async function boot() {
     detail=value
     budget=adaptiveResolution()
     scale=pixels()
-    renderer.shadowMap.enabled=detail!=='low'
+    renderer.shadowMap.enabled=detail==='high'||!mobile&&detail!=='low'
     resize()
     try{localStorage.setItem('slcgta.graphics',value)}catch{}
   }
@@ -75,18 +78,22 @@ async function boot() {
   window.addEventListener('resize',()=>{scale=pixels();resize()})
   const loader=new T.TextureLoader()
   const directory=fetchDirectory()
-  const sky=loader.loadAsync('/sky.webp')
-  const orthoPromise=loader.loadAsync(central?'/ortho.webp':dataPath+'ortho.webp')
+  const sky=loader.loadAsync(mobile?'/mobile/sky.webp':'/sky.webp')
+  const orthoPromise=loader.loadAsync(central?(mobile?'/mobile/ortho.webp':'/ortho.webp'):dataPath+'ortho.webp')
   const cityPromise=createCity(orthoPromise.then(texture=>{
     texture.colorSpace=T.SRGBColorSpace
     texture.anisotropy=4
     return {texture,minX:district.left,maxX:district.left+district.width,minZ:district.top,maxZ:district.top+district.height}
-  }))
+  }),mobile)
+  loading.textContent='Building Salt Lake City'
+  // Let WebKit paint the progress screen between expensive scene builders.
+  const breathe=()=>new Promise<void>(done=>setTimeout(done,16))
+  if(mobile)await breathe()
   const capitol=createCapitol()
   const campus=createGrounds()
-  loading.textContent='Building Salt Lake City'
   const [city,clouds,points,ortho]=await Promise.all([cityPromise,sky,directory,orthoPromise])
-  const light=lightCity(scene,clouds,renderer)
+  if(mobile)await breathe()
+  const light=lightCity(scene,clouds,renderer,mobile)
   scene.add(city.group)
   if(central)scene.add(campus.group,capitol)
   const street=createStreetscape(city.roads,city.roadNames,city.roadRadii,city.heightAt,city.furniture)
@@ -97,15 +104,15 @@ async function boot() {
     if(p.name==='Rouser'&&p.x< -1200){p.x=-1236;p.z=930}
     if(p.name==='Counterpart'&&p.x< -1200){p.x=-1227;p.z=915}
     if(!p.mall)continue
-    const door=city.storefronts.find(s=>!s.level&&s.name===p.name)
-    if(door){p.x=door.x;p.z=door.z}
+    const door=city.storefronts.find(s=>s.name===p.name)
+    if(door){p.x=door.x;p.z=door.z;p.shopY=door.y}
   }
   const labels=placeLabels(camera,points,city.heightAt,city.obstacles)
   const fixtures=streetObstacles(city.trees,city.lamps,city.heightAt)
   const capitolTarget:Breakable={kind:'building',object:capitol}
   const lobbyLevel=city.heightAt(east(0,-85),south(0,-85))
   const world:World={
-    bounds:limits,
+    bounds:limits,carry:city.carry,
     heightAt:(x,z)=>Math.abs(x)<16&&z>=21&&z<=48 ? capitolFloor(x,z):atriumFloor(x,z,city.heightAt(x,z)+plazaLift(x,z),lobbyLevel),
     walkHeightAt:(x,z,previousY)=>z>740&&x>-500?shopFloor(x,z,city.walkHeightAt(x,z,previousY),city.heightAt):world.heightAt(x,z)+campus.terrace(x,z),
     obstacles:[
@@ -156,7 +163,7 @@ async function boot() {
     city.night(i===2)
     reflections.invalidate()
     campus.lamps.emissiveIntensity=i===2?2.2:.1
-  },quality,points,labels.toggle,run,grid,world.heightAt,traffic)
+  },quality,points,labels.toggle,run,grid,world.heightAt,traffic,city.storefronts)
   let personImpact=0
   function personHit(hit:PedestrianHit){
     game.applyImpact(hit.spin)
@@ -228,6 +235,8 @@ async function boot() {
           camera.position.y+=shock*.145*Math.sin(now*.067)
           shock*=Math.exp(-8*dt)
         }
+        const pos=game.state.position
+        if(pos.x> -365&&pos.x< -120&&Math.abs(pos.z-1034)<105)city.tickMall?.(dt)
         effects.update(dt)
         damage.update(dt,game.state)
         run.tick(dt)
@@ -258,7 +267,7 @@ async function boot() {
     }
     reflections.update(now,detail)
     renderer.render(scene,camera)
-    if(!start.hidden)start.hidden=true
+    if(!start.hidden&&!renderer.getContext().isContextLost())start.hidden=true
     if(detail==='auto'&&!ui.paused()) {
       const next=budget.sample(interval,scale,pixels())
       if(Math.abs(next-scale)>.003){scale=next;resize()}
@@ -269,13 +278,14 @@ async function boot() {
   // The spawn camera faces north. Compile the materials behind the driver
   // too, so starting the southbound sprint doesn't stall on shader linking.
   // Allow the optional character download to overlap this work.
-  await Promise.all([
+  if(mobile)await breathe()
+  else await Promise.all([
     renderer.compileAsync(scene,camera),
     Promise.race([game.driverReady, new Promise<void>(done=>setTimeout(done,700))])
   ])
   // Link the downhill programs and upload their geometry before the clock
   // starts. A one-pixel scissor keeps the warm-up from shading a full frame.
-  if(central&&game.state.position.z<220) {
+  if(!mobile&&central&&game.state.position.z<220) {
     const downhill=camera.clone()
     downhill.lookAt(0,game.state.position.y-45,900)
     renderer.setScissor(0,0,1,1)
@@ -283,6 +293,7 @@ async function boot() {
     try{renderer.render(scene,downhill)}finally{renderer.setScissorTest(false)}
   }
   lastTime=performance.now()
+  if(renderer.getContext().isContextLost())return
   draw(lastTime)
   renderer.setAnimationLoop(draw)
 }

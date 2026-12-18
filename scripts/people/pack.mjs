@@ -66,6 +66,18 @@ async function skinAtlas(part) {
   }
 }
 
+// The player solves both gaits in loadDriver. Keep the source animation
+// tracks and omit stride so the crowds recognise this as the fallback.
+if(process.argv.includes('Driver')){
+  const doc=await io.read('Driver.glb')
+  const skin=doc.getRoot().listMeshes()[0].listPrimitives().find(p=>p.getMaterial().getName()==='Skin')
+  await skinAtlas(skin)
+  await doc.transform(prune(),dedup(),resample(),
+    textureCompress({encoder:sharp,formats:/^image\/(png|jpeg)$/,targetFormat:'webp',resize:[1024,1024],quality:91}),
+    meshopt({encoder:MeshoptEncoder,level:'medium'}))
+  await io.write('../../public/game/driver.glb',doc)
+}
+
 for (const [name,style] of Object.entries(styles)) {
   if (process.argv[2]&&!process.argv.includes(name)) continue
   const bytes=await readFile(name+'.glb')
